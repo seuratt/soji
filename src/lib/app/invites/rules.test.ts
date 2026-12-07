@@ -6,6 +6,7 @@ import {
   isReferralCode,
   monthStart,
   monthsSummary,
+  normalizeEmail,
   paymentDecision,
   qualifyingInvoice,
   readSignals,
@@ -24,15 +25,31 @@ const DAY = 86_400_000;
 
 describe("invites · payment decision", () => {
   const sig = { ip: [h("a")], device: [h("b")] };
-  it("same IP or device hash → never (self-referral with a second account)", () => {
-    expect(paymentDecision({ inviterSignals: sig, invitee: { ipHash: h("a"), deviceHash: null }, rewardedThisMonth: 0 })).toEqual({ ok: false, reason: "same_person" });
-    expect(paymentDecision({ inviterSignals: sig, invitee: { ipHash: null, deviceHash: h("b") }, rewardedThisMonth: 0 })).toEqual({ ok: false, reason: "same_person" });
+  it("same IP AND same device → never; the same IP or the same device alone counts (round 3, Pedro: colleagues, family)", () => {
+    expect(paymentDecision({ inviterSignals: sig, invitee: { ipHash: h("a"), deviceHash: h("b") }, rewardedThisMonth: 0 })).toEqual({ ok: false, reason: "same_person" });
+    expect(paymentDecision({ inviterSignals: sig, invitee: { ipHash: h("a"), deviceHash: null }, rewardedThisMonth: 0 })).toEqual({ ok: true });
+    expect(paymentDecision({ inviterSignals: sig, invitee: { ipHash: h("a"), deviceHash: h("z") }, rewardedThisMonth: 0 })).toEqual({ ok: true });
+    expect(paymentDecision({ inviterSignals: sig, invitee: { ipHash: null, deviceHash: h("b") }, rewardedThisMonth: 0 })).toEqual({ ok: true });
+  });
+  it("round 3 (QA M1): the same mailbox as the inviter or another paying friend → same person", () => {
+    const base = { inviterSignals: sig, invitee: { ipHash: h("c"), deviceHash: h("d"), emailHash: h("m") }, rewardedThisMonth: 0 };
+    expect(paymentDecision({ ...base, taken: { cards: [], customers: [], emails: [h("m")] } })).toEqual({ ok: false, reason: "same_person" });
+    expect(paymentDecision({ ...base, taken: { cards: [], customers: [], emails: [h("n")] } })).toEqual({ ok: true });
+    expect(paymentDecision({ ...base, invitee: { ...base.invitee, emailHash: null }, taken: { cards: [], customers: [], emails: [h("m")] } })).toEqual({ ok: true });
+  });
+  it("normalizeEmail: lowercase, no +tag, no dots for gmail/googlemail only", () => {
+    expect(normalizeEmail("Ana.Silva+soji@GMail.com")).toBe("anasilva@gmail.com");
+    expect(normalizeEmail(" a.n.a.silva@googlemail.com ")).toBe("anasilva@gmail.com");
+    expect(normalizeEmail("Ana.Silva+x@outlook.com")).toBe("ana.silva@outlook.com");
+    expect(normalizeEmail("+tag@gmail.com")).toBeNull();
+    expect(normalizeEmail("nope")).toBeNull();
+    expect(normalizeEmail(null)).toBeNull();
   });
   it("the 4th paying friend in a month waits; same person is decided before the limit", () => {
     expect(REFERRAL_MONTHLY_LIMIT).toBe(3);
     expect(paymentDecision({ inviterSignals: sig, invitee: { ipHash: h("c"), deviceHash: h("d") }, rewardedThisMonth: 2 })).toEqual({ ok: true });
     expect(paymentDecision({ inviterSignals: sig, invitee: { ipHash: h("c"), deviceHash: h("d") }, rewardedThisMonth: 3 })).toEqual({ ok: false, reason: "monthly_limit" });
-    expect(paymentDecision({ inviterSignals: sig, invitee: { ipHash: h("a"), deviceHash: null }, rewardedThisMonth: 3 })).toEqual({ ok: false, reason: "same_person" });
+    expect(paymentDecision({ inviterSignals: sig, invitee: { ipHash: h("a"), deviceHash: h("b") }, rewardedThisMonth: 3 })).toEqual({ ok: false, reason: "same_person" });
   });
   it("round 2: the same card or Stripe customer as the inviter or another paying friend never counts, before the limit", () => {
     const base = { inviterSignals: sig, invitee: { ipHash: h("c"), deviceHash: h("d") }, rewardedThisMonth: 0 };
@@ -43,7 +60,7 @@ describe("invites · payment decision", () => {
     expect(paymentDecision({ ...base, payment: { card: null, customer: null }, taken })).toEqual({ ok: true });
     expect(paymentDecision({ ...base, rewardedThisMonth: 3, payment: { card: h("card-1"), customer: null }, taken })).toEqual({ ok: false, reason: "same_payment" });
     // Same person still comes first.
-    expect(paymentDecision({ ...base, invitee: { ipHash: h("a"), deviceHash: null }, payment: { card: h("card-1"), customer: null }, taken })).toEqual({ ok: false, reason: "same_person" });
+    expect(paymentDecision({ ...base, invitee: { ipHash: h("a"), deviceHash: h("b") }, payment: { card: h("card-1"), customer: null }, taken })).toEqual({ ok: false, reason: "same_person" });
   });
   it("only an invoice that paid money qualifies; the month starts on the 1st (UTC)", () => {
     expect(qualifyingInvoice({ amountPaid: 1900 })).toBe(true);

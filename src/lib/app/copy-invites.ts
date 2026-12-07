@@ -33,6 +33,7 @@ export type InvitesCopy = {
     thisMonth: string;
     thisMonthValue: string;
     paying: string;
+    cancelling: string;
     notPaying: string;
     listTitle: string;
     listMeta: string;
@@ -91,6 +92,7 @@ const PT: InvitesCopy = {
     thisMonth: "Este mês",
     thisMonthValue: "{n} de {limit}",
     paying: "Já pagas o Pro: cada mês ganho é somado à tua próxima renovação.",
+    cancelling: "Cancelaste a renovação: cada mês ganho prolonga o fim da tua subscrição em 1 mês.",
     notPaying: "Ainda não pagas o Pro: os meses ganhos ficam guardados e aplicam-se quando começares a pagar.",
     listTitle: "Os teus convites",
     listMeta: "Só o estado, nunca o nome ou o email",
@@ -101,7 +103,7 @@ const PT: InvitesCopy = {
     states: {
       signedUp: "Registou-se",
       paid: "Ativou o Pro",
-      paidWaiting: "Conta num mês com vaga (máximo 3 por mês)",
+      paidWaiting: "Vai contar num mês com vaga (máximo 3 por mês)",
       rewarded: "Premiado: 1 mês grátis",
       rewardedApplied: "Somado à tua renovação",
       rewardedKept: "Guardado para quando pagares",
@@ -109,7 +111,7 @@ const PT: InvitesCopy = {
       notCounted: "Não contou",
     },
     reasons: {
-      same_person: "Mesma rede ou dispositivo que tu",
+      same_person: "Parece ser a mesma pessoa que tu ou que outro convite",
       same_payment: "Mesmo meio de pagamento que tu ou que outro convite",
       refunded: "O primeiro pagamento foi reembolsado",
       disputed: "O primeiro pagamento foi contestado",
@@ -122,8 +124,8 @@ const PT: InvitesCopy = {
       "Ganhas 1 mês grátis quando a pessoa que convidaste faz o primeiro pagamento do Pro.",
       "Se já pagas, o mês é somado à tua próxima renovação. Se ainda não pagas, fica guardado e aplica-se quando começares a pagar.",
       "No máximo 3 meses ganhos por mês do calendário. Os seguintes contam num mês com vaga.",
-      "Contas da mesma pessoa, da mesma rede, do mesmo dispositivo ou com o mesmo cartão ou conta de pagamento não contam.",
-      "Se o primeiro pagamento for reembolsado (no todo ou em parte) ou contestado nos 14 dias seguintes, o mês é anulado, se ainda não tiver começado.",
+      "Não contam: a mesma pessoa (mesma rede e mesmo dispositivo, ou o mesmo e-mail escrito de outra forma, como com +etiqueta ou pontos no Gmail) nem quem paga com o mesmo cartão ou conta de pagamento que tu ou que outro convite.",
+      "Se o primeiro pagamento for reembolsado (no todo ou em parte) ou contestado nos 14 dias seguintes, o mês é anulado, se ainda não tiver começado. Uma contestação anula o mês mesmo que depois seja resolvida a favor da SOJI.",
       "A SOJI não envia nada às pessoas que convidas: só partilhas o teu link.",
     ],
   },
@@ -168,6 +170,7 @@ const EN: InvitesCopy = {
     thisMonth: "This month",
     thisMonthValue: "{n} of {limit}",
     paying: "You already pay for Pro: each month you earn is added to your next renewal.",
+    cancelling: "You cancelled the renewal: each month you earn moves the end of your subscription 1 month later.",
     notPaying: "You don't pay for Pro yet: the months you earn are kept and used when you start paying.",
     listTitle: "Your invites",
     listMeta: "Only the status, never the name or e-mail",
@@ -178,7 +181,7 @@ const EN: InvitesCopy = {
     states: {
       signedUp: "Signed up",
       paid: "Started Pro",
-      paidWaiting: "Counts in a month with room (up to 3 a month)",
+      paidWaiting: "Will count in a month with room (up to 3 a month)",
       rewarded: "Rewarded: 1 free month",
       rewardedApplied: "Added to your renewal",
       rewardedKept: "Kept for when you pay",
@@ -186,7 +189,7 @@ const EN: InvitesCopy = {
       notCounted: "Didn't count",
     },
     reasons: {
-      same_person: "Same network or device as you",
+      same_person: "Looks like the same person as you or another invite",
       same_payment: "Same payment method as you or another invite",
       refunded: "The first payment was refunded",
       disputed: "The first payment was disputed",
@@ -199,8 +202,8 @@ const EN: InvitesCopy = {
       "You get 1 free month when the person you invited makes their first Pro payment.",
       "If you already pay, the month is added to your next renewal. If you don't pay yet, it's kept and used when you start paying.",
       "Up to 3 months earned per calendar month. Any more count in a month with room.",
-      "Accounts from the same person, network or device, or paying with the same card or payment account, don't count.",
-      "If the first payment is refunded (fully or partly) or disputed within 14 days, the month is cancelled, as long as it hasn't started.",
+      "These don't count: the same person (same network and same device, or the same e-mail written another way, like with a +tag or dots in Gmail), or someone paying with the same card or payment account as you or another invite.",
+      "If the first payment is refunded (fully or partly) or disputed within 14 days, the month is cancelled, as long as it hasn't started. A dispute cancels the month even if it is later resolved in SOJI's favour.",
       "SOJI never sends anything to the people you invite: you just share your link.",
     ],
   },
@@ -245,6 +248,7 @@ const ES: InvitesCopy = {
     thisMonth: "Este mes",
     thisMonthValue: "{n} de {limit}",
     paying: "Ya pagas Pro: cada mes ganado se suma a tu próxima renovación.",
+    cancelling: "Cancelaste la renovación: cada mes ganado retrasa 1 mes el final de tu suscripción.",
     notPaying: "Todavía no pagas Pro: los meses ganados se guardan y se aplican cuando empieces a pagar.",
     listTitle: "Tus invitaciones",
     listMeta: "Solo el estado, nunca el nombre ni el e-mail",
@@ -255,7 +259,7 @@ const ES: InvitesCopy = {
     states: {
       signedUp: "Se registró",
       paid: "Activó Pro",
-      paidWaiting: "Cuenta en un mes con hueco (máximo 3 al mes)",
+      paidWaiting: "Contará en un mes con hueco (máximo 3 al mes)",
       rewarded: "Premiada: 1 mes gratis",
       rewardedApplied: "Sumado a tu renovación",
       rewardedKept: "Guardado para cuando pagues",
@@ -263,7 +267,7 @@ const ES: InvitesCopy = {
       notCounted: "No contó",
     },
     reasons: {
-      same_person: "Misma red o dispositivo que tú",
+      same_person: "Parece la misma persona que tú o que otra invitación",
       same_payment: "Mismo medio de pago que tú o que otra invitación",
       refunded: "El primer pago se reembolsó",
       disputed: "El primer pago se disputó",
@@ -276,8 +280,8 @@ const ES: InvitesCopy = {
       "Ganas 1 mes gratis cuando la persona que invitaste hace su primer pago de Pro.",
       "Si ya pagas, el mes se suma a tu próxima renovación. Si todavía no pagas, se guarda y se aplica cuando empieces a pagar.",
       "Como máximo 3 meses ganados por mes natural. Los siguientes cuentan en un mes con hueco.",
-      "Las cuentas de la misma persona, red o dispositivo, o que pagan con la misma tarjeta o cuenta de pago, no cuentan.",
-      "Si el primer pago se reembolsa (total o parcialmente) o se disputa en los 14 días siguientes, el mes se anula, siempre que no haya empezado.",
+      "No cuentan: la misma persona (misma red y mismo dispositivo, o el mismo e-mail escrito de otra forma, como con +etiqueta o puntos en Gmail) ni quien paga con la misma tarjeta o cuenta de pago que tú o que otra invitación.",
+      "Si el primer pago se reembolsa (total o parcialmente) o se disputa en los 14 días siguientes, el mes se anula, siempre que no haya empezado. Una disputa anula el mes aunque después se resuelva a favor de SOJI.",
       "SOJI no envía nada a las personas que invitas: solo compartes tu enlace.",
     ],
   },

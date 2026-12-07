@@ -1687,6 +1687,9 @@ model ProReferral {
   /// a friend paying like the inviter, or like another friend of theirs who paid, does not count.
   cardHash        String?   @db.VarChar(64)
   customerHash    String?   @db.VarChar(64)
+  /// Round 3 · HMAC of the invited account's normalised e-mail (no +tag, no Gmail dots), kept from sign-up: the same mailbox
+  /// as the inviter or as another paying friend does not count.
+  emailHash       String?   @db.VarChar(64)
 
   @@index([accountId, createdAt])
   @@index([invoiceRef])

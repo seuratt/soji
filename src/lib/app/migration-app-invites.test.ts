@@ -41,4 +41,12 @@ describe("App invites migration", () => {
       for (const f of ["prisma/schema.prisma", "prisma/supabase/schema.prisma"]) expect(read(f)).toMatch(new RegExp(`\\n  ${c}\\s+String\\?`));
     }
   });
+
+  it("round 3: the hashed normalised e-mail column, in APP_STEPS, mirrored in Supabase and in both schemas", () => {
+    const st = statements(read("prisma/migrations/20261207200000_invites_email_hash/migration.sql"));
+    expect(st).toEqual(["ALTER TABLE `ProReferral` ADD COLUMN `emailHash` VARCHAR(64) NULL"]);
+    expect(APP_STEPS.some((s) => s.sql === st[0])).toBe(true);
+    expect(read("prisma/supabase/migrations/20261207200000_invites_email_hash/migration.sql")).toContain('ADD COLUMN IF NOT EXISTS "emailHash" VARCHAR(64)');
+    for (const f of ["prisma/schema.prisma", "prisma/supabase/schema.prisma"]) expect(read(f)).toMatch(/\n  emailHash\s+String\?/);
+  });
 });

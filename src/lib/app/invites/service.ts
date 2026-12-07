@@ -12,6 +12,7 @@ import {
   isReferralCode,
   monthStart,
   monthsSummary,
+  normalizeEmail,
   paymentDecision,
   qualifyingInvoice,
   readSignals,
@@ -84,7 +85,9 @@ function secret() {
   return s;
 }
 /** Stable HMAC of a signal (IP or device id): comparable, not reversible; the raw value is never stored. */
-export const signalHash = (kind: "ip" | "device" | "card" | "customer", value: string | null | undefined) => (value ? createHmac("sha256", `${secret()}:ref-${kind}`).update(value).digest("hex") : null);
+export const signalHash = (kind: "ip" | "device" | "card" | "customer" | "email", value: string | null | undefined) => (value ? createHmac("sha256", `${secret()}:ref-${kind}`).update(value).digest("hex") : null);
+/** HMAC of the normalised e-mail (round 3, QA M1): "+tag" and Gmail-dots variants of one mailbox hash the same. */
+export const emailHash = (email: string | null | undefined) => signalHash("email", normalizeEmail(email));
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 
@@ -127,7 +130,11 @@ export async function recordReferralSignup(inviteeId: string, ref: unknown, sign
   if (!isReferralCode(ref) || !(await invitesOn(settings))) return false;
   const code = await appDb().proReferralCode.findUnique({ where: { code: ref } });
   if (!code || code.accountId === inviteeId) return false;
-  await appDb().proReferral.createMany({ data: [{ accountId: code.accountId, inviteeId, ipHash: signalHash("ip", signals.ip), deviceHash: signalHash("device", signals.device), status: "PENDING" }], skipDuplicates: true });
+  const friend = await appDb().academyLearner.findUnique({ where: { id: inviteeId }, select: { email: true } });
+  await appDb().proReferral.createMany({
+    data: [{ accountId: code.accountId, inviteeId, ipHash: signalHash("ip", signals.ip), deviceHash: signalHash("device", signals.device), emailHash: emailHash(friend?.email), status: "PENDING" }],
+    skipDuplicates: true,
+  });
   return true;
 }
 
@@ -153,6 +160,8 @@ export type InvitePageData = {
   limit: number;
   /** The inviter pays now (the month goes onto the next renewal) or not (kept until they pay). */
   paying: boolean;
+  /** Paying with a scheduled cancel (round 3, Pedro): the month moves the end of the subscription 1 month later. */
+  cancelling: boolean;
 };
 
 /**
@@ -172,6 +181,7 @@ export async function invitePage(accountId: string, now = new Date(), settings?:
     }),
     appDb().academyLearner.findUnique({ where: { id: accountId }, select: { plan: true, stripeSubId: true } }),
   ]);
+  const paying = !!acc?.stripeSubId && (acc.plan === "ACTIVE" || acc.plan === "CANCELED_UNTIL_END");
   // A friend who deleted their account before paying shows as "did not count: account deleted" (only the fact, nothing else).
   const pending = rows.filter((r) => r.status === "PENDING").map((r) => r.inviteeId);
   const gone = pending.length ? new Set((await appDb().academyLearner.findMany({ where: { id: { in: pending }, deletedAt: { not: null } }, select: { id: true } })).map((a) => a.id)) : new Set<string>();
@@ -185,9 +195,11 @@ export async function invitePage(accountId: string, now = new Date(), settings?:
       ...(gone.has(r.inviteeId) ? ({ state: "not_counted", reason: "deleted" } as const) : inviteRowState(r)),
     })),
     months: monthsSummary(rows),
-    rewardedThisMonth: rows.filter((r) => r.status === "REWARDED" && r.rewardedAt && r.rewardedAt >= month).length,
+    // Only rows of this programme (`months` set) take a monthly slot; older 7-day rows don't (QA L3).
+    rewardedThisMonth: rows.filter((r) => r.status === "REWARDED" && r.months != null && r.rewardedAt && r.rewardedAt >= month).length,
     limit: REFERRAL_MONTHLY_LIMIT,
-    paying: !!acc?.stripeSubId && acc.plan === "ACTIVE",
+    paying,
+    cancelling: paying && acc?.plan === "CANCELED_UNTIL_END",
   };
 }
 
@@ -207,17 +219,26 @@ const subEvent = (tx: Pick<Prisma.TransactionClient, "subEvent">, accountId: str
  * Decides one paid invite inside a transaction with the inviter locked: same person → REJECTED; monthly limit → DEFERRED
  * (decided again by the daily job); otherwise REWARDED (1 month, kept until applied). Returns the outcome.
  */
-async function decidePaid(tx: Prisma.TransactionClient, refId: string, at: Date): Promise<"rewarded" | "same_person" | "same_payment" | "monthly_limit" | null> {
+async function decidePaid(tx: Prisma.TransactionClient, refId: string, at: Date): Promise<"rewarded" | "same_person" | "same_payment" | "monthly_limit" | "deleted" | null> {
   const row0 = await tx.proReferral.findUnique({ where: { id: refId }, select: { accountId: true } });
   if (!row0) return null;
   const inviter = await lockGrantAccount(tx, row0.accountId);
   const cur = await tx.proReferral.findUnique({ where: { id: refId } });
   if (!cur || !cur.paidAt || (cur.status !== "PENDING" && cur.status !== "DEFERRED")) return null;
-  if (!inviter || inviter.deletedAt) return null;
+  if (!inviter) return null;
+  // The inviter deleted their account: the friend's payment no longer earns anything (QA L7).
+  if (inviter.deletedAt) {
+    await tx.proReferral.update({ where: { id: cur.id }, data: { status: "REJECTED", reason: "deleted" } });
+    return "deleted";
+  }
   const code = await tx.proReferralCode.findUnique({ where: { accountId: cur.accountId }, select: { signals: true } });
-  const rewardedThisMonth = await tx.proReferral.count({ where: { accountId: cur.accountId, status: "REWARDED", rewardedAt: { gte: monthStart(at) } } });
+  // Only rows of this programme (`months` set) take a monthly slot (QA L3).
+  const rewardedThisMonth = await tx.proReferral.count({ where: { accountId: cur.accountId, status: "REWARDED", months: { not: null }, rewardedAt: { gte: monthStart(at) } } });
+  // The friend's normalised e-mail, from sign-up; rows from before round 3 read it now (if the account still exists).
+  const friendMail = cur.emailHash ?? emailHash((await tx.academyLearner.findUnique({ where: { id: cur.inviteeId }, select: { email: true } }))?.email);
+  if (friendMail && !cur.emailHash) await tx.proReferral.update({ where: { id: cur.id }, data: { emailHash: friendMail } });
   const d = paymentDecision({
-    inviterSignals: readSignals(code?.signals), invitee: { ipHash: cur.ipHash, deviceHash: cur.deviceHash }, rewardedThisMonth,
+    inviterSignals: readSignals(code?.signals), invitee: { ipHash: cur.ipHash, deviceHash: cur.deviceHash, emailHash: friendMail }, rewardedThisMonth,
     payment: { card: cur.cardHash, customer: cur.customerHash }, taken: await takenPayments(tx, cur.accountId, cur.id),
   });
   if (!d.ok) {
@@ -268,24 +289,28 @@ export async function invoicePaymentSignals(inv: Stripe.Invoice, stripe: Payment
 
 /** The hashed payments a friend's payment must not match: the inviter's own (customer + cards of their paid invoices) and
  *  those of the inviter's other friends who already paid (any outcome, deleted accounts included: covers delete-and-resign). */
-async function takenPayments(tx: Prisma.TransactionClient, inviterId: string, exceptRef: string): Promise<{ cards: string[]; customers: string[] }> {
+async function takenPayments(tx: Prisma.TransactionClient, inviterId: string, exceptRef: string): Promise<{ cards: string[]; customers: string[]; emails: string[] }> {
   const cards = new Set<string>();
   const customers = new Set<string>();
-  const inviter = await tx.academyLearner.findUnique({ where: { id: inviterId }, select: { stripeCustomerId: true } });
+  const emails = new Set<string>();
+  const inviter = await tx.academyLearner.findUnique({ where: { id: inviterId }, select: { stripeCustomerId: true, email: true } });
   const own = signalHash("customer", inviter?.stripeCustomerId);
   if (own) customers.add(own);
+  const ownMail = emailHash(inviter?.email);
+  if (ownMail) emails.add(ownMail);
   const paid = await tx.subEvent.findMany({ where: { accountId: inviterId, type: "PAID" }, select: { meta: true }, orderBy: { at: "desc" }, take: 100 });
   for (const e of paid) {
     const m = e.meta as { card?: unknown; customer?: unknown } | null;
     if (typeof m?.card === "string") cards.add(m.card);
     if (typeof m?.customer === "string") customers.add(m.customer);
   }
-  const friends = await tx.proReferral.findMany({ where: { accountId: inviterId, paidAt: { not: null }, NOT: { id: exceptRef } }, select: { cardHash: true, customerHash: true } });
+  const friends = await tx.proReferral.findMany({ where: { accountId: inviterId, paidAt: { not: null }, NOT: { id: exceptRef } }, select: { cardHash: true, customerHash: true, emailHash: true } });
   for (const f of friends) {
     if (f.cardHash) cards.add(f.cardHash);
     if (f.customerHash) customers.add(f.customerHash);
+    if (f.emailHash) emails.add(f.emailHash);
   }
-  return { cards: [...cards], customers: [...customers] };
+  return { cards: [...cards], customers: [...customers], emails: [...emails] };
 }
 
 // ── Stripe webhook hooks ──────────────────────────────────────────────────────────────────────────────────────────
@@ -300,9 +325,9 @@ export type PaidInvoice = { id: string | null | undefined; amountPaid: number | 
  *     subscriptions when those are paying.
  * Live only (switch and billing on); otherwise nothing happens.
  */
-export async function inviteInvoicePaid(accountId: string, inv: PaidInvoice, stripe: ExtStripe | null, settings?: AppSettings): Promise<"rewarded" | "same_person" | "same_payment" | "monthly_limit" | "not_first" | null> {
+export async function inviteInvoicePaid(accountId: string, inv: PaidInvoice, stripe: ExtStripe | null, settings?: AppSettings): Promise<"rewarded" | "same_person" | "same_payment" | "monthly_limit" | "deleted" | "not_first" | null> {
   if (!(await invitesOn(settings))) return null;
-  let out: "rewarded" | "same_person" | "same_payment" | "monthly_limit" | "not_first" | null = null;
+  let out: "rewarded" | "same_person" | "same_payment" | "monthly_limit" | "deleted" | "not_first" | null = null;
   let inviterId: string | null = null;
   const ref = await appDb().proReferral.findUnique({ where: { inviteeId: accountId }, select: { id: true, accountId: true, status: true, paidAt: true } });
   if (ref && !ref.paidAt && (ref.status === "PENDING" || ref.status === "DEFERRED") && inv.id && qualifyingInvoice(inv)) {
@@ -331,7 +356,8 @@ export async function inviteInvoicePaid(accountId: string, inv: PaidInvoice, str
  */
 export async function applyInviteMonths(accountId: string, stripe: ExtStripe, now = new Date()): Promise<number> {
   const acc = await appDb().academyLearner.findUnique({ where: { id: accountId }, select: { plan: true, stripeSubId: true, deletedAt: true } });
-  if (!acc || acc.deletedAt || !acc.stripeSubId || acc.plan !== "ACTIVE") return 0;
+  // Paying now, also with a scheduled cancel (round 3, Pedro: the month moves the end 1 month later; the ledger moves cancel_at).
+  if (!acc || acc.deletedAt || !acc.stripeSubId || (acc.plan !== "ACTIVE" && acc.plan !== "CANCELED_UNTIL_END")) return 0;
   const rows = await appDb().proReferral.findMany({ where: { accountId, status: "REWARDED", months: { gt: 0 }, appliedAt: null, voidedAt: null }, orderBy: { rewardedAt: "asc" }, select: { id: true, months: true } });
   if (!rows.length) return 0;
   const { addExtension } = await import("@/lib/app/subscription-extensions");
@@ -347,6 +373,13 @@ export async function applyInviteMonths(accountId: string, stripe: ExtStripe, no
       if (done.count) {
         await subEvent(appDb() as unknown as Prisma.TransactionClient, accountId, "INVITE_APPLIED", { referral: r.id, months: r.months, renewal: new Date(res.target * 1000).toISOString() }, acc.stripeSubId);
         applied++;
+      } else {
+        // QA L4: the month went onto Stripe but a refund or dispute voided the row in the meantime → take it back off.
+        const now2 = await appDb().proReferral.findUnique({ where: { id: r.id }, select: { voidedAt: true, status: true } });
+        if (now2?.voidedAt || now2?.status === "REJECTED") {
+          const { removeExtension } = await import("@/lib/app/subscription-extensions");
+          await removeExtension(stripe, acc.stripeSubId, { kind: "INVITE", ref: r.id });
+        }
       }
     } catch (e) {
       console.warn("[app] invite month not applied yet", r.id, e instanceof Error ? e.message : e);
@@ -377,6 +410,8 @@ function inviteSegmentStart(rows: ExtRow[], refId: string): number | null {
  * friend's qualifying invoice and it happened within 14 days of that payment, the month stops counting unless it is
  * already running on the inviter's subscription. A month put on a renewal but not started is removed from the ledger after
  * the commit (and again by the daily job if that call fails). Runs whatever the switch (it only ever undoes a reward).
+ * A dispute voids on `charge.dispute.created`; winning it later (`charge.dispute.closed`, won) does NOT give the month back
+ * (Pedro, 07/12; QA M2). The rules copy says so.
  */
 export async function inviteInvoiceReversed(invoiceId: string | null, why: "refunded" | "disputed", stripe: ExtStripe | null, at: Date): Promise<"none" | "late" | "used" | "void"> {
   if (!invoiceId) return "none";

@@ -30,6 +30,8 @@ vi.mock("@/lib/app/settings", async (orig) => {
 const subs = new Map<string, Stripe.Subscription & { trial_end: number | null }>();
 const invoicesByPi = new Map<string, Stripe.Invoice>();
 const seenKeys = new Map<string, string>();
+/** One-shot hook run inside the next subscriptions.update (round 3: a refund landing while a month is being applied). */
+const onUpdate: { next: null | (() => Promise<unknown>) } = { next: null };
 /** Fixture card fingerprints by payment intent (never a real card). */
 const cardOf = new Map<string, string>();
 const fake = {
@@ -47,8 +49,14 @@ const fake = {
         if (prev) return structuredClone(subs.get(id)!);
         seenKeys.set(o.idempotencyKey, body);
       }
+      if (onUpdate.next) {
+        const f = onUpdate.next;
+        onUpdate.next = null;
+        await f();
+      }
       const s = subs.get(id)!;
       if (p.trial_end) s.trial_end = p.trial_end;
+      if (p.cancel_at) (s as { cancel_at: number | null }).cancel_at = p.cancel_at;
       if (p.metadata) s.metadata = { ...s.metadata, ...p.metadata };
       return structuredClone(s);
     }),
@@ -191,9 +199,9 @@ describe.skipIf(!run)(`Invites (${testAppDb()})`, () => {
     expect(await deliver(`evt_${first.inv.id}`, "invoice.paid", () => sync.handleAppInvoice(first.inv, true, new Date(T * 1000)))).toBe(db.usingAppPostgres() ? "duplicate" : "applied");
     await pay(s1, { reason: "subscription_cycle" });
     expect(await events(inviter.id, "INVITE_EARNED")).toHaveLength(1);
-    // Same device as the inviter → never counts.
+    // Same network AND same device as the inviter → never counts (round 3: both together).
     const same = await mk("same");
-    await svc.recordReferralSignup(same.id, code, { ip: "10.2.2.2", device: "device-inviter-1111" });
+    await svc.recordReferralSignup(same.id, code, { ip: "10.0.0.1", device: "device-inviter-1111" });
     await pay(subscribe(same.id));
     expect(await refOf(same.id)).toMatchObject({ status: "REJECTED", reason: "same_person" });
 
@@ -314,5 +322,66 @@ describe.skipIf(!run)(`Invites (${testAppDb()})`, () => {
     const json = JSON.stringify(page);
     expect(json).not.toContain(rb.cardHash!);
     expect(page.rows.filter((r) => r.state === "not_counted" && "reason" in r && r.reason === "same_payment")).toHaveLength(3);
+  });
+
+  it("round 3: same IP alone counts, same IP + device doesn't; +tag/dots Gmail aliases of the inviter or a paying friend don't; legacy rows take no slot; a scheduled cancel gets the month; a month voided while applied comes back off; a deleted inviter's friend doesn't count", async () => {
+    const inviter = await mk("r3-inviter", { email: `${TAG}.ana@gmail.com` });
+    const code = await svc.ensureInviteCode(inviter.id, { ip: "10.30.0.1", device: "device-r3-inviter" });
+    // QA L3: three older 7-day rows rewarded this month take no monthly slot.
+    for (let i = 0; i < 3; i++) {
+      const l = await mk(`r3-legacy${i}`);
+      await prisma.proReferral.create({ data: { accountId: inviter.id, inviteeId: l.id, status: "REWARDED", days: 7, rewardedAt: new Date(T * 1000) } });
+    }
+    const join = async (name: string, o: { email?: string; ip?: string; device?: string } = {}) => {
+      const f = await mk(name, o.email ? { email: o.email } : {});
+      await svc.recordReferralSignup(f.id, code, { ip: o.ip ?? `10.31.0.${ids.length}`, device: o.device ?? `device-r3-${name}` });
+      return f;
+    };
+    // QA M1: the inviter's own Gmail mailbox, written with capitals, a +tag and googlemail.com.
+    const alias = await join("r3-alias", { email: `${TAG.toUpperCase()}ana+soji@googlemail.com` });
+    await pay(subscribe(alias.id), { card: "fp_r3_alias" });
+    expect(await refOf(alias.id)).toMatchObject({ status: "REJECTED", reason: "same_person" });
+    expect((await refOf(alias.id)).emailHash).toMatch(/^[0-9a-f]{64}$/);
+    // QA L6: same network as the inviter, another device (a colleague) → counts.
+    const colleague = await join("r3-colleague", { email: `${TAG}bob@gmail.com`, ip: "10.30.0.1" });
+    await pay(subscribe(colleague.id), { card: "fp_r3_bob" });
+    expect((await refOf(colleague.id)).status).toBe("REWARDED");
+    // Same network AND same device → same person.
+    const twin = await join("r3-twin", { ip: "10.30.0.1", device: "device-r3-inviter" });
+    await pay(subscribe(twin.id), { card: "fp_r3_twin" });
+    expect(await refOf(twin.id)).toMatchObject({ status: "REJECTED", reason: "same_person" });
+    // QA M1: a paying friend's mailbox with dots and a +tag → same person.
+    const bob2 = await join("r3-bob2", { email: `${TAG}.b.o.b+2@gmail.com` });
+    await pay(subscribe(bob2.id), { card: "fp_r3_bob2" });
+    expect(await refOf(bob2.id)).toMatchObject({ status: "REJECTED", reason: "same_person" });
+
+    // Pedro (L2): the inviter pays with a scheduled cancel → the kept month is applied, moving the end 1 month later.
+    const end = T + 30 * DAY;
+    const own = subscribe(inviter.id, end);
+    Object.assign(own, { cancel_at_period_end: true, cancel_at: end });
+    await pay(own, { card: "fp_r3_inviter" });
+    expect((await prisma.academyLearner.findUniqueOrThrow({ where: { id: inviter.id } })).plan).toBe("CANCELED_UNTIL_END");
+    expect((await refOf(colleague.id)).appliedAt).not.toBeNull();
+    const ledger = await prisma.subscriptionExtension.findUniqueOrThrow({ where: { kind_ref: { kind: "INVITE", ref: (await refOf(colleague.id)).id } } });
+    expect(ledger.status).toBe("APPLIED");
+    expect((subs.get(own.id) as { cancel_at: number | null }).cancel_at).toBe(bonus.addMonth(end));
+    const page = (await svc.invitePage(inviter.id))!;
+    expect(page).toMatchObject({ paying: true, cancelling: true, rewardedThisMonth: 1 });
+
+    // QA L4: a refund voids the row while its month is being put on Stripe → the month is taken back off.
+    const race = await join("r3-race");
+    onUpdate.next = () => prisma.proReferral.updateMany({ where: { inviteeId: race.id }, data: { status: "REJECTED", reason: "refunded", voidedAt: new Date() } });
+    await pay(subscribe(race.id), { card: "fp_r3_race" });
+    const raced = await refOf(race.id);
+    expect(raced).toMatchObject({ status: "REJECTED", appliedAt: null });
+    const raceLedger = await prisma.subscriptionExtension.findUniqueOrThrow({ where: { kind_ref: { kind: "INVITE", ref: raced.id } } });
+    expect(raceLedger.removedAt).not.toBeNull();
+    expect((subs.get(own.id) as { cancel_at: number | null }).cancel_at).toBe(bonus.addMonth(end));
+
+    // QA L7: the inviter deletes their account; a friend paying afterwards does not count.
+    const orphan = await join("r3-orphan");
+    await prisma.academyLearner.update({ where: { id: inviter.id }, data: { deletedAt: new Date() } });
+    await pay(subscribe(orphan.id), { card: "fp_r3_orphan" });
+    expect(await refOf(orphan.id)).toMatchObject({ status: "REJECTED", reason: "deleted" });
   });
 });

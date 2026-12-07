@@ -51,6 +51,7 @@ describe("helpers", () => {
   });
   it("accepts only known sources", () => {
     expect(cleanSource("job")).toBe("job");
+    expect(cleanSource("match")).toBe("match");
     expect(cleanSource("<script>")).toBeNull();
   });
 });

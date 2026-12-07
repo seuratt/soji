@@ -22,7 +22,8 @@ export type JobFit = {
 };
 
 export type JobFitInput = {
-  job: Pick<MatchJob, "location" | "remote" | "categories" | "languages"> & { title: string; description: string };
+  /** `company`: its words are left out of the posting's repeated words (a posting repeats its own name). */
+  job: Pick<MatchJob, "location" | "remote" | "categories" | "languages"> & { title: string; description: string; company?: string };
   cvText: string;
   cvLanguage: string;
   /** ISO code of the person's country. */
@@ -57,7 +58,8 @@ export function jobFit(i: JobFitInput): JobFit {
   let terms: JobFit["terms"] = null;
   if (i.cvLanguage === "en") {
     const mine = profileTerms(i.cvText);
-    const ranked = [...termCounts(`${job.title}\n${job.title}\n${job.description}`)].filter(([stem, v]) => v.n >= 2 && !BOILERPLATE.has(stem) && !BOILERPLATE.has(v.form)).sort((a, b) => b[1].n - a[1].n).slice(0, 16);
+    const own = new Set(termCounts(job.company ?? "").keys());
+    const ranked = [...termCounts(`${job.title}\n${job.title}\n${job.description}`)].filter(([stem, v]) => v.n >= 2 && !own.has(stem) && !BOILERPLATE.has(stem) && !BOILERPLATE.has(v.form)).sort((a, b) => b[1].n - a[1].n).slice(0, 16);
     terms = {
       present: ranked.filter(([stem]) => mine.has(stem)).slice(0, TERMS_EACH).map(([, v]) => v.form),
       missing: ranked.filter(([stem]) => !mine.has(stem)).slice(0, TERMS_EACH).map(([, v]) => v.form),

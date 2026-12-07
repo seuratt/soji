@@ -526,12 +526,12 @@
   "title": "Queres que a SOJI prepare esta candidatura?",
   "body": "Para «{job}», a SOJI ajusta o teu CV e escreve a mensagem de apresentação, só com o que o teu CV diz. Tu revês e envias.",
   "points": [
-   "CV e mensagem preparados para cada vaga que escolhes · 10 por semana",
+   "Pro: CV e mensagem para até 10 vagas por semana",
    "As 10 vagas que mais te servem, todas as segundas",
    "Candidaturas, lembretes e ganhos num só sítio"
   ],
   "perDay": "≈ {price} por dia",
-  "terms": "7 dias grátis, depois {month}/mês. Cancelas quando quiseres.",
+  "terms": "Semana grátis: 1 CV adaptado incluído. Depois {month}/mês. Cancelas quando quiseres.",
   "primary": "Preparar esta candidatura",
   "seatNote": "A subscrição abre em breve. Guarda já o teu lugar de fundador e esta vaga: avisamos-te por email quando puderes começar.",
   "continue": "Continuar para a candidatura",

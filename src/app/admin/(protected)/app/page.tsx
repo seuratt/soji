@@ -25,6 +25,7 @@ import { plusCapacity } from "@/lib/app/plus";
 import { AppTabs } from "./app-tabs";
 import { CutoverCard } from "./cutover-card";
 import { TechJobsCard } from "./tech-jobs-card";
+import { JobMatchCard } from "./job-match-card";
 import { PilotIntakeControl } from "./support/pilot-intake-control";
 import { AppAccounts } from "./accounts";
 import { SupportInbox } from "./support/inbox";
@@ -95,6 +96,7 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
       {maintenance && <CutoverCard maintenanceOn={maintenance.on} fresh={params.cutover !== undefined} />}
 
       {canConfigure && <TechJobsCard />}
+      {canConfigure && <JobMatchCard />}
 
       {canConfigure && (legacyTestPlans > 0 || params.legacy !== undefined) && <section id="legacy-test-plans" lang="pt-PT" className="scroll-mt-24">
         <SectionCard title="Planos de teste antigos" description="Contas com plano ativo sem subscrição Stripe, criadas pelo antigo «plano de teste». Contavam como pagantes. Passam a PRO oferecido (origem teste) com a mesma data de fim.">

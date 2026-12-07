@@ -526,12 +526,12 @@
   "title": "Want SOJI to prepare this application?",
   "body": "For “{job}”, SOJI tailors your CV and writes the cover message, using only what your CV says. You review it and send it.",
   "points": [
-   "CV and message prepared for each role you pick · 10 a week",
+   "Pro: CV and message for up to 10 roles a week",
    "The 10 roles that fit you best, every Monday",
    "Applications, reminders and earnings in one place"
   ],
   "perDay": "≈ {price} a day",
-  "terms": "7 days free, then {month}/month. Cancel any time.",
+  "terms": "Free week: 1 tailored CV included. Then {month}/month. Cancel any time.",
   "primary": "Prepare this application",
   "seatNote": "Subscriptions open soon. Save your founder seat and this role now: we’ll e-mail you when you can start.",
   "continue": "Continue to the application",

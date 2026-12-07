@@ -228,6 +228,20 @@ export async function runCutoverCopy(fd: FormData) {
   redirect("/admin/app?cutover=1#cutover");
 }
 
+/** "Your match with this job" card + popup line (switch job_match_card, off by default). pilot:admin only, audited. */
+export async function setJobMatchSwitch(fd: FormData) {
+  const access = await requireAppAdmin("pilot:admin");
+  const { JOB_MATCH_KEY, forgetJobMatchSetting } = await import("@/lib/job-match/settings");
+  const value = fd.get("on") === "true" ? "true" : "false";
+  await prisma.$transaction(async (tx) => {
+    await tx.appSetting.upsert({ where: { key: JOB_MATCH_KEY }, create: { key: JOB_MATCH_KEY, value }, update: { value } });
+    await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "JOB_MATCH_SWITCH", field: `${JOB_MATCH_KEY}=${value}` });
+  });
+  forgetJobMatchSetting();
+  revalidatePath("/admin/app");
+  redirect("/admin/app#job-match");
+}
+
 /** Tech & Startups switches (section public; soft weekly counter). pilot:admin only, audited. */
 export async function setTechJobsSwitch(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");

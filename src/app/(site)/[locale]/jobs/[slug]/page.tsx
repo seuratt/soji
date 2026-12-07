@@ -42,6 +42,10 @@ import { singleCountrySlug } from "@/lib/alerts";
 import { aiJobExtras } from "@/lib/job-extras/extras";
 import { PayVsMarket } from "@/components/job-extras/pay-vs-market";
 import { CanApply } from "@/components/job-extras/can-apply";
+import { JobMatchSlot } from "@/components/job-match/match-slot";
+import { MatchCardLink } from "@/components/job-match/match-card-link";
+import { jobMatchEnabled } from "@/lib/job-match/settings";
+import { matchCopy } from "@/lib/job-match/copy";
 import { TrustBlock } from "@/components/job-extras/trust-block";
 import { JobFaq } from "@/components/job-extras/job-faq";
 
@@ -179,6 +183,8 @@ export default async function JobDetailPage({
   const related = await getRelatedJobs(job.slug, job.company, locale, 3, job.categories);
   const guides = await guidesForJob(job, locale);
   const cvEnabled = (await getCvSettings()).enabled;
+  // Match card on: it replaces the separate CV check link on this page (one CV offer, not two).
+  const matchOn = await jobMatchEnabled();
   const verified = verifiedWhen(job.verifiedAt, locale);
   const tf = await getTranslations("jobFacts");
   const rawMeta = (job.meta ?? {}) as { hoursPerWeek?: unknown; payCadence?: unknown };
@@ -371,7 +377,9 @@ export default async function JobDetailPage({
           >
             {t("apply")} →
           </ProApplyLink>
-          {cvEnabled && <div className="lg:hidden"><CvCta variant="inline" src={`job:${job.slug}`.slice(0, 80)} job={job.slug} field={fieldForCategories(job.categories)} /></div>}
+          {cvEnabled && !matchOn && <div className="lg:hidden"><CvCta variant="inline" src={`job:${job.slug}`.slice(0, 80)} job={job.slug} field={fieldForCategories(job.categories)} /></div>}
+          {/* "Your match with this job" (switch job_match_card, off by default: renders nothing). */}
+          <JobMatchSlot section="ai" slug={job.slug} locale={locale} jobRef={applyJob.ref} gate={applyGate} apply={{ kind: "internal", href: `/jobs/${job.slug}/apply`, params: { job_slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, locale } }} />
 
           <div className="mt-6 grid gap-4 rounded-2xl border border-surface-border bg-surface p-5 sm:grid-cols-2">
             {salary && (
@@ -471,7 +479,7 @@ export default async function JobDetailPage({
             >
               {t("apply")} →
             </ProApplyLink>
-            {cvEnabled && <CvCta variant="inline" src={`job:${job.slug}`.slice(0, 80)} job={job.slug} field={fieldForCategories(job.categories)} />}
+            {matchOn ? <MatchCardLink label={matchCopy(locale).open} locale={locale} jobRef={applyJob.ref} /> : cvEnabled && <CvCta variant="inline" src={`job:${job.slug}`.slice(0, 80)} job={job.slug} field={fieldForCategories(job.categories)} />}
             <div className="mt-4"><AcademyPromo variant="job" locale={locale} src="job" /></div>
             <div className="mt-3">
               <SaveJobButton slug={job.slug} variant="labelled" locale={locale} />

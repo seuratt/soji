@@ -135,7 +135,7 @@ describe("popup on Apply", () => {
   const job = { ref: "mercor-ai-trainer", title: "AI Trainer" };
   const dialog = async (locale: string) => {
     const gate = await proApplyGate(locale);
-    return { gate, html: renderToStaticMarkup(h(ProApplyDialog, { gate: gate!, job, onContinue: () => {} })) };
+    return { gate, html: renderToStaticMarkup(h(ProApplyDialog, { gate: gate!, job, onContinue: () => {}, onMatch: () => {} })) };
   };
 
   it("off: exactly as production, a founder seat at the open group's price", async () => {

@@ -221,7 +221,8 @@ export default async function ProPage({ params, searchParams }: { params: Params
   const regional = regionalEligible(null, ipCountry);
   const wave = regional ? regionalPrice(open.price) : open.price;
   const normalPrice = regional ? regionalPrice(PRO_NORMAL) : PRO_NORMAL;
-  const regionalNote = regional && ipCountry ? fill(base.pricing.regionalNote, { country: new Intl.DisplayNames([locale], { type: "region" }).of(ipCountry) ?? ipCountry }) : null;
+  // Pedro 2026-12-07: /pro says nothing about regional prices, so the "reduced price for {country}" note is hidden too.
+  const regionalNote: string | null = null;
   const priceText = new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(wave.month / 100);
   // At the public launch new accounts pay the normal price (founder prices stay with the founder-list e-mails, see launch.ts).
   const lc = launched ? launchCopy(locale) : null;

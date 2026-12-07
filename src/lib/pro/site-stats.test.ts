@@ -12,6 +12,10 @@ describe("roughFigure", () => {
     expect(roughFigure(774, "en")).toBe("774");
     expect(roughFigure(774, "en", true)).toBe("774+");
   });
+  it("never rounds up in compact notation (hi lakh/crore)", () => {
+    expect(roughFigure(125_000, "hi")?.replace(/\s/g, " ")).toBe("1.2 लाख+");
+    expect(roughFigure(12_600_000, "hi")?.replace(/\s/g, " ")).toBe("1.2 क॰+");
+  });
   it("leaves 0 out", () => {
     expect(roughFigure(0, "pt")).toBeNull();
   });

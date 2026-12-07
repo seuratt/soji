@@ -4,6 +4,19 @@ Base: `v2/release-2026-12-07` @ `9e90e51` (current production, build 01a25035).
 Worktree: `.claude/worktrees/release-rc` (node_modules = APFS clone of `.claude/worktrees/v2-release/node_modules`, then
 `prisma generate` for the 3 schemas). Not pushed.
 
+## SHAs in the RC (update this block on every re-merge)
+
+| Branch | Tip in the RC | Status |
+|--------|---------------|--------|
+| v2/release-2026-12-07 (base) | `9e90e51` | base |
+| fix/newsletter-popup-hint-2026-12-07 | `114bbd5` | final |
+| feat/pro-public-launch | `53bbdf8` | round 4 polish; QA still running |
+| feat/referrals-invites | `74ce6fc` | round 3 |
+| feat/ai-codex-provider | `8cae238` | QA round 4; **round 5 still coming, not in the RC** |
+
+Not in the RC: `claude/edge-guard-2026-12-07` @ `17a0bba` (1 commit on top of 9e90e51, current prod lineage per the
+outage notes; merges into the RC without conflict). See "needs a decision".
+
 ## Merges (all `--no-ff`, in this order, at the heads below)
 
 | # | Branch | Head merged | Result |
@@ -14,6 +27,7 @@ Worktree: `.claude/worktrees/release-rc` (node_modules = APFS clone of `.claude/
 | 4 | feat/ai-codex-provider | `eee22cd` | 2 conflicts (below) |
 | 5 | feat/referrals-invites (moved, round 3) | `74ce6fc` | clean |
 | 6 | feat/ai-codex-provider (moved, QA round 4) | `8cae238` | 1 conflict (below) |
+| 7 | feat/pro-public-launch (moved, QA round 4) | `53bbdf8` | clean (no schema/migration change) |
 
 Merges 5 and 6: both branches got a new commit while the RC was being built; their new commits were merged on top,
 same order (referrals before ai-codex), at pinned SHAs.
@@ -98,16 +112,20 @@ Afterwards: `grep -rn "gamification_invites\|gamificationInvites" src scripts` m
   regenerates the Supabase schema byte-identical to the merged file.
 - messages json: only ai-codex touches `src/messages/*.json` (2 lines each), no conflict.
 
-## Checks (final, on merge commit 04ac56e)
+## Checks (latest, on merge commit 63dabec, after merge 7)
 
 - `prisma generate` (main, supabase, world): OK; Supabase schema regenerates byte-identical.
 - `tsc --noEmit`: 0 errors.
-- `eslint` on the 133 added/modified .ts/.tsx/.mjs/.js files: 0 problems.
-- `vitest run`: 354 files passed, 52 skipped (DB integration suites, no stack started); 3504 tests passed, 329 skipped.
+- `eslint` on the 138 added/modified .ts/.tsx/.mjs/.js files: 0 problems.
+- `vitest run`: 354 files passed, 52 skipped (DB integration suites, no stack started); 3511 tests passed, 330 skipped.
 - `next build --webpack`: OK. Only the known warnings (next-intl cache parse, unpdf `import.meta`).
-- (Same checks were also green at 52f366a, before merges 5 and 6.)
+- (Same checks were also green at 52f366a (merges 1-4) and 04ac56e (merges 1-6).)
 
 ## Not done / needs a decision before deploy
+
+- **Base vs prod:** the brief named `9e90e51` as production, but `claude/edge-guard-2026-12-07` (`17a0bba`, EDGE_SECRET
+  header check in the proxy) sits on top of it and is recorded as the prod lineage after the 12-07 Cloudflare move.
+  Deploying this RC as is would drop the edge guard. Merge `17a0bba` into the RC (clean in a dry run) or confirm prod.
 
 - The 52 integration suites (Postgres/MariaDB, incl. `invites.integration.test.ts`, `worker-routes.integration.test.ts`,
   `postgres.integration.test.ts`) were not run: Colima/supabase were not started. Rule "ready = tested in target DB":

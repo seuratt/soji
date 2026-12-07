@@ -242,7 +242,6 @@ export function NewsletterPopup({ cvEnabled = false, academyEnabled = false }: {
               {t("title")}
             </h2>
             <p className="mt-3 text-text-muted">{t("subtitle")}</p>
-            <p className="mt-1.5 text-sm text-text-muted">{ta("hint")}</p>
 
             <input
               type="email"

@@ -2,10 +2,10 @@
   "pill": "SOJI Pro ya está abierto · 7 días gratis, sin tarjeta",
   "signup": "Crear cuenta",
   "login": "Entrar",
-  "assure": "7 días gratis, sin tarjeta · Cancela cuando quieras",
+  "assure": "Semana gratis: 1 CV adaptado incluido, sin tarjeta · Cancela cuando quieras",
   "founders": "¿Guardaste una plaza de fundador? Crea tu cuenta con el mismo correo y suscríbete en los 3 días siguientes al fin de la semana gratis para mantener el precio de tu grupo.",
   "pricingTitleSerif": "Suscríbete cuando te sirva.",
-  "pricingLead": "Crea una cuenta gratis y prueba todo lo que incluye Pro durante 7 días, sin tarjeta. Después, SOJI Pro cuesta {month} al mes o {year} al año. Quien guardó una plaza de fundador mantiene el precio de su grupo si se registra con el mismo correo y se suscribe en los 3 días siguientes al fin de la semana gratis.",
+  "pricingLead": "Crea una cuenta gratis. Semana gratis: 1 CV adaptado incluido, sin tarjeta. Después, SOJI Pro cuesta {month} al mes o {year} al año. Quien guardó una plaza de fundador mantiene el precio de su grupo si se registra con el mismo correo y se suscribe en los 3 días siguientes al fin de la semana gratis; el grupo 1 tiene además el 2.º mes gratis (13 meses por 190 € en el plan anual).",
   "badge": "7 días gratis",
   "freeCta": "Crear cuenta gratis",
   "proCta": "Empezar 7 días gratis",
@@ -17,7 +17,7 @@
   },
   "faqFounders": {
     "q": "Guardé una plaza de fundador. ¿Qué hago?",
-    "a": "Crea tu cuenta con el correo que usaste en la lista de fundadores. Cuando terminen los 7 días gratis, tienes 3 días más para suscribirte al precio de tu grupo; desde ese momento se mantiene mientras la suscripción siga activa. Si pasan esos 3 días, se aplica el precio normal. ¿Te registraste con otro correo? Vincula el correo de la lista en la página Plan de la App."
+    "a": "Crea tu cuenta con el correo que usaste en la lista de fundadores. Cuando terminen los 7 días gratis, tienes 3 días más para suscribirte al precio de tu grupo; desde ese momento se mantiene mientras la suscripción siga activa. Si pasan esos 3 días, se aplica el precio normal. ¿Te registraste con otro correo? Vincula el correo de la lista en la página Plan de la App. Si eres del grupo 1 (19 €), pagas el 1.er mes y el 2.º es gratis, de forma automática; en el plan anual, los 190 € cubren 13 meses. Solo para el grupo 1."
   },
   "finalTitle": "Tu próxima candidatura,",
   "finalTitleSerif": "preparada hoy.",

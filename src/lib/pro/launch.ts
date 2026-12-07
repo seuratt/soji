@@ -27,13 +27,14 @@ export const LAUNCH_COPY: Record<string, LaunchCopy> = { en: enJson, pt, es, fr,
 export const launchCopy = (locale: string): LaunchCopy => LAUNCH_COPY[locale] ?? enJson;
 
 /**
- * The /pro FAQ items about the founder offer, by position (the same in every language; launch.test.ts checks it):
+ * The /pro FAQ items about the founder offer, by position (the same in every language; launch.test.ts checks it; item 0 is
+ * "What jobs are on SOJI?", added 2026-12-07):
  * "What does 'for life' mean?" (dropped at launch: the founder rule is in the "I saved a founder seat" answer),
  * "Do I pay anything to join the list?" and "What happens now that group 1 is closed?" (replaced).
  */
-export const FAQ_FOR_LIFE = 2;
-export const FAQ_JOIN_LIST = 3;
-export const FAQ_GROUPS = 4;
+export const FAQ_FOR_LIFE = 3;
+export const FAQ_JOIN_LIST = 4;
+export const FAQ_GROUPS = 5;
 
 /** App sign-up and sign-in links. The App speaks EN/PT/ES: other site languages go straight to the English App. */
 export function appLinks(locale: string, src: string) {

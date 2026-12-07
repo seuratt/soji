@@ -2,10 +2,10 @@
   "pill": "SOJI Pro est ouvert · 7 jours gratuits, sans carte",
   "signup": "Créer un compte",
   "login": "Se connecter",
-  "assure": "7 jours gratuits, sans carte · Résiliable à tout moment",
+  "assure": "Semaine gratuite : 1 CV adapté inclus, sans carte · Résiliable à tout moment",
   "founders": "Vous avez réservé une place de fondateur ? Inscrivez-vous avec la même adresse e-mail et abonnez-vous dans les 3 jours suivant la fin de la semaine gratuite pour garder le prix de votre groupe.",
   "pricingTitleSerif": "Abonnez-vous quand cela vous sert.",
-  "pricingLead": "Créez un compte gratuit et essayez tout ce que propose Pro pendant 7 jours, sans carte. Ensuite, SOJI Pro coûte {month} par mois ou {year} par an. Les fondateurs gardent le prix de leur groupe s'ils s'inscrivent avec la même adresse e-mail et s'abonnent dans les 3 jours suivant la fin de la semaine gratuite.",
+  "pricingLead": "Créez un compte gratuit. Semaine gratuite : 1 CV adapté inclus, sans carte. Ensuite, SOJI Pro coûte {month} par mois ou {year} par an. Les fondateurs gardent le prix de leur groupe s'ils s'inscrivent avec la même adresse e-mail et s'abonnent dans les 3 jours suivant la fin de la semaine gratuite ; le groupe 1 a en plus le 2e mois offert (13 mois pour 190 € en formule annuelle).",
   "badge": "7 jours gratuits",
   "freeCta": "Créer un compte gratuit",
   "proCta": "Commencer les 7 jours gratuits",
@@ -17,7 +17,7 @@
   },
   "faqFounders": {
     "q": "J'ai réservé une place de fondateur. Que dois-je faire ?",
-    "a": "Créez votre compte avec l'adresse e-mail utilisée sur la liste des fondateurs. À la fin des 7 jours gratuits, vous avez encore 3 jours pour vous abonner au prix de votre groupe ; il reste ensuite valable tant que l'abonnement est actif. Passé ces 3 jours, le prix normal s'applique. Inscrit avec une autre adresse ? Associez l'adresse de la liste sur la page Plan de l'App."
+    "a": "Créez votre compte avec l'adresse e-mail utilisée sur la liste des fondateurs. À la fin des 7 jours gratuits, vous avez encore 3 jours pour vous abonner au prix de votre groupe ; il reste ensuite valable tant que l'abonnement est actif. Passé ces 3 jours, le prix normal s'applique. Inscrit avec une autre adresse ? Associez l'adresse de la liste sur la page Plan de l'App. Si vous êtes dans le groupe 1 (19 €), vous payez le 1er mois et le 2e est offert, automatiquement ; en formule annuelle, 190 € couvrent 13 mois. Groupe 1 uniquement."
   },
   "finalTitle": "Votre prochaine candidature,",
   "finalTitleSerif": "préparée aujourd'hui.",

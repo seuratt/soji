@@ -1,7 +1,7 @@
 {
  "meta": {
-  "title": "SOJI Pro: job application tracker for AI training work",
-  "description": "A CV and message prepared for each role you pick (10 a week), plus the 10 roles that fit you best, every week."
+  "title": "SOJI Pro: every job and application in one place",
+  "description": "AI training, Tech & Startups and jobs worldwide: remote, hybrid, on-site and freelance. A CV, a short message and an optional cover letter for each role you pick."
  },
  "hero": {
   "pill": "{total} founder seats · {price}/month for life",
@@ -9,7 +9,7 @@
   "pillFull": "Founder seats taken · launch list open",
   "title": "Apply to fewer jobs,",
   "titleSerif": "and to the right ones.",
-  "sub": "Pick a role and SOJI prepares your CV and an intro message for it, using only what your CV says. Every week you also get the 10 roles that fit you best, with what each ad says about who can apply.",
+  "sub": "Remote, AI training, hybrid, on-site or freelance: it is all in one place, from AI jobs to Tech & Startups and companies worldwide. Pick a role and SOJI prepares your CV, a short message and, if you want, a cover letter, using only what your CV says.",
   "placeholder": "you@email.com",
   "cta": "Save my seat",
   "consent": "I agree to receive the confirmation e-mail and the launch notice.",
@@ -23,21 +23,21 @@
   "signInLink": "Sign in",
   "seatsFew": "{total} founder seats at {price}/month for life",
   "group1Closed": "Group 1 closed · seats saved until 30/11 honoured",
-  "assure": "7 free days at launch, no card · Cancel anytime"
+  "assure": "Free week: 1 tailored CV included, no card · Cancel anytime"
  },
  "why": {
   "eyebrow": "What you do today",
   "title": "A spreadsheet, ChatGPT",
-  "titleSerif": "and a tab for every platform.",
-  "body": "Most people who do AI training, data annotation and RLHF work run their search like this: a sheet to track applications, ChatGPT to rewrite the CV, and the dashboards of Mercor, micro1, Outlier and the rest to see what came in. It works for the first ten applications. Then the sheet falls behind, the CV goes back to generic and the real hourly rate is a guess. SOJI already lists and checks these jobs every day. SOJI Pro is the workspace around them.",
+  "titleSerif": "and a tab for every job site.",
+  "body": "Most people run their job search like this: a tab for every site (AI training platforms, LinkedIn, company career pages), a sheet to track applications and ChatGPT to rewrite the CV. It works for the first ten applications. Then the sheet falls behind, the CV goes back to generic and, in freelance and platform work, the real hourly rate is a guess. SOJI brings it all together: AI jobs, Tech & Startups and jobs worldwide, remote, hybrid, on-site and freelance. SOJI Pro is the workspace around them.",
   "stats": [
    {
     "value": "{jobs}",
-    "label": "open remote jobs on SOJI, checked every day"
+    "label": "open jobs: AI, Tech & Startups and Worldwide"
    },
    {
     "value": "{companies}",
-    "label": "companies and platforms hiring"
+    "label": "companies and platforms with open jobs"
    },
    {
     "value": "{recent}",
@@ -47,19 +47,19 @@
   "pains": [
    {
     "title": "“Where did I apply?”",
-    "body": "Spreadsheets and notes break after the tenth application. Follow-ups are forgotten."
+    "body": "One application on LinkedIn, one on a company site, one on an AI platform. By the tenth, the spreadsheet is out of date and follow-ups are forgotten."
    },
    {
     "title": "“Why no reply?”",
-    "body": "A generic CV does not pass the first screen. Tailoring it by hand for every job takes hours."
+    "body": "A generic CV does not pass the first screen, at a startup, a large company or a platform. Tailoring it by hand for every job takes hours."
    },
    {
     "title": "“How much do I make?”",
-    "body": "Payments come in dollars, per task or per hour, from several platforms. The real hourly rate is a guess."
+    "body": "In freelance and platform work, payments come in several currencies, per task or per hour, from several clients. The real hourly rate is a guess."
    }
   ],
   "related": {
-   "lead": "Before you pick a platform:",
+   "lead": "For freelance and platform work:",
    "payIndex": "What each platform pays",
    "calculator": "Rate and tax calculator",
    "platforms": "Platform reviews"
@@ -71,14 +71,19 @@
    "pro": "SOJI Pro",
    "rows": [
     {
+     "label": "Finding jobs",
+     "today": "A tab for every site and platform",
+     "pro": "AI, Tech & Startups and Worldwide in one list, ranked by your profile"
+    },
+    {
      "label": "Can I apply from my country?",
      "today": "Read every ad yourself",
-     "pro": "Check the location requirements in the listing. Even for a worldwide role, platform sign-up and payment in your country may still need confirmation."
+     "pro": "The location stated in the ad is shown on every job"
     },
     {
      "label": "A CV for each job",
      "today": "Paste, prompt, then check nothing was invented",
-     "pro": "Prepared with AI for the roles you pick, using only what your CV says."
+     "pro": "CV, message and optional cover letter prepared with AI for the roles you pick, using only what your CV says."
     },
     {
      "label": "Follow-ups",
@@ -112,7 +117,7 @@
    "titleSerif": "for your country.",
    "body": "Check the location requirements in the listing. Even for a worldwide role, platform sign-up and payment in your country may still need confirmation.",
    "points": [
-    "Location requirements for your country.",
+    "Remote, hybrid or on-site, as you choose in your profile",
     "Jobs ordered by how well they fit your profile",
     "Daily e-mail with the new jobs that fit you"
    ]
@@ -126,11 +131,11 @@
     "CV and resume versions by role and language, with AI review"
    ],
    "eyebrow": "Tailored, not invented",
-   "title": "Your resume and message,",
+   "title": "Your CV, message and cover letter,",
    "titleSerif": "for each role you pick.",
-   "body": "Pick a role and SOJI prepares the CV and the message. It may reword and reorder; it may not change employers, job titles or dates, or add skills you do not have. You review everything before you apply.",
+   "body": "Pick a role and SOJI prepares the CV and a short message and, if you want, a full cover letter. All of it counts as 1 preparation. It may reword and reorder; it may not change employers, job titles or dates, or add skills you do not have. You review everything before you apply.",
    "points": [
-    "CV and message for up to 10 roles a week, your choice.",
+    "CV, message and optional cover letter for up to 10 roles a week, your choice.",
     "AI CV review, CV versions in 6 languages",
     "Locked facts: employers, titles, dates, education"
    ]
@@ -146,7 +151,7 @@
    "eyebrow": "Real money",
    "title": "What you really earn,",
    "titleSerif": "per hour and per platform.",
-   "body": "Log hours and payments from Outlier, Mercor, micro1 or any other platform, in any currency, and see your real euros per hour on each one, by project and by month.",
+   "body": "For freelance and platform work: log hours and payments from Outlier, Mercor, micro1 or any other platform, in any currency, and see your real euros per hour on each one, by project and by month.",
    "points": [
     "Platforms panel: stage, rate, payday and real €/hour on each one",
     "Finances by project and month, with goals",
@@ -188,9 +193,9 @@
     "pro": true
    },
    {
-    "label": "CV and message prepared for each role (10 a week)",
+    "label": "CV, message and optional cover letter for each role",
     "free": false,
-    "pro": "Up to 10 a week, for the roles you pick. Only what your CV says."
+    "pro": "Up to 10 a week (each role counts as 1, with or without a letter). Only what your CV says."
    },
    {
     "label": "CV versions, 5 templates, 6 languages",
@@ -247,7 +252,7 @@
    },
    {
     "title": "It does not promise interviews",
-    "body": "A better CV and better timing raise your odds. The decision is the platform’s."
+    "body": "A better CV and better timing raise your odds. The decision is the employer’s."
    },
    {
     "title": "The AI does not invent",
@@ -267,7 +272,7 @@
   "eyebrow": "Price",
   "title": "Start free.",
   "titleSerif": "Keep the founder price.",
-  "lead": "Group 1 (every seat saved until 30 November) pays €19 a month for life, as long as they stay subscribed. Group 2, 50 seats, pays €24. After that the price is €29.",
+  "lead": "Group 1 (every seat saved until 30 November) pays €19 a month for life, as long as they stay subscribed, and gets the 2nd month free: you pay the 1st month and the 2nd is not charged, or 13 months for €190 on the yearly plan. Group 2, 50 seats, pays €24, without the free month. After that the price is €29.",
   "monthly": "Monthly",
   "yearly": "Yearly",
   "yearlyNote": "2 months free",
@@ -293,7 +298,7 @@
   "proPoints": [
    "Everything in Free",
    "Application board with reminders",
-   "CV and message prepared with AI for the roles you pick · 10 AI uses a week, shared with the CV review",
+   "CV, message and optional cover letter prepared with AI for the roles you pick · 10 AI uses a week, shared with the CV review",
    "AI CV review, from the same 10 a week",
    "Financial and project management",
    "Reminders and calendar",
@@ -301,7 +306,7 @@
   ],
   "proCta": "Save my seat",
   "assure": [
-   "7 free days, no card",
+   "Free week: 1 tailored CV included, no card",
    "Cancel anytime",
    "Your data is yours",
    "Secure payment with Stripe"
@@ -316,6 +321,10 @@
   "titleSerif": "save a seat.",
   "items": [
    {
+    "q": "What jobs are on SOJI?",
+    "a": "Every type: remote, AI training, hybrid, on-site and freelance, all in one place. SOJI brings together AI jobs, Tech & Startups and Worldwide jobs, from the platforms and from the companies’ own career sites. In SOJI Pro they come in one list, ranked by your profile."
+   },
+   {
     "q": "Is SOJI Pro a job application tracker?",
     "a": "Yes. It keeps every application in one board, from SOJI or from any other site, with statuses, history and a reminder to follow up 7 days after you apply. Every week you also get the 10 roles that fit you best."
    },
@@ -325,7 +334,7 @@
    },
    {
     "q": "What does “for life” mean?",
-    "a": "Everyone who saved a seat until 30 November is in group 1 and pays €19 a month or €190 a year for as long as their subscription stays active. If you cancel and come back later, you pay the price of that moment."
+    "a": "Everyone who saved a seat until 30 November is in group 1 and pays €19 a month or €190 a year for as long as their subscription stays active. Group 1 bonus: you pay the 1st month and the 2nd is free, applied automatically; on the yearly plan, €190 covers 13 months. To get it, subscribe within 3 days of your free week ending. Cancelling or asking for a refund in the 1st month removes it. The bonus is for group 1 only, not group 2 or the €29 price. If you cancel and come back later, you pay the price of that moment."
    },
    {
     "q": "Do I pay anything to join the list?",
@@ -340,8 +349,8 @@
     "a": "New jobs that SOJI finds stay inside SOJI Pro for {days} days; then they appear on the site and in the free plan. Most jobs stay open longer than that, but some close quickly, so early access can make a difference."
    },
    {
-    "q": "What is in the 7 free days?",
-    "a": "Everything in Pro, except the AI CV review and versions in other languages. During the free trial, you can receive validated materials for one job. Your data stays when the trial ends."
+    "q": "What is in the free week?",
+    "a": "1 tailored CV included: the CV and message for 1 job, plus the cover letter if you want it. Everything else in Pro is included too, except the AI CV review and versions in other languages. No card needed. Your data stays when the trial ends."
    },
    {
     "q": "What happens to my data if I cancel?",
@@ -349,11 +358,11 @@
    },
    {
     "q": "Is the AI going to make things up in my CV?",
-    "a": "No. The review works only with what is already in your profile and CV. Employers, titles, dates, education and certificates cannot be changed by the AI, and every change is shown before you keep it."
+    "a": "No. The CV, the message and the cover letter are prepared only from what is already in your profile and CV. Employers, titles, dates, education and certificates cannot be changed by the AI, and you review everything before you use it. In the CV review, every change is shown before you keep it. Each prepared role counts as 1 of your 10 AI uses a week, with or without a letter; the CV review uses the same 10."
    },
    {
-    "q": "Will I get invoices?",
-    "a": "Yes. Payments go through Stripe and every invoice is available in the billing portal, where you can also change your card or cancel."
+    "q": "Will I get a receipt?",
+    "a": "Yes. Payments go through Stripe, which sends a receipt for each payment. It is a receipt, not an invoice. Your receipts are in the payment portal, where you can also change your card or cancel."
    }
   ]
  },
@@ -460,7 +469,7 @@
   "title": "One real ad,",
   "titleSerif": "one tailored resume.",
   "label": "Illustrative example: the person is invented, the job ad is real.",
-  "seen": "SOJI listing snapshot from {date}. Pay rate and source still to be confirmed. Check the location requirements in the listing. Even for a worldwide role, platform sign-up and payment in your country may still need confirmation.",
+  "seen": "SOJI listing snapshot from {date}. Pay rate and source still to be confirmed.",
   "before": "Base CV",
   "after": "Tailored for this job",
   "summary": "Summary",
@@ -488,7 +497,7 @@
    },
    {
     "title": "Calendar and reminders",
-    "body": "Interviews, follow-ups, invoices and tax dates, synced with Google or Apple."
+    "body": "Interviews, follow-ups, payment dates and tax deadlines, synced with Google or Apple."
    },
    {
     "title": "Rate and tax calculator",

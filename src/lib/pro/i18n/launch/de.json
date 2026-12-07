@@ -2,10 +2,10 @@
   "pill": "SOJI Pro ist jetzt verfügbar · 7 Tage kostenlos, ohne Karte",
   "signup": "Konto anlegen",
   "login": "Anmelden",
-  "assure": "7 Tage kostenlos, ohne Karte · Jederzeit kündbar",
+  "assure": "Kostenlose Testwoche: 1 angepasster Lebenslauf inklusive, ohne Karte · Jederzeit kündbar",
   "founders": "Sie haben einen Gründerplatz gesichert? Registrieren Sie sich mit derselben E-Mail-Adresse und schließen Sie innerhalb von 3 Tagen nach Ende der Gratiswoche ein Abo ab, um den Preis Ihrer Gruppe zu behalten.",
   "pricingTitleSerif": "Abonnieren, wenn es hilft.",
-  "pricingLead": "Legen Sie ein kostenloses Konto an und testen Sie alles aus Pro 7 Tage lang, ohne Karte. Danach kostet SOJI Pro {month} im Monat oder {year} im Jahr. Gründer behalten den Preis ihrer Gruppe, wenn sie sich mit derselben E-Mail-Adresse registrieren und innerhalb von 3 Tagen nach Ende der Gratiswoche ein Abo abschließen.",
+  "pricingLead": "Legen Sie ein kostenloses Konto an. Kostenlose Testwoche: 1 angepasster Lebenslauf inklusive, ohne Karte. Danach kostet SOJI Pro {month} im Monat oder {year} im Jahr. Gründer behalten den Preis ihrer Gruppe, wenn sie sich mit derselben E-Mail-Adresse registrieren und innerhalb von 3 Tagen nach Ende der Gratiswoche ein Abo abschließen; Gruppe 1 bekommt außerdem den 2. Monat gratis (13 Monate für 190 € im Jahresabo).",
   "badge": "7 Tage kostenlos",
   "freeCta": "Kostenloses Konto anlegen",
   "proCta": "7 Tage kostenlos starten",
@@ -17,7 +17,7 @@
   },
   "faqFounders": {
     "q": "Ich habe einen Gründerplatz gesichert. Was nun?",
-    "a": "Legen Sie Ihr Konto mit der E-Mail-Adresse an, die Sie auf der Gründerliste verwendet haben. Nach den 7 Gratistagen haben Sie noch 3 Tage, um das Abo zum Preis Ihrer Gruppe abzuschließen; danach bleibt er, solange das Abo aktiv ist. Verstreichen diese 3 Tage, gilt der normale Preis. Mit einer anderen Adresse registriert? Verknüpfen Sie die Adresse der Liste auf der Seite Plan in der App."
+    "a": "Legen Sie Ihr Konto mit der E-Mail-Adresse an, die Sie auf der Gründerliste verwendet haben. Nach den 7 Gratistagen haben Sie noch 3 Tage, um das Abo zum Preis Ihrer Gruppe abzuschließen; danach bleibt er, solange das Abo aktiv ist. Verstreichen diese 3 Tage, gilt der normale Preis. Mit einer anderen Adresse registriert? Verknüpfen Sie die Adresse der Liste auf der Seite Plan in der App. Sind Sie in Gruppe 1 (19 €), zahlen Sie den 1. Monat, und der 2. ist automatisch gratis; im Jahresabo decken 190 € 13 Monate ab. Nur für Gruppe 1."
   },
   "finalTitle": "Ihre nächste Bewerbung,",
   "finalTitleSerif": "heute vorbereitet.",

@@ -6,7 +6,7 @@ import { Check, ChevronDown, Minus } from "lucide-react";
 import { Container } from "@/components/container";
 import { PricingCards, Points, SeatBar, WaitlistForm } from "@/components/pro/pro-parts";
 import { fill, proCopy, type ProCopy } from "@/lib/pro/copy";
-import { getJobStats, getNewJobCount } from "@/lib/jobs";
+import { MIN_COMPANIES, proSiteStats, roughFigure } from "@/lib/pro/site-stats";
 import { PRO_EXAMPLE } from "@/lib/pro/example";
 import { waitlistState } from "@/lib/pro/waitlist";
 import { getAppSettings, publicLaunchLive } from "@/lib/app/settings";
@@ -35,7 +35,7 @@ const serif = Instrument_Serif({ weight: "400", style: "italic", subsets: ["lati
 type Params = Promise<{ locale: string }>;
 
 /** Shown under the FAQ ("Updated …"); change it when the offer or the facts on this page change. */
-const PAGE_UPDATED = "2026-11-16";
+const PAGE_UPDATED = "2026-12-07";
 
 /** Open Graph locale codes (language_TERRITORY) for the site languages. */
 const OG_LOCALE: Record<string, string> = { en: "en_US", pt: "pt_PT", es: "es_ES", fr: "fr_FR", de: "de_DE", it: "it_IT", hi: "hi_IN" };
@@ -209,7 +209,8 @@ export default async function ProPage({ params, searchParams }: { params: Params
   // Public launch (Pedro 2026-12-07): no waitlist, App buttons instead. Only while the App is reachable; otherwise the waitlist stays.
   const launched = publicLaunchLive(settings);
   const base = proCopy(locale, settings.earlyDays);
-  const [stats, recent] = await Promise.all([getJobStats().catch(() => ({ activeJobs: 0, companies: 0 })), getNewJobCount(7).catch(() => 0)]);
+  // Whole-site figures (AI jobs + Tech & Startups + Worldwide), cached; see site-stats.ts for what each one counts.
+  const site = await proSiteStats().catch(() => ({ jobs: 0, companies: 0, recent: 0 }));
   // After both founder groups are full the counter shows the last group as full (spec §2: "Avisa-me no lançamento").
   const total = open.wave ? open.total : PRO_WAVES[PRO_WAVES.length - 1].size;
   const takenInWave = open.wave ? open.taken : total;
@@ -239,13 +240,12 @@ export default async function ProPage({ params, searchParams }: { params: Params
   // so it is never shown as "N/50"; group 2 keeps its own counter.
   const closedNote = stage !== "1" && group1Closed() ? c.hero.group1Closed : null;
   const badge = few ? fill(c.pricing.badgeFew, { total }) : stage === "1" ? c.pricing.badge : stage === "2" ? c.pricing.badge2 : c.pricing.badgeFull;
-  const nf = new Intl.NumberFormat(locale);
-  // A figure of 0 (e.g. no new job this week) is left out rather than shown.
-  const counts = { jobs: stats.activeJobs, companies: stats.companies, recent };
+  // Rounded down and written short ("7,8 M+"). Companies and new jobs leave Worldwide out, so they are lower bounds ("+");
+  // a figure of 0, or fewer than MIN_COMPANIES companies, is left out rather than shown.
+  const figureOf = { jobs: roughFigure(site.jobs, locale), companies: site.companies >= MIN_COMPANIES ? roughFigure(site.companies, locale, true) : null, recent: roughFigure(site.recent, locale, true) };
   const figures = c.why.stats
-    .map((s) => ({ label: s.label, n: counts[(s.value.match(/\{(\w+)\}/)?.[1] ?? "") as keyof typeof counts] }))
-    .filter((s) => s.n > 0)
-    .map((s) => ({ label: s.label, value: nf.format(s.n) }));
+    .map((s) => ({ label: s.label, value: figureOf[(s.value.match(/\{(\w+)\}/)?.[1] ?? "") as keyof typeof figureOf] }))
+    .filter((s): s is { label: string; value: string } => !!s.value);
   const ex = PRO_EXAMPLE;
   const exDate = new Intl.DateTimeFormat(locale === "pt" ? "pt-PT" : locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(ex.job.seen));
 
@@ -346,7 +346,7 @@ export default async function ProPage({ params, searchParams }: { params: Params
             <div aria-hidden className="pro-arc" />
             <figure className="relative">
               <div className="pro-tilt"><Shot locale={locale} name="app_matches" alt={c.hero.shotAlt} priority /></div>
-              <figcaption className="mt-3 text-center text-sm text-text-muted">{c.hero.shotAlt} {c.sample.note}</figcaption>
+              <figcaption className="mt-3 text-center text-sm text-text-muted">{c.hero.shotAlt}</figcaption>
             </figure>
           </div>
         </Container>

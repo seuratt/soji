@@ -52,10 +52,13 @@ export function loadConfig(env: Env = process.env): WorkerConfig {
   const agentKey = env.APP_AGENT_API_KEY?.trim() ?? "";
   if (!agentKey) throw new ConfigError("APP_AGENT_API_KEY is not set: the claim and result routes need it.");
   const settings = requestSettings(env);
+  const codex = loadCodexConfig(env);
+  // Isolation (Pedro, 2026-12-08): in production Codex runs only as the soji-codex user, through its socket.
+  if (provider === "codex" && !codex.socket && env.NODE_ENV === "production") throw new ConfigError("CODEX_SOCKET is not set: in production Codex runs only through the soji-codex runner (ops/world-vps/soji-codex.socket).");
   return {
     provider,
     anthropicApiKey,
-    codex: loadCodexConfig(env),
+    codex,
     baseUrl,
     agentKey,
     ...settings,
@@ -70,4 +73,4 @@ export function loadConfig(env: Env = process.env): WorkerConfig {
 
 /** Safe summary for the start-up log: never the keys. */
 export const describeConfig = (c: WorkerConfig) =>
-  `${c.provider === "codex" ? `provider=codex(bin=${c.codex.bin} model=${c.codex.model || "default"} timeout=${c.codex.timeoutMs}ms cooldown=${c.codex.cooldownMs}ms schema=${c.codex.outputSchema ? "on" : "off"}) fallback=${c.anthropicApiKey ? "claude-api" : "none"} ` : ""}base=${c.baseUrl} models=${c.models.cv}/${c.models.text} effort=${JSON.stringify(c.effort)} poll=${c.pollBusyMs}/${c.pollIdleMs}ms batch=${c.batch} fallbacks=${c.fallbacks ? "default" : "off"} verifier=${c.verifier ? c.verifierModel : "off"}`;
+  `${c.provider === "codex" ? `provider=codex(${c.codex.socket ? "socket" : `direct bin=${c.codex.bin}`} model=${c.codex.model || "default"} timeout=${c.codex.timeoutMs}ms cooldown=${c.codex.cooldownMs}ms schema=${c.codex.outputSchema ? "on" : "off"}) fallback=${c.anthropicApiKey ? "claude-api(limit only)" : "none"} ` : ""}base=${c.baseUrl} models=${c.models.cv}/${c.models.text} effort=${JSON.stringify(c.effort)} poll=${c.pollBusyMs}/${c.pollIdleMs}ms batch=${c.batch} fallbacks=${c.fallbacks ? "default" : "off"} verifier=${c.verifier ? c.verifierModel : "off"}`;

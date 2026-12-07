@@ -6,16 +6,27 @@ const touched: string[] = [];
 const db = new Proxy({}, { get: (_t, model: string) => new Proxy({}, { get: (_u, op: string) => async () => (touched.push(`${model}.${op}`), []) }) });
 vi.mock("@/lib/app/db", () => ({ appDb: () => db, usingAppPostgres: () => false, appJobReader: () => db }));
 vi.mock("@/lib/app/settings", () => ({ getAppSettings: async () => ({ jobPrepEnabled: true, cvAiEnabled: true, aiMonthlyCapEur: 1, aiDailyAlertEur: 1, gamificationChestReward: false }) }));
-vi.mock("@/lib/app/ai/cost", async (orig) => ({ ...(await orig<typeof import("./cost")>()), aiPaused: async () => true }));
+vi.mock("@/lib/app/ai/cost", async (orig) => ({ ...(await orig<typeof import("./cost")>()), aiPaused: async () => true, aiRequestsPaused: async () => true, noteCodexWorker: async () => undefined }));
 
 import { claimJobPreps, requestJobPrep } from "@/lib/app/job-prep/service";
 import { claim, createCvFromAnswers, createRequest } from "@/lib/app/cv-ai/service";
 
 describe("monthly AI cap (APP-559)", () => {
-  it("claims return nothing", async () => {
+  it("claims return nothing (a Claude-only worker, old or new)", async () => {
     expect(await claimJobPreps(3)).toEqual([]);
     expect(await claim(3, new Date())).toEqual([]);
+    expect(await claimJobPreps(3, new Date(), { providers: ["anthropic"], holdCodex: false })).toEqual([]);
+    expect(await claim(3, new Date(), { providers: ["anthropic"], holdCodex: true })).toEqual([]);
     expect(touched).toEqual([]);
+  });
+  it("Codex provider: a worker that offers Codex still claims under the cap (the cap stops only Claude-billed calls)", async () => {
+    touched.length = 0;
+    expect(await claimJobPreps(3, new Date(), { providers: ["codex", "anthropic"], holdCodex: false })).toEqual([]);
+    expect(touched.some((t) => t.startsWith("jobPrep."))).toBe(true);
+    touched.length = 0;
+    expect(await claim(3, new Date(), { providers: ["codex"], holdCodex: false })).toEqual([]);
+    expect(touched.some((t) => t.startsWith("aiCvRequest."))).toBe(true);
+    touched.length = 0;
   });
   it("new requests get 'paused' (the honest message) and nothing is written", async () => {
     const ent = { paid: true, trialLimited: false } as never;

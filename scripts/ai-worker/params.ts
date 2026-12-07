@@ -2,7 +2,8 @@ import type { BetaMessageParam, BetaMessageStreamParams } from "@anthropic-ai/sd
 import type { WorkerConfig } from "./config";
 import { schemaFor, VERIFIER_SCHEMA } from "./schemas";
 import { VERIFIER_SYSTEM } from "./prompts";
-import type { TaskKind } from "./types";
+import type { CallTokens } from "./model";
+import type { AiProvider, TaskKind } from "./types";
 
 /**
  * APP-556 · the request the worker sends, built without the SDK (type imports only), so the eval export (scripts/ai-eval)
@@ -41,7 +42,23 @@ export function requestSettings(env: Env = process.env): Pick<WorkerConfig, "mod
   };
 }
 
-export type ModelRequest = { kind: TaskKind; system: string; messages: BetaMessageParam[]; maxTokens?: number };
+export type ModelRequest = {
+  kind: TaskKind;
+  system: string;
+  messages: BetaMessageParam[];
+  maxTokens?: number;
+  /** Codex provider · the providers the server allows for this item (consent, € cap); absent = the Claude API only. */
+  providers?: AiProvider[];
+  /** Codex provider · extends the item's lease; false = the item is no longer ours (nothing more may be spent on it). */
+  heartbeat?: () => Promise<boolean>;
+};
+
+/** Codex provider · the lease could not be extended between runs of one call (Codex retry, Claude fallback): stop. */
+export class LeaseLostError extends Error {
+  constructor(public readonly calls: CallTokens[] = []) {
+    super("lease lost");
+  }
+}
 
 export const isCvKind = (k: TaskKind) => k === "JOB_PREP" || k === "REVIEW" || k === "LANGUAGE" || k === "CREATE";
 export const baseMaxTokens = (cfg: Pick<WorkerConfig, "maxTokens">, k: TaskKind) => (isCvKind(k) ? cfg.maxTokens.cv : cfg.maxTokens.text);

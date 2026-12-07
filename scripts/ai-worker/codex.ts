@@ -1,40 +1,49 @@
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { BetaMessage, BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
-import type { CodexConfig } from "./codex-config";
+import { REQUIRED_CODEX_DISABLE, type CodexConfig } from "./codex-config";
 import { extractJsonObject, validateAgainstSchema } from "./json-check";
 import type { CallTokens, ModelReply } from "./model";
-import type { ModelRequest } from "./params";
+import { LeaseLostError, type ModelRequest } from "./params";
 import { schemaFor } from "./schemas";
 
 /**
  * Codex provider · runs one prompt through the OpenAI Codex CLI (`codex exec`), logged in with the owner's ChatGPT/Codex
- * subscription, and returns the same ModelReply shape as the Claude API client, so process.ts does not change.
+ * subscription, and returns the same ModelReply shape as the Claude API client, so process.ts barely changes.
+ *
+ * Isolation (Pedro, 2026-12-08): in production the CLI never runs as the worker. Each run is one JSON job sent over a unix
+ * socket (CODEX_SOCKET) to the soji-codex runner (ops/world-vps/soji-codex.socket + soji-codex@.service), a separate Linux
+ * user with its own CODEX_HOME (mode 700) and no access to the worker's env file, keys or files. The job carries only the
+ * prompt, the schema, the model and the feature list: never an environment. Without CODEX_SOCKET (local development, the
+ * tuning harness) the same job runs in-process through the direct executor.
  *
  * Every run:
- * - non-interactive, no approvals, read-only sandbox, ephemeral (no session files), user config and rules ignored, and the
- *   agent's tools turned off (no shell, apps, browser, web search): the model answers from the prompt alone;
+ * - non-interactive, no approvals, read-only sandbox, ephemeral (no session files), user config and rules ignored, and every
+ *   tool-like feature turned off (checked at start-up: the model must see no tool at all, or Codex is refused);
  * - the prompt goes on stdin; the schema and the final answer live in a private temp dir (mode 700) deleted afterwards;
  * - the child gets an allow-listed environment: never the Claude API key, the agent key or an OpenAI key (an OpenAI key
  *   would switch Codex to API billing);
- * - nothing the run prints is logged: failures are reduced to a kind (limit, auth, timeout, missing, invalid, error).
+ * - a hard deadline: the run always ends (timeout + 10 s at most), its process group is killed and its pipes closed;
+ * - nothing the run prints is logged: failures are reduced to a kind (limit, auth, timeout, missing, model, invalid, error).
  * The answer must be ONE JSON object matching the kind's schema; an invalid one is asked again once with the validation
- * errors, then the run fails as "invalid" (the router sends the item to the Claude API).
+ * errors (the lease is extended first), then the run fails as "invalid".
  */
 
 /** The child's environment (plain record: the allow-list below decides what is in it). */
 export type ChildEnv = Record<string, string | undefined>;
 export type CodexRunResult = { code: number | null; stdout: string; stderr: string; timedOut: boolean; spawnError?: string };
-export type CodexRunner = (bin: string, args: string[], input: string, opts: { cwd: string; env: ChildEnv; timeoutMs: number }) => Promise<CodexRunResult>;
-export type CodexFailureKind = "limit" | "auth" | "timeout" | "missing" | "invalid" | "error";
+export type RunOpts = { cwd: string; env: ChildEnv; timeoutMs: number; killGraceMs?: number; hardGraceMs?: number; exitGraceMs?: number };
+export type CodexRunner = (bin: string, args: string[], input: string, opts: RunOpts) => Promise<CodexRunResult>;
+export type CodexFailureKind = "limit" | "auth" | "timeout" | "missing" | "model" | "invalid" | "error";
 
 export class CodexFailure extends Error {
   constructor(
     public readonly kind: CodexFailureKind,
     public readonly calls: CallTokens[],
-    /** invalid only: the last answer as returned (never logged), echoed back on a Codex-only re-ask. */
+    /** invalid only: the last answer as returned (never logged), echoed back on a Codex re-ask. */
     public readonly lastText?: string,
   ) {
     super(`codex ${kind}`);
@@ -44,60 +53,74 @@ export class CodexFailure extends Error {
 const STDOUT_CAP = 16 * 1024 * 1024;
 const STDERR_CAP = 64 * 1024;
 
-/** The real runner: spawn, prompt on stdin, kill the whole process group on timeout. */
-export const spawnRunner: CodexRunner = (bin, args, input, { cwd, env, timeoutMs }) =>
+/**
+ * The real runner: spawn in its own process group, prompt on stdin. At the timeout the group gets SIGTERM, then SIGKILL;
+ * the promise ALWAYS settles: on "close", shortly after "exit" (a grandchild may keep the pipes open), or at the hard
+ * deadline (timeout + 10 s), when the pipes are destroyed and the group is killed whatever state it is in.
+ */
+export const spawnRunner: CodexRunner = (bin, args, input, { cwd, env, timeoutMs, killGraceMs = 5_000, hardGraceMs = 10_000, exitGraceMs = 2_000 }) =>
   new Promise((resolve) => {
     let settled = false;
-    const done = (r: CodexRunResult) => {
-      if (!settled) {
-        settled = true;
-        resolve(r);
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    let child: ReturnType<typeof spawn> | undefined;
+    const timers: NodeJS.Timeout[] = [];
+    const killAll = (sig: NodeJS.Signals) => {
+      try {
+        if (child?.pid) process.kill(-child.pid, sig);
+      } catch {
+        try {
+          child?.kill(sig);
+        } catch {
+          /* already gone */
+        }
       }
     };
-    let child: ReturnType<typeof spawn>;
+    const done = (r: CodexRunResult) => {
+      if (settled) return;
+      settled = true;
+      for (const t of timers) clearTimeout(t);
+      // Nothing of this run may outlive it: the pipes are closed and anything left in the group is killed.
+      child?.stdout?.destroy();
+      child?.stderr?.destroy();
+      child?.stdin?.destroy();
+      killAll("SIGKILL");
+      resolve(r);
+    };
     try {
       child = spawn(bin, args, { cwd, env: env as NodeJS.ProcessEnv, stdio: ["pipe", "pipe", "pipe"], detached: true });
     } catch (e) {
       done({ code: null, stdout: "", stderr: "", timedOut: false, spawnError: (e as NodeJS.ErrnoException).code ?? "spawn_error" });
       return;
     }
-    let stdout = "";
-    let stderr = "";
-    let timedOut = false;
-    child.stdout?.setEncoding("utf8");
-    child.stderr?.setEncoding("utf8");
-    child.stdout?.on("data", (d: string) => {
+    const c = child;
+    c.stdout?.setEncoding("utf8");
+    c.stderr?.setEncoding("utf8");
+    c.stdout?.on("data", (d: string) => {
       if (stdout.length < STDOUT_CAP) stdout += d;
     });
-    child.stderr?.on("data", (d: string) => {
+    c.stderr?.on("data", (d: string) => {
       stderr = (stderr + d).slice(-STDERR_CAP);
     });
-    const killAll = (sig: NodeJS.Signals) => {
-      try {
-        if (child.pid) process.kill(-child.pid, sig);
-      } catch {
-        try {
-          child.kill(sig);
-        } catch {
-          /* already gone */
-        }
-      }
-    };
-    const timer = setTimeout(() => {
-      timedOut = true;
-      killAll("SIGTERM");
-      setTimeout(() => killAll("SIGKILL"), 5_000).unref();
-    }, timeoutMs);
-    child.on("error", (e) => {
-      clearTimeout(timer);
-      done({ code: null, stdout, stderr, timedOut, spawnError: (e as NodeJS.ErrnoException).code ?? "spawn_error" });
+    timers.push(
+      setTimeout(() => {
+        timedOut = true;
+        killAll("SIGTERM");
+        timers.push(setTimeout(() => killAll("SIGKILL"), killGraceMs));
+      }, timeoutMs),
+      setTimeout(() => {
+        timedOut = true;
+        done({ code: null, stdout, stderr, timedOut });
+      }, timeoutMs + hardGraceMs),
+    );
+    c.on("error", (e) => done({ code: null, stdout, stderr, timedOut, spawnError: (e as NodeJS.ErrnoException).code ?? "spawn_error" }));
+    c.on("exit", (code) => {
+      timers.push(setTimeout(() => done({ code, stdout, stderr, timedOut }), exitGraceMs));
     });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      done({ code, stdout, stderr, timedOut });
-    });
-    child.stdin?.on("error", () => undefined);
-    child.stdin?.end(input);
+    c.on("close", (code) => done({ code, stdout, stderr, timedOut }));
+    c.stdin?.on("error", () => undefined);
+    c.stdin?.end(input);
   });
 
 /** The environment the CLI gets: what it needs to run and reach its own service, nothing else. */
@@ -111,15 +134,102 @@ export function childEnv(dir: string, env: ChildEnv = process.env): ChildEnv {
 }
 
 /** The arguments of one run. The prompt is read from stdin ("-"). */
-export function codexArgs(cfg: CodexConfig, o: { dir: string; lastPath: string; schemaPath?: string; disable?: string[] }): string[] {
+export function codexArgs(o: { dir: string; lastPath: string; schemaPath?: string; disable: string[]; model: string; effort: string }): string[] {
   const a = ["exec", "--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "--sandbox", "read-only", "--color", "never", "-C", o.dir];
   a.push("-c", 'approval_policy="never"', "-c", 'web_search="disabled"');
-  for (const f of o.disable ?? cfg.disableFeatures) a.push("--disable", f);
-  if (cfg.model) a.push("-m", cfg.model);
-  if (cfg.reasoningEffort) a.push("-c", `model_reasoning_effort="${cfg.reasoningEffort}"`);
+  for (const f of o.disable) a.push("--disable", f);
+  if (o.model) a.push("-m", o.model);
+  if (o.effort) a.push("-c", `model_reasoning_effort="${o.effort}"`);
   if (o.schemaPath) a.push("--output-schema", o.schemaPath);
   a.push("-o", o.lastPath, "-");
   return a;
+}
+
+/** The tools the model would be given with these settings (offline: `codex debug prompt-input` makes no request). */
+export function toolsArgs(o: { disable: string[]; model: string }): string[] {
+  const a = ["debug", "prompt-input", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"'];
+  if (o.model) a.push("-c", `model="${o.model}"`);
+  for (const f of o.disable) a.push("--disable", f);
+  a.push("Reply with OK.");
+  return a;
+}
+
+/**
+ * One unit of Codex work, as sent over the socket to the soji-codex runner. Deliberately no environment, no paths and no
+ * binary: the runner decides those itself. `exec` is a model run; the others are the offline start-up checks.
+ */
+export type CodexJob =
+  | { op: "version" }
+  | { op: "features" }
+  | { op: "tools"; model: string; disable: string[] }
+  | { op: "exec"; prompt: string; schema: Record<string, unknown> | null; model: string; effort: string; disable: string[]; timeoutMs: number };
+/** What came back: the exit, the JSONL events (stdout), the stderr tail (read, never logged) and the final answer file. */
+export type CodexJobResult = CodexRunResult & { answer: string };
+export type CodexExecutor = (job: CodexJob) => Promise<CodexJobResult>;
+
+const CHECK_TIMEOUT_MS = 60_000;
+
+/** Runs a job in this process (the soji-codex runner itself; locally, the dev worker and the tuning harness). */
+export function directExecutor(d: { bin: string; runner?: CodexRunner; tmpRoot?: string; env?: ChildEnv; timeoutCapMs?: number }): CodexExecutor {
+  const runner = d.runner ?? spawnRunner;
+  return async (job) => {
+    // Private dir (mkdtemp is 0700): the schema and the final answer only; removed whatever happens.
+    const dir = await mkdtemp(path.join(d.tmpRoot ?? tmpdir(), "soji-codex-"));
+    try {
+      const env = childEnv(dir, d.env);
+      if (job.op === "version") return { ...(await runner(d.bin, ["--version"], "", { cwd: dir, env, timeoutMs: CHECK_TIMEOUT_MS })), answer: "" };
+      if (job.op === "features") return { ...(await runner(d.bin, ["features", "list"], "", { cwd: dir, env, timeoutMs: CHECK_TIMEOUT_MS })), answer: "" };
+      if (job.op === "tools") return { ...(await runner(d.bin, toolsArgs(job), "", { cwd: dir, env, timeoutMs: CHECK_TIMEOUT_MS })), answer: "" };
+      const schemaPath = job.schema ? path.join(dir, "schema.json") : undefined;
+      if (schemaPath) await writeFile(schemaPath, JSON.stringify(job.schema), { mode: 0o600 });
+      const lastPath = path.join(dir, "answer.txt");
+      const timeoutMs = Math.min(job.timeoutMs, d.timeoutCapMs ?? Number.MAX_SAFE_INTEGER);
+      const r = await runner(d.bin, codexArgs({ dir, lastPath, schemaPath, disable: job.disable, model: job.model, effort: job.effort }), job.prompt, { cwd: dir, env, timeoutMs });
+      return { ...r, answer: await readFile(lastPath, "utf8").catch(() => "") };
+    } finally {
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  };
+}
+
+const REPLY_CAP = 24 * 1024 * 1024;
+/**
+ * Sends a job to the soji-codex runner over its unix socket: one connection per job, the job as JSON, then half-close; the
+ * runner answers with one JSON result and closes. A socket that is not there reads as "missing" (Codex refused). The
+ * client has its own deadline (the job's timeout + 30 s), so a stuck runner never holds the worker.
+ */
+export function socketExecutor(socketPath: string, o: { graceMs?: number } = {}): CodexExecutor {
+  return (job) =>
+    new Promise((resolve) => {
+      let settled = false;
+      let buf = "";
+      const fail = (spawnError: string, timedOut = false) => finish({ code: null, stdout: "", stderr: "", timedOut, spawnError, answer: "" });
+      const finish = (r: CodexJobResult) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        sock.destroy();
+        resolve(r);
+      };
+      const sock = net.createConnection(socketPath);
+      const timer = setTimeout(() => finish({ code: null, stdout: "", stderr: "", timedOut: true, answer: "" }), (job.op === "exec" ? job.timeoutMs : CHECK_TIMEOUT_MS) + (o.graceMs ?? 30_000));
+      sock.setEncoding("utf8");
+      sock.on("connect", () => sock.end(JSON.stringify(job)));
+      sock.on("data", (d: string) => {
+        buf += d;
+        if (buf.length > REPLY_CAP) fail("reply_too_large");
+      });
+      sock.on("error", (e: NodeJS.ErrnoException) => fail(e.code === "ENOENT" || e.code === "ECONNREFUSED" || e.code === "EACCES" ? "ENOENT" : e.code ?? "socket_error"));
+      sock.on("end", () => {
+        try {
+          const r = JSON.parse(buf) as Partial<CodexJobResult>;
+          const str = (v: unknown) => (typeof v === "string" ? v : "");
+          finish({ code: typeof r.code === "number" ? r.code : null, stdout: str(r.stdout), stderr: str(r.stderr), timedOut: r.timedOut === true, spawnError: typeof r.spawnError === "string" ? r.spawnError : undefined, answer: str(r.answer) });
+        } catch {
+          fail("bad_reply");
+        }
+      });
+    });
 }
 
 /** "codex-<model>" in the form the server's usage records accept ([a-z0-9.-], at most 40). Cost: 0 € (subscription). */
@@ -168,6 +278,8 @@ export function parseEvents(stdout: string): { lastText: string | null; usage: U
 
 const LIMIT = /usage limit|rate[ _-]?limit|too many requests|\b429\b|quota|limit (?:reached|exceeded)|hit your .{0,40}limit|out of credits/i;
 const AUTH = /\b401\b|\b403\b|unauthori[sz]ed|not logged in|log ?in again|sign ?in again|please (?:log|sign) ?in|login required|codex login|auth(?:entication)? (?:failed|expired|required|error)|(?:access|refresh|id)?[ _-]?token (?:has )?(?:expired|is invalid|was revoked|invalid|revoked)|session (?:has )?expired/i;
+/** The account cannot use the model (yet): GPT-6.1 Sol answers HTTP 400 on accounts the rollout has not reached. */
+const MODEL = /model.{0,80}(?:not found|not supported|does not exist|not available|unavailable|no access|not have access|not enabled)|(?:unsupported|unknown|invalid) model|\b400\b.{0,120}model|model.{0,120}\b400\b/i;
 /** What went wrong, from the exit, the event errors and stderr (read here, never logged). */
 export function classifyFailure(r: CodexRunResult, errors: string[]): CodexFailureKind {
   if (r.spawnError) return r.spawnError === "ENOENT" || r.spawnError === "EACCES" || r.spawnError === "ENOTDIR" ? "missing" : "error";
@@ -176,6 +288,7 @@ export function classifyFailure(r: CodexRunResult, errors: string[]): CodexFailu
   const text = `${errors.join("\n")}\n${r.stderr}`;
   if (LIMIT.test(text)) return "limit";
   if (AUTH.test(text)) return "auth";
+  if (MODEL.test(text)) return "model";
   return "error";
 }
 
@@ -236,71 +349,130 @@ export function codexMessage(model: string, text: string): BetaMessage {
 }
 
 export interface CodexProvider {
-  /** Throws CodexFailure when the run failed (limit, auth, timeout, missing, invalid after one retry, error). */
+  /** Throws CodexFailure when the run failed (limit, auth, timeout, missing, model, invalid after one retry, error), or
+   * LeaseLostError when the lease could not be extended before the retry. */
   run(req: ModelRequest): Promise<ModelReply>;
 }
 
-export type CodexDeps = { runner?: CodexRunner; tmpRoot?: string; env?: ChildEnv; disable?: string[] };
+export type CodexDeps = { executor?: CodexExecutor; runner?: CodexRunner; tmpRoot?: string; env?: ChildEnv; disable?: string[] };
+
+/** The executor for this configuration: the soji-codex socket when CODEX_SOCKET is set, else in-process. */
+export const executorFor = (cfg: CodexConfig, deps: CodexDeps = {}): CodexExecutor =>
+  deps.executor ?? (cfg.socket ? socketExecutor(cfg.socket) : directExecutor({ bin: cfg.bin, runner: deps.runner, tmpRoot: deps.tmpRoot, env: deps.env }));
 
 export function codexClient(cfg: CodexConfig, deps: CodexDeps = {}): CodexProvider {
-  const runner = deps.runner ?? spawnRunner;
+  const exec = executorFor(cfg, deps);
   const label = codexModelLabel(cfg.model);
   return {
     async run(req) {
       const schema = schemaFor(req.kind);
-      // Private dir (mkdtemp is 0700): the schema and the final answer only; removed whatever happens.
-      const dir = await mkdtemp(path.join(deps.tmpRoot ?? tmpdir(), "soji-codex-"));
       const calls: CallTokens[] = [];
-      try {
-        const schemaPath = cfg.outputSchema ? path.join(dir, "schema.json") : undefined;
-        if (schemaPath) await writeFile(schemaPath, JSON.stringify(schema), { mode: 0o600 });
-        let correction: { previous: string; errors: string[] } | undefined;
-        for (let i = 0; i < 2; i++) {
-          const lastPath = path.join(dir, `answer-${i}.txt`);
-          const r = await runner(cfg.bin, codexArgs(cfg, { dir, lastPath, schemaPath, disable: deps.disable }), codexPrompt(req, schema, correction), { cwd: dir, env: childEnv(dir, deps.env), timeoutMs: cfg.timeoutMs });
-          const ev = parseEvents(r.stdout);
-          const fileText = await readFile(lastPath, "utf8").catch(() => "");
-          const text = fileText.trim() ? fileText : ev.lastText ?? "";
-          const call: CallTokens = { model: label, inputTokens: Math.max(0, ev.usage.input - ev.usage.cached), outputTokens: ev.usage.output, cacheReadTokens: ev.usage.cached, cacheWriteTokens: 0 };
-          if (r.spawnError || r.timedOut || r.code !== 0 || !text.trim()) {
-            const kind = r.spawnError || r.timedOut || r.code !== 0 ? classifyFailure(r, ev.errors) : ev.errors.length || ev.failed ? classifyFailure(r, ev.errors) : "invalid";
-            // A binary that never started made no call; anything else reached (or may have reached) the service.
-            if (kind !== "missing") calls.push({ ...call, outcome: kind === "invalid" ? "rejected" : "error" });
-            throw new CodexFailure(kind, calls, kind === "invalid" ? text : undefined);
-          }
-          const json = extractJsonObject(text);
-          const errors = json ? validateAgainstSchema(json, schema) : ["the answer has no JSON object"];
-          if (!errors.length) {
-            calls.push(call);
-            return { message: codexMessage(label, JSON.stringify(json)), json, calls };
-          }
-          calls.push({ ...call, outcome: "rejected" });
-          correction = { previous: text, errors };
+      let correction: { previous: string; errors: string[] } | undefined;
+      for (let i = 0; i < 2; i++) {
+        // M3 · the retry is a whole new run (up to CODEX_TIMEOUT_MS): the lease is extended first, or nothing is spent.
+        if (i > 0 && req.heartbeat && !(await req.heartbeat())) throw new LeaseLostError(calls);
+        const r = await exec({ op: "exec", prompt: codexPrompt(req, schema, correction), schema: cfg.outputSchema ? schema : null, model: cfg.model, effort: cfg.reasoningEffort, disable: deps.disable ?? cfg.disableFeatures, timeoutMs: cfg.timeoutMs });
+        const ev = parseEvents(r.stdout);
+        const text = r.answer.trim() ? r.answer : ev.lastText ?? "";
+        const call: CallTokens = { model: label, inputTokens: Math.max(0, ev.usage.input - ev.usage.cached), outputTokens: ev.usage.output, cacheReadTokens: ev.usage.cached, cacheWriteTokens: 0 };
+        if (r.spawnError || r.timedOut || r.code !== 0 || !text.trim()) {
+          const kind = r.spawnError || r.timedOut || r.code !== 0 ? classifyFailure(r, ev.errors) : ev.errors.length || ev.failed ? classifyFailure(r, ev.errors) : "invalid";
+          // A binary that never started made no call; anything else reached (or may have reached) the service.
+          if (kind !== "missing") calls.push({ ...call, outcome: kind === "invalid" ? "rejected" : "error" });
+          throw new CodexFailure(kind, calls, kind === "invalid" ? text : undefined);
         }
-        throw new CodexFailure("invalid", calls, correction?.previous);
-      } finally {
-        await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+        const json = extractJsonObject(text);
+        const errors = json ? validateAgainstSchema(json, schema) : ["the answer has no JSON object"];
+        if (!errors.length) {
+          calls.push(call);
+          return { message: codexMessage(label, JSON.stringify(json)), json, calls };
+        }
+        calls.push({ ...call, outcome: "rejected" });
+        correction = { previous: text, errors };
       }
+      throw new CodexFailure("invalid", calls, correction?.previous);
     },
   };
 }
 
-/**
- * Start-up check (offline: no prompt, no login): the binary answers `--version`, and the feature names to turn off are the
- * ones this CLI version knows (an unknown name would make every run fail). Returns the list to use.
- */
-export async function codexPreflight(cfg: CodexConfig, runner: CodexRunner = spawnRunner, env: ChildEnv = process.env): Promise<{ ok: boolean; version?: string; disable: string[]; dropped: string[] }> {
-  const dir = await mkdtemp(path.join(tmpdir(), "soji-codex-pre-"));
-  try {
-    const v = await runner(cfg.bin, ["--version"], "", { cwd: dir, env: childEnv(dir, env), timeoutMs: 30_000 });
-    if (v.spawnError || v.code !== 0) return { ok: false, disable: cfg.disableFeatures, dropped: [] };
-    const version = v.stdout.trim().split("\n")[0]?.slice(0, 60);
-    const f = await runner(cfg.bin, ["features", "list"], "", { cwd: dir, env: childEnv(dir, env), timeoutMs: 30_000 });
-    if (f.spawnError || f.code !== 0) return { ok: true, version, disable: cfg.disableFeatures, dropped: [] };
-    const known = new Set(f.stdout.split("\n").map((l) => l.trim().split(/\s+/)[0] ?? "").filter((n) => /^[a-z0-9_]+$/.test(n)));
-    if (!known.size) return { ok: true, version, disable: cfg.disableFeatures, dropped: [] };
-    return { ok: true, version, disable: cfg.disableFeatures.filter((n) => known.has(n)), dropped: cfg.disableFeatures.filter((n) => !known.has(n)) };
-  } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+/** Tool names in `codex debug prompt-input` output: every named entry of a "tools" list (namespaces are only folders). */
+export function toolNames(json: unknown): string[] {
+  const names = new Set<string>();
+  const walk = (o: unknown, inTools: boolean) => {
+    if (Array.isArray(o)) return o.forEach((x) => walk(x, inTools));
+    if (!o || typeof o !== "object") return;
+    const r = o as Record<string, unknown>;
+    if (inTools && typeof r.name === "string" && r.type !== "namespace") names.add(String(r.name).slice(0, 60));
+    for (const [k, v] of Object.entries(r)) walk(v, inTools || k === "tools");
+  };
+  walk(json, false);
+  return [...names].sort();
+}
+
+/** Enabled features that give the agent a capability (tools, browsing, apps, agents, code, hooks): all turned off. */
+const TOOL_LIKE = /tool|exec|browser|image_generation|view_image|search|plugin|^apps$|agent|mcp|automation|computer|shell|repl|code_mode|web|goal|skill|sleep|hook|memor|collab|request_permissions/;
+/** Safety or budget switches that only look tool-like: left as the CLI sets them. */
+const KEEP_ON = new Set(["untrusted_as_tool_output"]);
+
+/** Parses `codex features list` ("name  stage  true|false" per line). */
+export function parseFeatures(stdout: string): { known: Set<string>; enabled: Set<string> } {
+  const known = new Set<string>();
+  const enabled = new Set<string>();
+  for (const line of stdout.split("\n")) {
+    const parts = line.trim().split(/\s+/);
+    const name = parts[0] ?? "";
+    if (!/^[a-z0-9_]{1,60}$/.test(name)) continue;
+    known.add(name);
+    if (parts.at(-1) === "true") enabled.add(name);
   }
+  return { known, enabled };
+}
+
+export type PreflightKind = "missing" | "unsafe" | "model" | "auth" | "limit" | "error";
+export type PreflightResult = { ok: boolean; kind?: PreflightKind; version?: string; disable: string[]; detail?: string };
+
+const PROBE_SCHEMA = { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false };
+
+/**
+ * Start-up check (M1, fails closed). Codex is refused (treated as missing) unless:
+ * - the binary answers `--version` and `features list`;
+ * - the CLI knows shell_tool and unified_exec (the switches that remove command execution);
+ * - with every tool-like feature it reports as enabled turned off (plus the default list), `codex debug prompt-input`
+ *   shows the model NO tool at all.
+ * Then, unless CODEX_PROBE=off, one tiny real run ({"ok": true}) reports a model the account cannot use yet (HTTP 400),
+ * an expired login or a usage limit before any item is claimed. The probe carries no personal data.
+ * Returns the feature list every run must pass.
+ */
+export async function codexPreflight(cfg: CodexConfig, deps: CodexDeps & { probe?: boolean } = {}): Promise<PreflightResult> {
+  const exec = executorFor(cfg, deps);
+  const refuse = (kind: PreflightKind, detail?: string, version?: string): PreflightResult => ({ ok: false, kind, detail, version, disable: [] });
+  const v = await exec({ op: "version" });
+  if (v.spawnError || v.code !== 0) return refuse("missing", v.spawnError ? `start: ${v.spawnError.slice(0, 40)}` : `--version exit ${v.code}`);
+  const version = v.stdout.trim().split("\n")[0]?.slice(0, 60);
+  const f = await exec({ op: "features" });
+  if (f.spawnError || f.code !== 0) return refuse("missing", "features list failed", version);
+  const { known, enabled } = parseFeatures(f.stdout);
+  const absent = REQUIRED_CODEX_DISABLE.filter((n) => !known.has(n));
+  if (absent.length) return refuse("unsafe", `this CLI does not know ${absent.join(",")}: command execution could not be turned off`, version);
+  const wanted = new Set([...(deps.disable ?? cfg.disableFeatures), ...[...enabled].filter((n) => TOOL_LIKE.test(n) && !KEEP_ON.has(n))]);
+  const disable = [...wanted].filter((n) => known.has(n)).sort();
+  const t = await exec({ op: "tools", model: cfg.model, disable });
+  if (t.spawnError || t.code !== 0) return refuse("unsafe", "the tool check did not run", version);
+  let tools: string[];
+  try {
+    tools = toolNames(JSON.parse(t.stdout));
+  } catch {
+    return refuse("unsafe", "the tool check gave no readable answer", version);
+  }
+  if (tools.length) return refuse("unsafe", `the model would still see tools: ${tools.slice(0, 12).join(",")}`, version);
+  if (deps.probe ?? cfg.probe) {
+    const r = await exec({ op: "exec", prompt: 'Reply with the JSON object {"ok": true} and nothing else.', schema: cfg.outputSchema ? PROBE_SCHEMA : null, model: cfg.model, effort: "", disable, timeoutMs: Math.min(cfg.timeoutMs, 120_000) });
+    const ev = parseEvents(r.stdout);
+    if (r.spawnError || r.timedOut || r.code !== 0 || ev.failed) {
+      const kind = classifyFailure(r, ev.errors);
+      const k: PreflightKind = kind === "missing" || kind === "model" || kind === "auth" || kind === "limit" ? kind : "error";
+      return refuse(k, `probe run failed (${kind})`, version);
+    }
+  }
+  return { ok: true, version, disable };
 }

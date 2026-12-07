@@ -1,0 +1,22 @@
+# Codex provider · the door between the AI worker and the Codex CLI (Pedro, 2026-12-08: Codex runs as a SEPARATE user).
+# The worker (user soji-ai, group soji-ai) connects to /run/soji-codex/codex.sock; systemd starts one soji-codex@.service
+# per connection, as the user soji-codex, with the connection as its stdin/stdout. Only members of soji-ai may connect.
+# Why a socket and not sudo: the worker unit runs with NoNewPrivileges=true and RestrictSUIDSGID=true, so sudo cannot work
+# from it (and should not); socket activation needs no privilege on the worker side and no sudoers rule at all.
+# Install: see the header of soji-codex@.service.
+[Unit]
+Description=SOJI Codex runner socket (jobs from the AI worker, run as soji-codex)
+
+[Socket]
+ListenStream=/run/soji-codex/codex.sock
+Accept=yes
+SocketUser=root
+SocketGroup=soji-ai
+SocketMode=0660
+# systemd creates /run/soji-codex itself (the socket's parent directory).
+DirectoryMode=0755
+# One item at a time is the worker's default (AI_BATCH=1); a few spare for the start-up checks.
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

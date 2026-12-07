@@ -77,7 +77,7 @@ async function main() {
   const cfg = loadCodexConfig(process.env);
   const pre = await codexPreflight(cfg);
   if (!pre.ok) {
-    console.error(`[codex-tune] CODEX_BIN (${cfg.bin}) does not run: install the Codex CLI and log in first. Nothing was sent.`);
+    console.error(`[codex-tune] start-up check failed (${pre.kind ?? "error"}${pre.detail ? `: ${pre.detail}` : ""}): install the Codex CLI, log in, or set CODEX_MODEL. No CV was sent.`);
     process.exit(2);
   }
   const kinds = (arg("kinds") ?? "JOB_PREP,MESSAGE,LETTER,REVIEW,LANGUAGE").split(",").map((k) => k.trim().toUpperCase()) as TaskKind[];

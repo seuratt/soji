@@ -927,6 +927,8 @@ model AiCvRequest {
   /// Monday (Lisbon) of the week it was asked in (quota)
   weekOf          DateTime  @db.Date
   attempts        Int       @default(0)
+  /// Codex provider · technical failures given back to the queue without using an attempt (capped; see MAX_FREE_RETRIES)
+  freeRetries     Int       @default(0)
   claimedAt       DateTime?
   leaseUntil      DateTime?
   resultVersionId String?
@@ -994,6 +996,8 @@ model JobPrep {
   /// Monday (Lisbon) of the week it was asked in (quota)
   weekOf          DateTime  @db.Date
   attempts        Int       @default(0)
+  /// Codex provider · technical failures given back to the queue without using an attempt (capped; see MAX_FREE_RETRIES)
+  freeRetries     Int       @default(0)
   leaseUntil      DateTime?
   resultVersionId String?
   applicationId   String?

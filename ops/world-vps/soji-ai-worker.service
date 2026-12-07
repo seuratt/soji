@@ -15,13 +15,8 @@
 #     -p WorkingDirectory=/opt/soji-ai-worker/app /opt/soji-ai-worker/app/node_modules/.bin/tsx scripts/ai-worker/main.ts --once
 #   systemctl enable --now soji-ai-worker && journalctl -u soji-ai-worker -f
 # Stop at any time: systemctl stop soji-ai-worker (queued requests wait; nobody is charged).
-# Codex provider (scripts/ai-worker/README.md): the Codex login lives in /var/lib/soji-ai-codex (StateDirectory below,
-# owned by soji-ai, mode 700). Install the CLI with `npm i -g @openai/codex`; Pedro logs in once with
-#   sudo -u soji-ai env CODEX_HOME=/var/lib/soji-ai-codex HOME=/var/lib/soji-ai-codex codex login --device-auth
-# then sets AI_PROVIDER=codex in worker.env and restarts. Back to the Claude API only: remove AI_PROVIDER (or set it to
-# anthropic) and restart.
 [Unit]
-Description=SOJI AI worker (CV and message preparations via the Anthropic API, or Codex first with AI_PROVIDER=codex)
+Description=SOJI AI worker (CV and message preparations via the Anthropic API)
 After=network-online.target
 Wants=network-online.target
 # A crash loop (5 failures in 10 min) or a stop on exit 2/3 puts the unit in "failed": the owner gets an e-mail.
@@ -47,11 +42,6 @@ PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 # No ReadWritePaths: the code and the env file are read-only for the worker.
-# Codex provider: the only writable place is the Codex login/state dir (token refreshes); unused with the Claude API only.
-StateDirectory=soji-ai-codex
-StateDirectoryMode=0700
-Environment=CODEX_HOME=/var/lib/soji-ai-codex
-Environment=HOME=/var/lib/soji-ai-codex
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true

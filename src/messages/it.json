@@ -263,7 +263,7 @@
   },
   "legal": {
     "privacyTitle": "Informativa sulla privacy",
-    "privacyUpdated": "Ultimo aggiornamento: novembre 2026",
+    "privacyUpdated": "Ultimo aggiornamento: dicembre 2026",
     "privacyBody": [
       "## Chi è responsabile",
       "SOJI («noi») gestisce hiring.sojistudio.com ed è il titolare del trattamento dei dati personali descritti in questa informativa. Puoi contattarci all'indirizzo info@sojistudio.com.",
@@ -278,7 +278,7 @@
       "**Lista d’attesa di SOJI Pro.** Se lasci la tua email nella pagina /pro, la usiamo solo per confermare il tuo posto e avvisarti del lancio. Conserviamo l’email fino a 12 mesi dopo il lancio o finché non chiedi di uscire (link nell’email di conferma o rispondendo a una qualsiasi nostra email).",
       "**Messaggi che ci invii.** Se ci scrivi una email, conserviamo la conversazione per il tempo necessario a risponderti e a gestire eventuali seguiti.",
       "## Chi tratta i dati per noi",
-      "Ci avvaliamo di fornitori di servizi che trattano i dati per nostro conto: hosting web (Hostinger), invio di email, pagamenti (Stripe), elaborazione con IA del CV Rebuild a pagamento (Anthropic) e i fornitori di analisi indicati sopra (Google e Microsoft). Alcuni di essi possono trattare i dati al di fuori dello Spazio economico europeo, sulla base di garanzie come le clausole contrattuali tipo. Non vendiamo i dati personali.",
+      "Ci avvaliamo di fornitori di servizi che trattano i dati per nostro conto: hosting web (Hostinger), invio di email, pagamenti (Stripe), elaborazione con IA del CV Rebuild a pagamento (Anthropic), elaborazione con IA delle funzioni di IA della SOJI App, come la preparazione delle candidature (Anthropic e OpenAI), e i fornitori di analisi indicati sopra (Google e Microsoft). Alcuni di essi possono trattare i dati al di fuori dello Spazio economico europeo, sulla base di garanzie come le clausole contrattuali tipo. Non vendiamo i dati personali.",
       "## Link di segnalazione e altri siti",
       "Se clicchi su un link «Candidati», lasci SOJI e ti candidi direttamente sul sito della piattaforma. SOJI non raccoglie né conserva ciò che invii lì. I link di candidatura sono link di segnalazione (referral): la piattaforma di destinazione può usare cookie o parametri nell'URL per attribuirci la tua candidatura, e SOJI può ricevere un compenso di segnalazione se vieni assunto tramite di essi. Per te non ha alcun costo.",
       "**Offerte dei partner nelle ricerche Worldwide.** Quando cerchi offerte Worldwide, il tuo indirizzo IP e il nome del tuo browser vengono inviati a Careerjet per mostrare offerte dei partner per la tua ricerca; SOJI non li conserva.",

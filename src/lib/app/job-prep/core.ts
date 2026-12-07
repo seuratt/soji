@@ -28,9 +28,19 @@ export const MAX_ATTEMPTS = 3;
  * APP-552 · consent to send the CV text (no contacts) and the ad to the AI provider, once per account (Pedro 30/11). Bump the
  * version whenever the consent text changes: everyone is asked again.
  */
-export const JOB_PREP_CONSENT_VERSION = "2026-11-30";
+export const JOB_PREP_CONSENT_VERSION = "2026-12-08";
+/**
+ * Codex provider (Pedro, 2026-12-08) · consent texts and the AI providers each one names. "2026-11-30" named Anthropic only;
+ * "2026-12-08" names Anthropic and OpenAI. Stored consents are never rewritten: an account on the old text is asked again at
+ * its next preparation (hasJobPrepConsent is false), and until then its items go to the Claude API only.
+ */
+export type AiProvider = "anthropic" | "codex";
+export const AI_PROVIDERS: AiProvider[] = ["codex", "anthropic"];
+export const CONSENT_PROVIDERS: Record<string, AiProvider[]> = { "2026-11-30": ["anthropic"], [JOB_PREP_CONSENT_VERSION]: ["codex", "anthropic"] };
 export type ConsentRow = { jobPrepConsentAt: Date | null; jobPrepConsentVersion: string | null } | null | undefined;
 export const hasJobPrepConsent = (a: ConsentRow) => !!a?.jobPrepConsentAt && a.jobPrepConsentVersion === JOB_PREP_CONSENT_VERSION;
+/** The providers the account's stored consent allows (empty: no consent, withdrawn, or an unknown text). */
+export const consentProviders = (a: ConsentRow): AiProvider[] => (a?.jobPrepConsentAt && a.jobPrepConsentVersion ? [...(CONSENT_PROVIDERS[a.jobPrepConsentVersion] ?? [])] : []);
 /** What the server does with a request: stored consent → ok; ticked now → store it, then ok; neither → refuse. */
 export function consentDecision(a: ConsentRow, ticked: boolean): "ok" | "store" | "refuse" {
   if (hasJobPrepConsent(a)) return "ok";

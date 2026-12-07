@@ -43,4 +43,13 @@ describe("AI worker migration", () => {
     for (const x of st) expect(APP_STEPS.some((s) => s.sql === x), x).toBe(true);
     expect(read("prisma/supabase/migrations/20261202200500_ai_worker_r3/migration.sql")).toMatch(/"AiCvRequest" ADD COLUMN IF NOT EXISTS "redactions" INTEGER/);
   });
+  it("Codex provider: freeRetries on JobPrep and AiCvRequest, additive, in APP_STEPS and mirrored", () => {
+    const st = statements(read("prisma/migrations/20261208090000_ai_codex_free_retries/migration.sql"));
+    expect(st).toEqual(["ALTER TABLE `JobPrep` ADD COLUMN `freeRetries` INTEGER NOT NULL DEFAULT 0", "ALTER TABLE `AiCvRequest` ADD COLUMN `freeRetries` INTEGER NOT NULL DEFAULT 0"]);
+    for (const x of st) expect(APP_STEPS.some((s) => s.sql === x), x).toBe(true);
+    const pg = read("prisma/supabase/migrations/20261208090000_ai_codex_free_retries/migration.sql");
+    expect(pg).toMatch(/"JobPrep" ADD COLUMN IF NOT EXISTS "freeRetries" INTEGER NOT NULL DEFAULT 0/);
+    expect(pg).toMatch(/"AiCvRequest" ADD COLUMN IF NOT EXISTS "freeRetries" INTEGER NOT NULL DEFAULT 0/);
+    expect(pg).not.toMatch(/DROP|RENAME/i);
+  });
 });

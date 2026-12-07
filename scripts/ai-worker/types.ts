@@ -27,6 +27,8 @@ export type JobPrepItem = {
   instructions: { rules: string[]; output: string };
   /** R3-I2 · issued by the server at claim; sent with every usage report. */
   claimToken?: string;
+  /** Codex provider · who may run this item (the person's consent, the € cap); absent = the Claude API only. */
+  providers?: AiProvider[];
 };
 
 export type CvAiItem = {
@@ -52,7 +54,14 @@ export type CvAiItem = {
   instructions: { rules: string[] };
   /** R3-I2 · issued by the server at claim; sent with every usage report. */
   claimToken?: string;
+  /** Codex provider · who may run this item (the person's consent, the € cap); absent = the Claude API only. */
+  providers?: AiProvider[];
 };
+
+/** Codex provider · mirrors src/lib/app/job-prep/core.ts AiProvider and src/lib/app/ai/routing.ts ClaimOffer. */
+export type AiProvider = "codex" | "anthropic";
+/** What the worker can run right now, sent with every claim; `holdCodex` = items Codex may run must wait for Codex. */
+export type ClaimOffer = { providers: AiProvider[]; holdCodex: boolean };
 
 /** The task family decides the model, the frozen system prompt, the output schema and the effort. */
 export type TaskKind = "JOB_PREP" | "MESSAGE" | "LETTER" | "REVIEW" | "LANGUAGE" | "CREATE";
@@ -81,7 +90,13 @@ export type Verification =
   | { status: "error"; reason?: string }
   | { status: "skipped" };
 /** Server answer to a failure: with `again`, `retry` true = the server counted the attempt and kept the lease (go on now). */
-export type FailReply = { status: number; retry?: boolean; state?: string };
+export type FailReply = { status: number; retry?: boolean; state?: string; free?: boolean };
 /** How a failure is reported: `again` = this attempt produced nothing usable, may I try once more now? (the server decides);
  * `retry` = give it back to the queue; neither = FAILED now. */
-export type FailMode = { retry: boolean; again?: boolean };
+export type FailMode = {
+  retry: boolean;
+  again?: boolean;
+  /** Codex provider · a technical failure (timeout, expired login, missing binary, limit with no fallback, worker error):
+   * back to the queue WITHOUT using one of the person's attempts (the server caps how often). */
+  free?: boolean;
+};

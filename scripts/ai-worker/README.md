@@ -9,23 +9,40 @@ anything else. The full install of the worker itself is in `ops/world-vps/soji-a
 | `AI_PROVIDER` | What runs | Needs |
 |---|---|---|
 | unset or `anthropic` | The Claude API only. This is the behaviour from before Codex, unchanged. | `ANTHROPIC_API_KEY` |
-| `codex` with `ANTHROPIC_API_KEY` | Codex CLI first; the Claude API as the fallback; verifier on Claude Haiku | Codex login + key |
-| `codex` without the key | Codex only: no fallback, verifier `skipped` | Codex login |
+| `codex` with `ANTHROPIC_API_KEY` | Codex CLI first; the Claude API only after a Codex usage/rate limit; verifier on Claude Haiku | soji-codex runner + key |
+| `codex` without the key | Codex only: no fallback, verifier `skipped` | soji-codex runner |
 
-### How the fallback works (`router.ts`)
+### Which provider runs an item (`router.ts`, Pedro 2026-12-08)
+
+The server decides, per item, which providers are allowed (`providers` on every claimed item):
+
+- **Consent.** The consent text of 2026-11-30 names Anthropic only; the text of 2026-12-08 names Anthropic and OpenAI.
+  Stored consents are never rewritten. An account on the old text is shown the new text and must agree again at its
+  next preparation; until then its items go to the Claude API only (a Codex-only worker leaves them in the queue).
+  CV review and translation have their own one-time consent that names no provider: they go to Codex only when the
+  account holds the 2026-12-08 consent, otherwise to the Claude API only.
+- **€ cap.** Reaching the monthly cap stops only Claude-billed calls (the fallback and the Haiku verifier, which becomes
+  `skipped`). Codex keeps claiming and working. New requests are refused ("paused") only while no Codex worker has
+  claimed in the last 10 minutes.
+
+The worker then:
 
 - Codex answers with one JSON object that passes the kind's schema: that answer goes on to the server checks.
-- Invalid JSON or a schema mismatch: Codex is asked once more, with the validation errors. If the retry also fails, the
-  item goes to the Claude API.
-- Usage limit, rate limit, expired login, or a binary that does not run: the item goes to the Claude API, and Codex is
-  paused (in memory) for `CODEX_COOLDOWN_MS`, 30 min by default. During the pause every item goes straight to the
-  Claude API. Once the pause is over, Codex is tried again.
-- Timeout or any other Codex error: that item goes to the Claude API. Codex is not paused.
-- Once an item has fallen back, its re-asks also go to the Claude API, so one conversation never mixes the two models.
-- The Claude API keeps the monthly € cap exactly as before.
-- Codex only (no key): a limit, login, timeout or binary failure gives the item back to the queue. The server still caps
-  attempts at 3. While Codex is paused the worker claims nothing. An invalid answer after the retry counts as a normal
-  "no JSON" attempt.
+- Invalid JSON or a schema mismatch: Codex is asked once more, with the validation errors (the lease is extended first).
+  If the retry also fails, that is a normal "no JSON" attempt: it counts, and the next attempt is Codex again.
+- **Usage or rate limit: the only case that goes to the Claude API**, when the item allows it and the worker has a key.
+  The lease is extended first. Codex pauses (in memory) for `CODEX_COOLDOWN_MS`, 30 min by default; meanwhile the claims
+  offer the Claude API only. Once an item has fallen back, its re-asks also go to the Claude API, so one conversation
+  never mixes the two models.
+- Timeout or any other Codex error: the item goes back to the queue for Codex. Never to the Claude API.
+- Expired login, missing runner/binary, a model the account cannot use (HTTP 400), or a failed start-up check: Codex
+  pauses for the cool-down and the item goes back to the queue. While paused, claims say `holdCodex`, so the server
+  keeps every item Codex may run queued (no lease, no attempt). When the pause ends, the start-up check runs again.
+- **Attempts.** Technical failures (timeout, expired login, missing binary, a limit with no fallback, the worker's own
+  crash or lost lease) go back with fail mode `free`: none of the person's 3 attempts is used. The server allows 8 free
+  returns per item (`MAX_FREE_RETRIES`), then they count like before. Only a bad model answer (invalid after the retry,
+  or the server's checks rejecting the content) uses an attempt.
+- A batch stops at the first pause: items it can no longer run go back unstarted (free).
 - Log lines name the task kind, the failure class and the provider switch. They never contain the CV, the message or
   any key.
 
@@ -33,8 +50,28 @@ anything else. The full install of the worker itself is in `ops/world-vps/soji-a
 
 Codex calls are recorded like every other call, with their tokens, under the model name `codex-<CODEX_MODEL>` (or
 `codex-default`). `src/lib/app/ai/pricing.ts` prices every `codex-*` model at 0 €, so these calls show up in the call
-counts but never move the € cap or the daily alert. **The server change must be deployed before the worker is switched
-to Codex.** Otherwise the server prices `codex-*` as an unknown, expensive model.
+counts but never move the € cap or the daily alert. **The server change (and its migration) must be deployed before
+the worker is switched to Codex.** Otherwise the server prices `codex-*` as an unknown, expensive model, sends no
+`providers`, and the worker treats every item as Claude-only.
+
+### Isolation: Codex runs as the user `soji-codex`
+
+The worker never runs Codex. Each run is one JSON job sent over the unix socket `/run/soji-codex/codex.sock`
+(`ops/world-vps/soji-codex.socket`, `Accept=yes`). systemd starts one `soji-codex@.service` per connection, as the
+separate user `soji-codex`, with the connection as stdin/stdout; `codex-runner.ts` reads the job, `codex-wrapper.ts`
+validates every field, runs Codex and writes one JSON result back.
+
+- Why not sudo: the worker unit has `NoNewPrivileges=true` and `RestrictSUIDSGID=true`, so sudo cannot run from it.
+  Socket activation needs no privilege on the worker side and no sudoers rule.
+- The job carries only the prompt, the schema, the model, the reasoning effort, the feature list and the timeout
+  (capped at 10 min). No environment, no binary path, no file path. A test checks that nothing of the worker's
+  environment reaches the job or the spawned command.
+- `soji-codex` owns `/var/lib/soji-codex` (mode 700, the Codex login). It cannot read `worker.env` (root:root 600).
+  Its environment is the unit's own: `CODEX_HOME`, `HOME`, `PATH`, `LANG`, `CODEX_BIN`.
+- Temp files (schema, answer) live in that job's private `/tmp` and are deleted after each run.
+- Only members of the group `soji-ai` may connect to the socket (mode 0660).
+- In production (`NODE_ENV=production`) the worker refuses to start with `AI_PROVIDER=codex` and no `CODEX_SOCKET`.
+  Without `CODEX_SOCKET` (local development, the tuning harness) Codex runs in-process.
 
 ### How a Codex run is locked down (`codex.ts`)
 
@@ -42,10 +79,16 @@ to Codex.** Otherwise the server prices `codex-*` as an unknown, expensive model
 -c approval_policy="never" -c web_search="disabled" --disable shell_tool --disable unified_exec … --output-schema
 <schema> -o <answer file> -`
 
-- The prompt goes in on stdin. The schema and the answer file sit in a private temp dir (mode 700) that is deleted
-  after every run. `--ephemeral` keeps Codex from writing session files, so the CV is not stored in `CODEX_HOME`.
-- The agent gets no tools: no shell, apps, plugins, browser or web search. It can only answer. When the worker starts,
-  it drops any feature name the installed CLI does not know from the disable list, and logs which ones it dropped.
+- The prompt goes in on stdin. `--ephemeral` keeps Codex from writing session files, so the CV is not stored in
+  `CODEX_HOME`.
+- **Start-up check (fails closed).** Codex is refused (treated as missing, items wait) unless the CLI answers
+  `--version` and `features list`, knows `shell_tool` and `unified_exec`, and, with every tool-like feature it reports as
+  enabled turned off (plus the default list), `codex debug prompt-input` shows the model **no tool at all**. Feature
+  names the installed CLI does not know are not passed (they would make every run fail). Then, unless `CODEX_PROBE=off`,
+  one tiny real run (`{"ok": true}`, no personal data) reports a model the account cannot use yet, an expired login or a
+  usage limit before any item is claimed.
+- Every run has a hard deadline: at the timeout the process group gets SIGTERM, then SIGKILL; the run always ends at
+  timeout + 10 s at the latest, with its pipes closed, even if a child keeps them open.
 - The child process gets a short allow-listed environment: PATH, HOME, CODEX_HOME, locale and proxy settings.
   `ANTHROPIC_API_KEY`, `APP_AGENT_API_KEY` and `OPENAI_API_KEY` are never passed. An OpenAI key would make Codex bill
   the API instead of the subscription.
@@ -55,52 +98,64 @@ to Codex.** Otherwise the server prices `codex-*` as an unknown, expensive model
 | Variable | Default | Meaning |
 |---|---|---|
 | `AI_PROVIDER` | `anthropic` | `codex` = Codex first |
-| `CODEX_BIN` | `codex` | CLI path or name on PATH |
-| `CODEX_MODEL` | (CLI default) | passed with `-m`; also the name the usage records show |
-| `CODEX_TIMEOUT_MS` | `420000` (7 min) | the run is killed after this; allowed range 30 s to 30 min |
-| `CODEX_COOLDOWN_MS` | `1800000` (30 min) | how long Codex stays paused after a limit, login or binary failure |
+| `CODEX_SOCKET` | (none) | the soji-codex runner socket; set by the drop-in `soji-ai-worker.service.d/codex.conf`; required in production |
+| `CODEX_MODEL` | `gpt-6.1-sol` in `ai-worker.env.example` | GPT-6.1 Sol. Some accounts get HTTP 400 until access rolls out: the start-up check logs `codex model … HTTP 400` and Codex stays paused (Codex items wait) until you change `CODEX_MODEL` or access arrives. Also the name the usage records show |
+| `CODEX_TIMEOUT_MS` | `420000` (7 min) | the run is killed after this; allowed range 30 s to 10 min |
+| `CODEX_COOLDOWN_MS` | `1800000` (30 min) | how long Codex stays paused after a limit, login, binary, model or start-up failure |
 | `CODEX_OUTPUT_SCHEMA` | `on` | `off` = do not pass `--output-schema`; the JSON is then enforced by the prompt and the validator alone |
 | `CODEX_REASONING_EFFORT` | (CLI default) | `minimal`, `low`, `medium`, `high` or `xhigh` |
-| `CODEX_DISABLE_FEATURES` | `shell_tool,unified_exec,apps,plugins,browser_use,computer_use,image_generation,hooks,memories,multi_agent` | Codex features turned off on every run |
-| `CODEX_HOME` | set by the unit: `/var/lib/soji-ai-codex` | where the Codex login lives |
+| `CODEX_PROBE` | `on` | `off` = skip the tiny real run of the start-up check |
+| `CODEX_DISABLE_FEATURES` | (none) | extra features to turn off; the default list and every enabled tool-like feature are turned off anyway |
+| `CODEX_BIN` | `codex` | only where Codex is spawned: the soji-codex unit, or local runs without `CODEX_SOCKET` |
 
 The Claude variables (`ANTHROPIC_API_KEY`, `AI_MODEL_*`, `AI_EFFORT*`, `AI_VERIFIER`, …) work as before. The verifier
-always uses the Claude API and is `skipped` when there is no key.
+always uses the Claude API and is `skipped` when there is no key or the item does not allow the Claude API.
 
 ## Install Codex on the VPS (Pedro)
 
-1. As root: `npm i -g @openai/codex`, then check with `codex --version`.
-2. Copy the updated `ops/world-vps/soji-ai-worker.service` to `/etc/systemd/system/` and run
-   `systemctl daemon-reload`. The unit now creates `/var/lib/soji-ai-codex` (owned by `soji-ai`, mode 700) and sets
-   `CODEX_HOME` and `HOME` to it.
-3. Create the state dir once, if the unit has not run yet:
-   `install -d -o soji-ai -g soji-ai -m 700 /var/lib/soji-ai-codex`.
-4. Log in once, yourself, with device auth:
-   `sudo -u soji-ai env CODEX_HOME=/var/lib/soji-ai-codex HOME=/var/lib/soji-ai-codex codex login --device-auth`,
-   then confirm with `… codex login status`. Use one ChatGPT account; the worker never rotates accounts.
-5. Make sure `/var/lib/soji-ai-codex` has no `AGENTS.md` and no `config.toml` with MCP servers. The worker ignores
-   `config.toml` anyway.
-6. Add `AI_PROVIDER=codex` (and `CODEX_MODEL=…` if you want a fixed model) to `/opt/soji-ai-worker/worker.env`.
-   Keep `ANTHROPIC_API_KEY` there to have the fallback.
-7. Test with one round: the `systemd-run … main.ts --once` line in the unit file. Then run
-   `systemctl restart soji-ai-worker` and `journalctl -u soji-ai-worker -f`. The start line shows
-   `provider=codex(…) fallback=claude-api` and the Codex version.
+The server (with the migration `20261208090000_ai_codex_free_retries`) goes first. Then, as root on the VPS:
 
-If the log shows `codex auth … the Codex login expired`, repeat step 4.
+1. `useradd --system --home-dir /var/lib/soji-codex --shell /usr/sbin/nologin soji-codex`
+2. `npm i -g @openai/codex`, then check with `codex --version`.
+3. `cp ops/world-vps/soji-codex.socket ops/world-vps/soji-codex@.service /etc/systemd/system/`,
+   `mkdir -p /etc/systemd/system/soji-ai-worker.service.d`,
+   `cp ops/world-vps/soji-ai-worker.service.d/codex.conf /etc/systemd/system/soji-ai-worker.service.d/`,
+   `systemctl daemon-reload && systemctl enable --now soji-codex.socket`.
+   The base `soji-ai-worker.service` does not change.
+4. `install -d -o soji-codex -g soji-codex -m 700 /var/lib/soji-codex /var/lib/soji-codex/home`
+5. Log in once, yourself, with device auth:
+   `sudo -u soji-codex env -i PATH=/usr/local/bin:/usr/bin:/bin CODEX_HOME=/var/lib/soji-codex/home HOME=/var/lib/soji-codex/home codex login --device-auth`,
+   then confirm with the same prefix and `codex login status`. Use one ChatGPT account; the worker never rotates accounts.
+6. Make sure `/var/lib/soji-codex/home` has no `AGENTS.md` and no `config.toml` with MCP servers. Runs ignore
+   `config.toml` anyway.
+7. In `/opt/soji-ai-worker/worker.env`: `AI_PROVIDER=codex` and `CODEX_MODEL=gpt-6.1-sol`. Keep `ANTHROPIC_API_KEY`
+   there to have the limit fallback, the verifier, and the Claude route for accounts on the old consent.
+8. `systemctl restart soji-ai-worker` and `journalctl -u soji-ai-worker -f`. The start line shows
+   `provider=codex(socket …) fallback=claude-api(limit only)`, then `start-up check passed (… features off, no tools
+   visible)`. If it shows `codex model … HTTP 400`, the account has no GPT-6.1 Sol access yet: set another
+   `CODEX_MODEL` or wait. `codex unsafe` means the installed CLI cannot turn its tools off: pin a CLI version that can.
+9. **Privacy check after the first real run.** With a test account, run one preparation with a fictitious CV that
+   contains a unique made-up string (for example `Zyxwv Analytics 4711`). When it is ready, as root:
+   `grep -rIl "Zyxwv Analytics 4711" /var/lib/soji-codex /var/lib/soji-ai* 2>/dev/null; journalctl -u 'soji-codex@*' -u soji-ai-worker --since today | grep -c "Zyxwv"`.
+   Both must find nothing (no file, count 0). If a file under `/var/lib/soji-codex` matches, stop the worker
+   (`AI_PROVIDER` back to `anthropic`) and report it.
+
+If the log shows `codex auth … log in again as soji-codex`, repeat step 5. Items wait in the queue meanwhile; no
+attempt is used.
 
 ## Switch back to the Claude API only
 
 Remove `AI_PROVIDER` from `worker.env`, or set it to `anthropic`, then run `systemctl restart soji-ai-worker`. Nothing
-else changes. The Codex login can stay where it is, unused, or you can delete it with `codex logout` as the
-`soji-ai` user.
+else changes. Optionally `systemctl disable --now soji-codex.socket`; the Codex login can stay, unused, or you can
+delete it with `codex logout` as `soji-codex`.
 
 ## Tuning harness (never the Anthropic API)
 
 `scripts/ai-eval/codex-tune.ts` runs the real worker prompts through Codex on 8 fictitious CVs
 (`scripts/ai-eval/codex-fixtures.ts`) against public roles from `jobs.snapshot.json`. It writes each answer plus the
 deterministic checks to `scripts/ai-eval/codex-out/<stamp>/`, with a `summary.md`. The folder is git-ignored. The
-harness refuses to run unless `CODEX_BIN` works, it has no fallback, and the Codex child process never sees
-`ANTHROPIC_API_KEY`.
+harness refuses to run unless the start-up check passes (the probe makes one tiny real run), it has no fallback, and the
+Codex child process never sees `ANTHROPIC_API_KEY`.
 
 ```
 CODEX_BIN=codex CODEX_MODEL=<model> npx tsx scripts/ai-eval/codex-tune.ts --limit 6 --reask

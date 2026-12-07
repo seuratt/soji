@@ -1,0 +1,54 @@
+# Codex provider · one Codex job per connection, as the user soji-codex (NOT deployed yet: install only after Pedro's yes).
+#
+# soji-codex has its own home (/var/lib/soji-codex, mode 700) holding the Codex login; it cannot read the worker's env file
+# (root:root 600), the repo is read-only to it, and it gets no environment from the worker: the job (JSON on stdin) carries
+# only the prompt, the schema, the model and the feature list (scripts/ai-worker/codex-wrapper.ts validates every field).
+#
+# One-time install, as root on the VPS (after soji-ai-worker.service is installed):
+#   useradd --system --home-dir /var/lib/soji-codex --shell /usr/sbin/nologin soji-codex
+#   npm i -g @openai/codex            # or pin a version you tested: npm i -g @openai/codex@<version>
+#   cp ops/world-vps/soji-codex.socket ops/world-vps/soji-codex@.service /etc/systemd/system/
+#   mkdir -p /etc/systemd/system/soji-ai-worker.service.d
+#   cp ops/world-vps/soji-ai-worker.service.d/codex.conf /etc/systemd/system/soji-ai-worker.service.d/
+#   systemctl daemon-reload && systemctl enable --now soji-codex.socket
+#   (systemd creates /var/lib/soji-codex owned by soji-codex, mode 700, on the first job: StateDirectory below.)
+# Pedro logs in ONCE, as soji-codex, with the device flow (the token stays in /var/lib/soji-codex/home):
+#   install -d -o soji-codex -g soji-codex -m 700 /var/lib/soji-codex /var/lib/soji-codex/home
+#   sudo -u soji-codex env -i PATH=/usr/local/bin:/usr/bin:/bin CODEX_HOME=/var/lib/soji-codex/home HOME=/var/lib/soji-codex/home codex login --device-auth
+# Then in /opt/soji-ai-worker/worker.env: AI_PROVIDER=codex, CODEX_SOCKET=/run/soji-codex/codex.sock, CODEX_MODEL=gpt-6.1-sol;
+# systemctl restart soji-ai-worker and read the start-up line (journalctl -u soji-ai-worker): "start-up check passed".
+# Back to the Claude API only: remove AI_PROVIDER from worker.env (or set it to anthropic) and restart the worker.
+[Unit]
+Description=SOJI Codex runner (one job, as soji-codex)
+
+[Service]
+Type=simple
+User=soji-codex
+Group=soji-codex
+StandardInput=socket
+StandardOutput=socket
+# One line per job (operation, exit code), never the prompt or the answer.
+StandardError=journal
+WorkingDirectory=/opt/soji-ai-worker/app
+ExecStart=/opt/soji-ai-worker/app/node_modules/.bin/tsx scripts/ai-worker/codex-runner.ts
+# The unit's environment is all the runner and Codex get (nothing from the worker, no EnvironmentFile).
+Environment=CODEX_HOME=/var/lib/soji-codex/home
+Environment=HOME=/var/lib/soji-codex/home
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=LANG=C.UTF-8
+Environment=CODEX_BIN=codex
+StateDirectory=soji-codex
+StateDirectoryMode=0700
+# Temp files (the schema and the answer of each run) in a private /tmp of this job only, removed when it ends.
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+PrivateDevices=true
+# The worker's own deadline is the run's timeout (at most 10 min) + 30 s; this is the last stop.
+RuntimeMaxSec=900
+MemoryMax=1G

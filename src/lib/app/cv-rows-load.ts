@@ -12,7 +12,7 @@ import { cleanDeclined, cvChanges, editedChanges, reinforceQuestions, whysFrom }
 import { cleanupFailedCreateSources, createSourceIds } from "@/lib/app/ai/create-source";
 import { SCORED_LOCALES } from "@/lib/app/ai/decisions";
 import { flagViews, notVerifiedIn } from "@/lib/app/ai/flags";
-import { aiPaused } from "@/lib/app/ai/cost";
+import { aiRequestsPaused } from "@/lib/app/ai/cost";
 
 const SOURCES = ["BASE", "MANUAL", "MM_WEEKLY", "AI_REVIEW", "AI_LANG", "AI_JOB"] as const;
 const asSource = (s: string): CvSource => ((SOURCES as readonly string[]).includes(s) ? (s as CvSource) : "MANUAL");
@@ -40,7 +40,7 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
     jobPrepUsage(account.id, ent as Entitlement, now),
     // M9: CV_REVIEW pack credits still pass a CV AI request once the pool is used (same rule as createRequest).
     appDb().proCredit.aggregate({ where: { accountId: account.id, kind: "CV_REVIEW" }, _sum: { qty: true } }).then((r) => Math.max(0, r._sum.qty ?? 0)),
-    aiPaused(now),
+    aiRequestsPaused(now),
     appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } }),
   ]);
   const versions = allVersions.filter((v) => !hidden.has(v.id));

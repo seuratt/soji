@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { getAppSettings } from "@/lib/app/settings";
 import { jobLetterFor, jobPrepFor, jobPrepUsage, prepSourceVersions, requestJobPrep, runJobPrep, saveGapAnswers, saveJobPrepMessage, confirmPrepFlag, type JobPrepError } from "@/lib/app/job-prep/service";
-import { aiPaused } from "@/lib/app/ai/cost";
+import { aiRequestsPaused } from "@/lib/app/ai/cost";
 import { cleanupFailedCreateSources, hasVisibleCv } from "@/lib/app/ai/create-source";
 import { confirmVersionFlag, setChangeDecision } from "@/lib/app/ai/decisions";
 import { appDb } from "@/lib/app/db";
@@ -67,7 +67,7 @@ export async function jobPrepState(jobRef: string) {
     getAppSettings(),
     appDb().academyLearner.findUnique({ where: { id: account.id }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } }),
     jobLetterFor(account.id, jobRef),
-    aiPaused(new Date()),
+    aiRequestsPaused(new Date()),
     hasVisibleCv(account.id),
     cleanupFailedCreateSources(account.id).catch(() => 0),
   ]);

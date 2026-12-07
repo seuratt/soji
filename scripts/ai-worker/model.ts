@@ -1,10 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaContentBlockParam, BetaMessage, BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { WorkerConfig } from "./config";
-import { buildParams, buildVerifierParams, type ModelRequest, type VerifierRequest } from "./params";
-import type { CallUsage } from "./types";
+import { buildParams, buildVerifierParams, LeaseLostError, type ModelRequest, type VerifierRequest } from "./params";
+import type { AiProvider, CallUsage, ClaimOffer } from "./types";
 
-export { baseMaxTokens, buildParams, isCvKind, type ModelRequest } from "./params";
+export { baseMaxTokens, buildParams, isCvKind, LeaseLostError, type ModelRequest } from "./params";
 
 /**
  * APP-556 · the only code that talks to Anthropic. One request per attempt with the official SDK:
@@ -32,18 +32,20 @@ export interface ModelClient {
   run(req: ModelRequest): Promise<ModelReply>;
   /** Round 9 · the second-pass verifier (Claude Haiku 5.5). Optional: without it the worker submits "skipped". */
   verify?(req: VerifierRequest): Promise<ModelReply>;
-  /** Codex provider · false while no provider can take work (Codex-only mode in a cool-down): the loop claims nothing. */
-  available?(): boolean;
+  /** Codex provider · what the next claim offers (providers, holdCodex); absent = the Claude-only worker. */
+  claimOffer?(): Promise<ClaimOffer>;
+  /** Codex provider · whether an item with these providers can run now; false = give it back (free) unstarted. */
+  canServe?(providers: AiProvider[] | undefined): boolean;
 }
 
 /**
- * Codex provider · no provider could take this item now (Codex-only mode: usage limit, expired login, missing binary,
- * timeout or cool-down). `retryable` gives it back to the queue; `calls` are the runs already made (recorded, 0 €).
+ * Codex provider · a technical failure: no provider could run this item now (Codex timeout or error, expired login, missing
+ * binary, usage limit with no fallback, Codex paused). The item goes back to the queue WITHOUT using one of the person's
+ * attempts (fail mode `free`, Pedro 2026-12-08); `calls` are the runs already made (recorded, 0 €).
  */
 export class ProviderUnavailableError extends Error {
   constructor(
     public readonly reason: string,
-    public readonly retryable: boolean,
     public readonly calls: CallTokens[] = [],
   ) {
     super(`provider unavailable: ${reason}`);
@@ -51,7 +53,7 @@ export class ProviderUnavailableError extends Error {
 }
 /** Runs made before an error (Codex runs before a Claude API error, or a ProviderUnavailableError's own). */
 export function priorCallsOf(e: unknown): CallTokens[] {
-  const c = e instanceof ProviderUnavailableError ? e.calls : (e as { priorCalls?: unknown } | null)?.priorCalls;
+  const c = e instanceof ProviderUnavailableError || e instanceof LeaseLostError ? e.calls : (e as { priorCalls?: unknown } | null)?.priorCalls;
   return Array.isArray(c) ? (c as CallTokens[]) : [];
 }
 

@@ -1,17 +1,19 @@
 import type { BetaMessage } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { chmod, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SojiApi } from "./api";
-import { classifyFailure, codexArgs, codexClient, codexModelLabel, codexPreflight, parseEvents, spawnRunner, type CodexRunner } from "./codex";
+import { classifyFailure, codexArgs, codexClient, codexModelLabel, codexPreflight, directExecutor, parseEvents, parseFeatures, socketExecutor, spawnRunner, toolNames, toolsArgs, type CodexExecutor, type CodexJob, type CodexRunner } from "./codex";
+import { handleJob, parseJob } from "./codex-wrapper";
 import { ConfigError, describeConfig, loadCodexConfig, loadConfig, type CodexConfig } from "./config";
-import { extractJsonObject, validateAgainstSchema } from "./json-check";
+import { extractJsonObject, MAX_ANSWER_CHARS, validateAgainstSchema } from "./json-check";
 import { jsonOf, usageOf, type ModelClient } from "./model";
 import { processItem } from "./process";
 import { routedClient } from "./router";
 import { JOB_PREP_SCHEMA } from "./schemas";
-import type { CallUsage, FailMode, JobPrepItem, Verification } from "./types";
+import type { AiProvider, CallUsage, FailMode, JobPrepItem, Verification } from "./types";
 import { runOnce } from "./worker";
 
 /**
@@ -25,10 +27,13 @@ const cv = {
   education: [{ institution: "Uni Lisboa", degree: "BSc Maths", year: "2019" }],
   skills: ["Excel", "SQL"], languages: [{ language: "Portuguese", level: "Native" }], certifications: [],
 };
-const prep = (id = "prep1"): JobPrepItem => ({
+const BOTH: AiProvider[] = ["codex", "anthropic"];
+/** providers null = an old server that sends none. */
+const prep = (id = "prep1", providers: AiProvider[] | null = BOTH): JobPrepItem => ({
   id, mode: "full", docLanguage: "en", messageLanguage: "pt", note: null,
   job: { title: "Spreadsheet QA", company: "Mercor", text: "Review AI workbooks." },
   cv, instructions: { rules: ["Never invent."], output: "{}" }, claimToken: "tok",
+  ...(providers ? { providers } : {}),
 });
 const answer = { headline: "QA analyst for spreadsheets", summary: "Five years testing spreadsheets.", skills: ["Excel", "SQL"], bullets: [["Tested 40 workbooks a month", "Wrote test plans"]], message: "Olá", notes: [], gaps: [], changes: [{ field: "headline", role: 0, bullet: 0, before: "QA analyst", after: "QA analyst for spreadsheets", why: "A vaga pede QA." }], injectionSuspected: false };
 
@@ -74,26 +79,29 @@ function fakeClaude() {
   return { client, runs: () => runs, verifies: () => verifies };
 }
 
-function fakeApi(o: { claims?: JobPrepItem[] } = {}) {
+function fakeApi(o: { claims?: JobPrepItem[]; extend?: (n: number) => number } = {}) {
   const usage: CallUsage[][] = [];
-  const fails: { reason: string; mode: FailMode }[] = [];
+  const fails: { id: string; reason: string; mode: FailMode }[] = [];
   const submits: { result: unknown; verification?: Verification }[] = [];
+  const offers: unknown[] = [];
   let claims = 0;
   let attempts = 0;
+  let extends_ = 0;
   const api: SojiApi = {
-    claimJobPreps: async () => (claims++, o.claims ?? []),
+    claimJobPreps: async (_l, offer) => (claims++, offers.push(offer), o.claims ?? []),
     claimCvAi: async () => [],
     recordUsage: async (_q, _id, _k, u) => (usage.push([...u]), { status: 200 }),
-    extend: async () => ({ status: 200 }),
+    extend: async () => ({ status: o.extend ? o.extend(++extends_) : (++extends_, 200) }),
     precheck: async () => ({ status: 200, ok: true, verifierInput: { kind: "JOB_PREP", source: "s", output: "o" } }),
     submit: async (_q, _id, result, verification) => (submits.push({ result, verification }), { status: 200, ok: true }),
-    fail: async (_q, _id, reason, mode) => {
-      fails.push({ reason, mode });
+    fail: async (_q, id, reason, mode) => {
+      fails.push({ id, reason, mode });
+      if (mode.free) return { status: 200, retry: false, free: true };
       attempts++;
       return { status: 200, retry: !!mode.again && attempts < 3 };
     },
   };
-  return { api, usage, fails, submits, claims: () => claims };
+  return { api, usage, fails, submits, offers, claims: () => claims, extends: () => extends_ };
 }
 
 const noSleep = async () => undefined;
@@ -110,20 +118,23 @@ afterEach(async () => {
   await rm(tmpRoot, { recursive: true, force: true });
 });
 
-describe("Codex provider: runs", () => {
+const run = (model: ModelClient, a: ReturnType<typeof fakeApi>, item = prep(), verifier = false) => processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item }, { api: a.api, model, sleep: noSleep, log, verifier });
+const loop = (model: ModelClient, a: ReturnType<typeof fakeApi>) => runOnce({ api: a.api, model, batch: 2, pollBusyMs: 1, pollIdleMs: 1, log, sleep: noSleep, verifier: false });
+const FREE = { retry: true, free: true };
+
+describe("Codex provider: runs (Codex first, Claude API only for a usage limit)", () => {
   it("success: read-only, ephemeral, no tools, prompt on stdin, allow-listed env; usage recorded as codex-<model>; temp dir removed", async () => {
     const { runner, seen } = fakeRunner([{ text: JSON.stringify(answer) }]);
     const claude = fakeClaude();
     const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot, env: { PATH: "/usr/bin", HOME: "/h", CODEX_HOME: "/c", ANTHROPIC_API_KEY: "sk-ant-x", APP_AGENT_API_KEY: "agent", OPENAI_API_KEY: "sk-openai" } }), anthropic: claude.client, cooldownMs: 1_800_000, log });
-    const { api, usage, submits } = fakeApi();
-    const out = await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api, model, sleep: noSleep, log, verifier: true });
-    expect(out).toEqual({ state: "done", attempts: 1 });
+    const a = fakeApi();
+    expect(await run(model, a, prep(), true)).toEqual({ state: "done", attempts: 1 });
     expect(claude.runs()).toBe(0);
     const { args, input, env } = seen[0]!;
     expect(args.slice(0, 2)).toEqual(["exec", "--json"]);
-    for (const a of ["--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", 'approval_policy="never"', 'web_search="disabled"', "--output-schema"]) expect(args).toContain(a);
+    for (const x of ["--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", 'approval_policy="never"', 'web_search="disabled"', "--output-schema"]) expect(args).toContain(x);
     expect(args[args.indexOf("--sandbox") + 1]).toBe("read-only");
-    expect(args.filter((_, i) => args[i - 1] === "--disable")).toEqual(expect.arrayContaining(["shell_tool", "unified_exec", "apps", "browser_use"]));
+    expect(args.filter((_, i) => args[i - 1] === "--disable")).toEqual(expect.arrayContaining(["shell_tool", "unified_exec", "apps", "browser_use", "view_image", "js_repl", "code_mode", "standalone_web_search", "search_tool", "incremental_tools"]));
     expect(args[args.indexOf("-m") + 1]).toBe("gpt-5.5-codex");
     expect(args.at(-1)).toBe("-");
     expect(args.join(" ")).not.toContain(SECRET_CV); // the CV goes on stdin only
@@ -133,27 +144,28 @@ describe("Codex provider: runs", () => {
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
     expect(env.APP_AGENT_API_KEY).toBeUndefined();
     expect(env.OPENAI_API_KEY).toBeUndefined();
-    expect(usage).toEqual([
+    expect(a.usage).toEqual([
       [{ model: LABEL, attempt: 1, call: 0, outcome: "ok", inputTokens: 1000, outputTokens: 900, cacheReadTokens: 200, cacheWriteTokens: 0 }],
       [{ model: "claude-haiku-5-5", attempt: 0, call: 1, outcome: "ok", inputTokens: 100, outputTokens: 2000, cacheReadTokens: 0, cacheWriteTokens: 0 }],
     ]);
-    // The verifier stays on the Claude API (Haiku).
+    // The item allows the Claude API, so the verifier (Haiku) runs.
     expect(claude.verifies()).toBe(1);
-    expect(submits[0]!.verification).toMatchObject({ status: "ok" });
+    expect(a.submits[0]!.verification).toMatchObject({ status: "ok" });
     expect(await readdir(tmpRoot)).toEqual([]);
   });
 
-  it("invalid JSON, then one retry with the validation errors, then a valid answer", async () => {
+  it("invalid JSON, then one retry with the validation errors (lease extended first), then a valid answer", async () => {
     const { runner, seen } = fakeRunner([{ text: "Sure! Here is the CV you asked for." }, { text: "```json\n" + JSON.stringify(answer) + "\n```" }]);
     const claude = fakeClaude();
     const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 1_800_000, log });
-    const { api, usage } = fakeApi();
-    expect(await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api, model, sleep: noSleep, log, verifier: false })).toEqual({ state: "done", attempts: 1 });
+    const a = fakeApi();
+    expect(await run(model, a)).toEqual({ state: "done", attempts: 1 });
     expect(seen).toHaveLength(2);
     expect(seen[1]!.input).toContain("could not be used");
     expect(seen[1]!.input).toContain("the answer has no JSON object");
     expect(claude.runs()).toBe(0);
-    expect(usage[0]!.map((u) => [u.model, u.outcome])).toEqual([[LABEL, "rejected"], [LABEL, "ok"]]);
+    expect(a.extends()).toBe(2); // before the call, and again before Codex's own retry (M3)
+    expect(a.usage[0]!.map((u) => [u.model, u.outcome])).toEqual([[LABEL, "rejected"], [LABEL, "ok"]]);
   });
 
   it("a schema violation is named in the retry (path, not text)", async () => {
@@ -161,95 +173,194 @@ describe("Codex provider: runs", () => {
     delete bad.gaps;
     const { runner, seen } = fakeRunner([{ text: JSON.stringify(bad) }, { text: JSON.stringify(answer) }]);
     const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: fakeClaude().client, cooldownMs: 1_800_000, log });
-    const { api } = fakeApi();
-    await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api, model, sleep: noSleep, log, verifier: false });
+    await run(model, fakeApi());
     expect(seen[1]!.input).toContain('$: missing property "gaps"');
     expect(seen[1]!.input).toContain('$: unexpected property "extra"');
   });
 
-  it("invalid twice → the item goes to the Claude API; both Codex runs are recorded", async () => {
-    const { runner } = fakeRunner([{ text: "no" }, { text: "{\"headline\": 1}" }]);
+  it("invalid twice → a counted no_json attempt, asked again on Codex (never the Claude API)", async () => {
+    const { runner, seen } = fakeRunner([{ text: "no" }, { text: "{\"headline\": 1}" }, { text: JSON.stringify(answer) }]);
     const claude = fakeClaude();
     const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 1_800_000, log });
-    const { api, usage } = fakeApi();
-    expect(await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api, model, sleep: noSleep, log, verifier: false })).toEqual({ state: "done", attempts: 1 });
-    expect(claude.runs()).toBe(1);
-    expect(usage[0]!.map((u) => [u.model, u.outcome, u.call])).toEqual([[LABEL, "rejected", 0], [LABEL, "rejected", 1], ["claude-opus-5-5", "ok", 2]]);
-    expect(logs.some((l) => /codex invalid on JOB_PREP: provider switch/.test(l))).toBe(true);
+    const a = fakeApi();
+    expect(await run(model, a)).toEqual({ state: "done", attempts: 2 });
+    expect(claude.runs()).toBe(0);
+    expect(seen).toHaveLength(3);
+    expect(a.fails).toEqual([{ id: "prep1", reason: "no_json", mode: { retry: false, again: true } }]);
+    expect(a.usage.flat().map((u) => [u.model, u.outcome, u.call])).toEqual([[LABEL, "rejected", 0], [LABEL, "rejected", 1], [LABEL, "ok", 2]]);
   });
 
-  it("usage limit → Claude API fallback + cool-down: Codex is not tried again until the cool-down is over", async () => {
+  it("usage limit → the lease is extended, then the Claude API; Codex paused; claims offer the Claude API only; Codex back after", async () => {
     let t = 1_000_000;
     const { runner, seen } = fakeRunner([{ errorEvent: "You've hit your usage limit. Try again in 3 hours." }, { text: JSON.stringify(answer) }]);
     const claude = fakeClaude();
     const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 30 * 60_000, log, now: () => t });
     const a = fakeApi();
-    expect(await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep("p1") }, { api: a.api, model, sleep: noSleep, log, verifier: false })).toEqual({ state: "done", attempts: 1 });
+    expect(await run(model, a, prep("p1"))).toEqual({ state: "done", attempts: 1 });
     expect(a.usage[0]!.map((u) => [u.model, u.outcome])).toEqual([[LABEL, "error"], ["claude-opus-5-5", "ok"]]);
+    expect(a.extends()).toBe(2); // before the Codex call and before the Claude fallback (M3)
     expect(model.cooldownUntil()).toBe(t + 30 * 60_000);
-    expect(logs.some((l) => /codex limit: Codex paused for 30 min, items go to the Claude API/.test(l))).toBe(true);
-    // During the cool-down: straight to the Claude API, Codex untouched.
+    expect(logs.some((l) => /codex limit: Codex paused for 30 min, items with the new consent go to the Claude API/.test(l))).toBe(true);
+    // During the cool-down the claim offers the Claude API only (the server then sends items with providers ["anthropic"]).
     t += 10 * 60_000;
-    await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep("p2") }, { api: fakeApi().api, model, sleep: noSleep, log, verifier: false });
+    expect(await model.claimOffer()).toEqual({ providers: ["anthropic"], holdCodex: false });
+    await run(model, fakeApi(), prep("p2", ["anthropic"]));
     expect(seen).toHaveLength(1);
     expect(claude.runs()).toBe(2);
-    // After it: Codex again.
     t += 21 * 60_000;
-    await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep("p3") }, { api: fakeApi().api, model, sleep: noSleep, log, verifier: false });
+    expect(await model.claimOffer()).toEqual({ providers: ["codex", "anthropic"], holdCodex: false });
+    await run(model, fakeApi(), prep("p3"));
     expect(seen).toHaveLength(2);
     expect(claude.runs()).toBe(2);
     expect(logs.some((l) => /cool-down over \(limit\)/.test(l))).toBe(true);
   });
 
-  it("expired login → Claude API fallback + cool-down, with the login hint in the log", async () => {
-    const { runner } = fakeRunner([{ code: 1, stderr: "Error: Your access token could not be refreshed. Please log in again." }]);
-    const claude = fakeClaude();
-    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log });
-    const { api } = fakeApi();
-    expect(await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api, model, sleep: noSleep, log, verifier: false })).toEqual({ state: "done", attempts: 1 });
-    expect(claude.runs()).toBe(1);
-    expect(model.cooldownUntil()).toBeGreaterThan(0);
-    expect(logs.some((l) => l.includes("codex auth") && l.includes("codex login --device-auth"))).toBe(true);
-  });
-
-  it("timeout → Claude API fallback, no cool-down (the next item tries Codex again)", async () => {
-    const { runner, seen } = fakeRunner([{ timedOut: true, code: null as unknown as number }, { text: JSON.stringify(answer) }]);
-    const claude = fakeClaude();
-    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log });
-    await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep("a") }, { api: fakeApi().api, model, sleep: noSleep, log, verifier: false });
-    expect(claude.runs()).toBe(1);
-    expect(model.cooldownUntil()).toBe(0);
-    await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep("b") }, { api: fakeApi().api, model, sleep: noSleep, log, verifier: false });
-    expect(seen).toHaveLength(2);
-    expect(claude.runs()).toBe(1);
-  });
-
-  it("an item that fell back stays on the Claude API for its re-ask (no mixing)", async () => {
-    const { runner, seen } = fakeRunner([{ timedOut: true }]);
+  it("usage limit on an item that does not allow the Claude API (€ cap reached) → back to the queue, free", async () => {
+    const { runner } = fakeRunner([{ errorEvent: "429 Too Many Requests" }]);
     const claude = fakeClaude();
     const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log });
     const a = fakeApi();
+    expect(await run(model, a, prep("c", ["codex"]))).toEqual({ state: "requeued", reason: "codex_limit", attempts: 1 });
+    expect(a.fails).toEqual([{ id: "c", reason: "codex_limit", mode: FREE }]);
+    expect(claude.runs()).toBe(0);
+  });
+
+  it("lease lost before the Claude fallback → stop, nothing spent on the Claude API", async () => {
+    const { runner } = fakeRunner([{ errorEvent: "usage limit reached" }]);
+    const claude = fakeClaude();
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log });
+    const a = fakeApi({ extend: (n) => (n === 1 ? 200 : 409) });
+    expect(await run(model, a)).toEqual({ state: "gone", attempts: 1 });
+    expect(claude.runs()).toBe(0);
+    expect(a.fails).toEqual([]);
+    expect(a.usage.flat().map((u) => u.model)).toEqual([LABEL]); // the Codex run is still recorded
+  });
+
+  it("lease lost before Codex's own retry → stop, no second run", async () => {
+    const { runner, seen } = fakeRunner([{ text: "no json" }, { text: JSON.stringify(answer) }]);
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: fakeClaude().client, cooldownMs: 60_000, log });
+    const a = fakeApi({ extend: (n) => (n === 1 ? 200 : 409) });
+    expect(await run(model, a)).toEqual({ state: "gone", attempts: 1 });
+    expect(seen).toHaveLength(1);
+  });
+
+  it("expired login → Codex paused, the item back to the queue (free), NOT to the Claude API; claims hold Codex items", async () => {
+    let t = 0;
+    const { runner } = fakeRunner([{ code: 1, stderr: "Error: Your access token could not be refreshed. Please log in again." }]);
+    const claude = fakeClaude();
+    let checks = 0;
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log, now: () => t, recheck: async () => (checks++ === 0 ? { ok: false, kind: "auth", disable: [] } : { ok: true, disable: [] }) });
+    const a = fakeApi();
+    expect(await run(model, a)).toEqual({ state: "requeued", reason: "codex_auth", attempts: 1 });
+    expect(a.fails).toEqual([{ id: "prep1", reason: "codex_auth", mode: FREE }]);
+    expect(claude.runs()).toBe(0);
+    expect(logs.some((l) => l.includes("codex auth") && l.includes("log in again as soji-codex"))).toBe(true);
+    expect(await model.claimOffer()).toEqual({ providers: ["anthropic"], holdCodex: true });
+    // Legacy-consent items (Anthropic only) still run on the Claude API meanwhile.
+    expect(await run(model, fakeApi(), prep("old", ["anthropic"]))).toEqual({ state: "done", attempts: 1 });
+    expect(claude.runs()).toBe(1);
+    // Cool-down over: the start-up check runs again; failing keeps Codex paused, passing brings it back.
+    t += 61_000;
+    expect(await model.claimOffer()).toEqual({ providers: ["anthropic"], holdCodex: true });
+    t += 61_000;
+    expect(await model.claimOffer()).toEqual({ providers: ["codex", "anthropic"], holdCodex: false });
+    expect(checks).toBe(2);
+  });
+
+  it("timeout and generic errors → back to the queue for Codex (free), no cool-down, never the Claude API", async () => {
+    for (const step of [{ timedOut: true, code: null as unknown as number }, { code: 1, stderr: "panic: something" }] as Step[]) {
+      const { runner } = fakeRunner([step]);
+      const claude = fakeClaude();
+      const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log });
+      const a = fakeApi();
+      const out = await run(model, a);
+      expect(out.state).toBe("requeued");
+      expect(a.fails[0]!.mode).toEqual(FREE);
+      expect(claude.runs()).toBe(0);
+      expect(model.cooldownUntil()).toBe(0);
+    }
+  });
+
+  it("an unusable model (HTTP 400) → Codex paused with the CODEX_MODEL hint, item back free", async () => {
+    const { runner } = fakeRunner([{ code: 1, errorEvent: "unexpected status 400 Bad Request: The model `gpt-6.1-sol` does not exist or you do not have access to it." }]);
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: fakeClaude().client, cooldownMs: 60_000, log });
+    const a = fakeApi();
+    expect(await run(model, a)).toEqual({ state: "requeued", reason: "codex_model", attempts: 1 });
+    expect(model.pausedFor()).toBe("model");
+    expect(logs.some((l) => l.includes("CODEX_MODEL"))).toBe(true);
+  });
+
+  it("consent: Anthropic-only items (old consent, or no providers from an old server) go to the Claude API only", async () => {
+    for (const item of [prep("legacy", ["anthropic"]), prep("old-server", null)]) {
+      const { runner, seen } = fakeRunner([]);
+      const claude = fakeClaude();
+      const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log });
+      expect(await run(model, fakeApi(), item, true)).toEqual({ state: "done", attempts: 1 });
+      expect(seen).toHaveLength(0);
+      expect(claude.runs()).toBe(1);
+    }
+  });
+
+  it("consent: an Anthropic-only item on a Codex-only worker is never sent to Codex (back to the queue, free)", async () => {
+    const { runner, seen } = fakeRunner([]);
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), cooldownMs: 60_000, log });
+    const a = fakeApi();
+    expect(await run(model, a, prep("legacy", ["anthropic"]))).toEqual({ state: "requeued", reason: "no_provider", attempts: 1 });
+    expect(seen).toHaveLength(0);
+  });
+
+  it("€ cap: an item without the Claude API (providers [codex]) runs on Codex with the verifier skipped", async () => {
+    const { runner } = fakeRunner([{ text: JSON.stringify(answer) }]);
+    const claude = fakeClaude();
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log });
+    const a = fakeApi();
+    expect(await run(model, a, prep("c", ["codex"]), true)).toEqual({ state: "done", attempts: 1 });
+    expect(claude.verifies()).toBe(0);
+    expect(a.submits[0]!.verification).toEqual({ status: "skipped" });
+  });
+
+  it("an item that fell back after a limit stays on the Claude API for its re-ask (no mixing)", async () => {
+    const { runner, seen } = fakeRunner([{ errorEvent: "rate limit" }]);
+    const claude = fakeClaude();
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 1, log });
+    const a = fakeApi();
     let n = 0;
     a.api.submit = async () => (n++ === 0 ? { status: 422, ok: false, retry: true, issues: ["new_number"] } : { status: 200, ok: true });
-    expect(await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api: a.api, model, sleep: noSleep, log, verifier: false })).toEqual({ state: "done", attempts: 2 });
+    expect(await run(model, a)).toEqual({ state: "done", attempts: 2 });
     expect(seen).toHaveLength(1);
     expect(claude.runs()).toBe(2);
   });
+
+  it("our own crash gives the item back free", async () => {
+    const model: ModelClient = { run: async () => ({ message: null as unknown as BetaMessage, json: null, calls: [] }) };
+    const a = fakeApi();
+    await expect(run(model, a)).rejects.toThrow();
+    expect(a.fails).toEqual([{ id: "prep1", reason: "worker_error", mode: FREE }]);
+  });
 });
 
-describe("Codex provider: Codex only (no ANTHROPIC_API_KEY)", () => {
-  it("config: starts with AI_PROVIDER=codex and no key; verifier skipped; never prints keys", () => {
-    const c = loadConfig({ AI_PROVIDER: "codex", SOJI_BASE_URL: "http://x", APP_AGENT_API_KEY: "agent-secret", CODEX_MODEL: "gpt-5.5-codex", CODEX_COOLDOWN_MS: "600000" });
+describe("Codex provider: Codex only (no ANTHROPIC_API_KEY) and the loop", () => {
+  it("config: starts with AI_PROVIDER=codex and no key; verifier skipped; timeout capped at 10 min; never prints keys", () => {
+    const c = loadConfig({ AI_PROVIDER: "codex", SOJI_BASE_URL: "http://x", APP_AGENT_API_KEY: "agent-secret", CODEX_MODEL: "gpt-6.1-sol", CODEX_COOLDOWN_MS: "600000" });
     expect(c.provider).toBe("codex");
     expect(c.anthropicApiKey).toBe("");
     expect(c.verifier).toBe(false);
-    expect(c.codex).toMatchObject({ bin: "codex", model: "gpt-5.5-codex", cooldownMs: 600_000, timeoutMs: 420_000, outputSchema: true });
+    expect(c.codex).toMatchObject({ bin: "codex", model: "gpt-6.1-sol", cooldownMs: 600_000, timeoutMs: 420_000, outputSchema: true, socket: "", probe: true });
     expect(describeConfig(c)).toContain("fallback=none");
     expect(describeConfig(c)).not.toContain("agent-secret");
-    const both = loadConfig({ AI_PROVIDER: "codex", ANTHROPIC_API_KEY: "sk-ant-k", SOJI_BASE_URL: "http://x", APP_AGENT_API_KEY: "a" });
+    expect(loadCodexConfig({ CODEX_TIMEOUT_MS: "1800000" }).timeoutMs).toBe(420_000);
+    expect(loadCodexConfig({ CODEX_TIMEOUT_MS: "600000" }).timeoutMs).toBe(600_000);
+    const both = loadConfig({ AI_PROVIDER: "codex", ANTHROPIC_API_KEY: "sk-ant-k", SOJI_BASE_URL: "http://x", APP_AGENT_API_KEY: "a", CODEX_SOCKET: "/run/soji-codex/codex.sock" });
     expect(both.verifier).toBe(true);
     expect(describeConfig(both)).toContain("fallback=claude-api");
+    expect(describeConfig(both)).toContain("socket");
     expect(describeConfig(both)).not.toContain("sk-ant-k");
+  });
+
+  it("config: in production Codex mode needs CODEX_SOCKET (the soji-codex runner)", () => {
+    const env = { AI_PROVIDER: "codex", SOJI_BASE_URL: "http://x", APP_AGENT_API_KEY: "a", NODE_ENV: "production" };
+    expect(() => loadConfig(env)).toThrow(/CODEX_SOCKET/);
+    expect(loadConfig({ ...env, CODEX_SOCKET: "/run/soji-codex/codex.sock" }).codex.socket).toBe("/run/soji-codex/codex.sock");
   });
 
   it("config: unset or anthropic keeps today's behaviour; anything else is refused", () => {
@@ -261,53 +372,176 @@ describe("Codex provider: Codex only (no ANTHROPIC_API_KEY)", () => {
     expect(describeConfig(c)).not.toContain("codex");
   });
 
-  it("limit → back to the queue (retry), Codex paused, and the loop claims nothing during the cool-down", async () => {
+  it("the claim carries the offer; limit → back free, Codex paused, and the loop claims nothing during the cool-down", async () => {
     let t = 0;
     const { runner } = fakeRunner([{ errorEvent: "Rate limit reached for requests (429)" }, { text: JSON.stringify(answer) }]);
     const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), cooldownMs: 60_000, log, now: () => t });
     expect(model.verify).toBeUndefined();
     const a = fakeApi({ claims: [prep()] });
-    const out = await runOnce({ api: a.api, model, batch: 1, pollBusyMs: 1, pollIdleMs: 1, log, sleep: noSleep, verifier: false });
-    expect(out).toEqual([{ state: "failed", reason: "codex_limit", attempts: 1 }]);
-    expect(a.fails).toEqual([{ reason: "codex_limit", mode: { retry: true } }]);
+    expect(await loop(model, a)).toEqual([{ state: "requeued", reason: "codex_limit", attempts: 1 }]);
+    expect(a.offers[0]).toEqual({ providers: ["codex"], holdCodex: false });
+    expect(a.fails).toEqual([{ id: "prep1", reason: "codex_limit", mode: FREE }]);
     expect(a.usage).toEqual([[expect.objectContaining({ model: LABEL, outcome: "error" })]]);
-    expect(logs.some((l) => l.includes("no fallback (Codex only), claiming nothing"))).toBe(true);
-    // Paused: nothing is claimed.
-    expect(model.available!()).toBe(false);
-    expect(await runOnce({ api: a.api, model, batch: 1, pollBusyMs: 1, pollIdleMs: 1, log, sleep: noSleep, verifier: false })).toEqual([]);
-    expect(a.claims()).toBe(1); // claimed once, then nothing while paused
+    expect(logs.some((l) => l.includes("no fallback (Codex only)"))).toBe(true);
+    expect(await loop(model, a)).toEqual([]);
+    expect(a.claims()).toBe(1); // nothing offered while paused, so nothing claimed
     t += 61_000;
-    expect(model.available!()).toBe(true);
-    const out2 = await runOnce({ api: a.api, model, batch: 1, pollBusyMs: 1, pollIdleMs: 1, log, sleep: noSleep, verifier: false });
-    expect(out2).toEqual([{ state: "done", attempts: 1 }]);
+    expect(await loop(model, a)).toEqual([{ state: "done", attempts: 1 }]);
+  });
+
+  it("m4: a batch stops at the first pause; the rest goes back unstarted (free)", async () => {
+    const { runner, seen } = fakeRunner([{ code: 1, stderr: "401 Unauthorized" }]);
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), cooldownMs: 60_000, log });
+    const a = fakeApi({ claims: [prep("one"), prep("two")] });
+    expect(await loop(model, a)).toEqual([{ state: "requeued", reason: "codex_auth", attempts: 1 }, { state: "requeued", reason: "provider_paused", attempts: 0 }]);
+    expect(seen).toHaveLength(1);
+    expect(a.fails).toEqual([{ id: "one", reason: "codex_auth", mode: FREE }, { id: "two", reason: "provider_paused", mode: FREE }]);
+  });
+
+  it("m4: a failed start-up check starts the worker paused (Codex items held; nothing offered without a key)", async () => {
+    const { runner } = fakeRunner([]);
+    const solo = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), cooldownMs: 60_000, log });
+    solo.pause("unsafe", "the model would still see tools: exec");
+    expect(await solo.claimOffer()).toEqual({ providers: [], holdCodex: true });
+    expect(await loop(solo, fakeApi({ claims: [prep()] }))).toEqual([]);
+    const withKey = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: fakeClaude().client, cooldownMs: 60_000, log });
+    withKey.pause("missing");
+    expect(await withKey.claimOffer()).toEqual({ providers: ["anthropic"], holdCodex: true });
+    expect(logs.some((l) => l.includes("Codex refused"))).toBe(true);
   });
 
   it("success is submitted with verification skipped", async () => {
     const { runner } = fakeRunner([{ text: JSON.stringify(answer) }]);
     const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), cooldownMs: 60_000, log });
     const a = fakeApi();
-    await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api: a.api, model, sleep: noSleep, log, verifier: false });
+    await run(model, a);
     expect(a.submits[0]!.verification).toEqual({ status: "skipped" });
   });
+});
 
-  it("invalid twice → the normal no_json attempt (the server counts it and decides)", async () => {
-    const { runner } = fakeRunner([{ text: "x" }, { text: "y" }, { text: JSON.stringify(answer) }]);
-    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), cooldownMs: 60_000, log });
-    const a = fakeApi();
-    expect(await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api: a.api, model, sleep: noSleep, log, verifier: false })).toEqual({ state: "done", attempts: 2 });
-    expect(a.fails).toEqual([{ reason: "no_json", mode: { retry: false, again: true } }]);
-    expect(a.usage.flat().map((u) => u.outcome)).toEqual(["rejected", "rejected", "ok"]);
+describe("Codex provider: start-up check (M1, fails closed)", () => {
+  const FEATURES = ["shell_tool  stable  true", "unified_exec  stable  true", "apps  stable  true", "view_image  stable  true", "collaboration_modes  stable  true", "untrusted_as_tool_output  stable  true", "fast_mode  stable  true", "js_repl  removed  false"].join("\n");
+  const fakeExec = (o: { features?: string; tools?: unknown; probe?: { code: number; errorEvent?: string }; version?: number } = {}) => {
+    const jobs: CodexJob[] = [];
+    const exec: CodexExecutor = async (job) => {
+      jobs.push(job);
+      const base = { code: 0, stdout: "", stderr: "", timedOut: false, answer: "" };
+      if (job.op === "version") return { ...base, code: o.version ?? 0, stdout: "codex-cli 0.172.0\n" };
+      if (job.op === "features") return { ...base, stdout: o.features ?? FEATURES };
+      if (job.op === "tools") return { ...base, stdout: JSON.stringify(o.tools ?? [{ type: "message", role: "user" }]) };
+      const p = o.probe ?? { code: 0 };
+      return { ...base, code: p.code, stdout: p.errorEvent ? JSON.stringify({ type: "turn.failed", error: { message: p.errorEvent } }) : "", answer: '{"ok":true}' };
+    };
+    return { exec, jobs };
+  };
+
+  it("passes: every enabled tool-like feature is turned off (safety switches kept), the model sees no tool, the probe answers", async () => {
+    const { exec, jobs } = fakeExec();
+    const pre = await codexPreflight(CFG, { executor: exec });
+    expect(pre).toMatchObject({ ok: true, version: "codex-cli 0.172.0" });
+    expect(pre.disable).toEqual(expect.arrayContaining(["shell_tool", "unified_exec", "apps", "view_image", "collaboration_modes", "js_repl"]));
+    expect(pre.disable).not.toContain("untrusted_as_tool_output");
+    expect(pre.disable).not.toContain("fast_mode");
+    expect(pre.disable).not.toContain("browser_use"); // unknown to this CLI: never passed (it would make every run fail)
+    const tools = jobs.find((j) => j.op === "tools") as Extract<CodexJob, { op: "tools" }>;
+    expect(tools.disable).toEqual(pre.disable);
+    const probe = jobs.find((j) => j.op === "exec") as Extract<CodexJob, { op: "exec" }>;
+    expect(probe.prompt).not.toContain(SECRET_CV);
+    expect(probe.disable).toEqual(pre.disable);
   });
 
-  it("timeout and expired login → back to the queue", async () => {
-    for (const step of [{ timedOut: true }, { code: 1, stderr: "401 Unauthorized" }] as Step[]) {
-      const { runner } = fakeRunner([step]);
-      const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), cooldownMs: 60_000, log });
-      const a = fakeApi();
-      const out = await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api: a.api, model, sleep: noSleep, log, verifier: false });
-      expect(out.state).toBe("failed");
-      expect(a.fails[0]!.mode).toEqual({ retry: true });
+  it("refused when the CLI does not know shell_tool or unified_exec", async () => {
+    const { exec } = fakeExec({ features: "shell_tool  stable  true\napps  stable  true" });
+    expect(await codexPreflight(CFG, { executor: exec, probe: false })).toMatchObject({ ok: false, kind: "unsafe", detail: expect.stringContaining("unified_exec") });
+  });
+
+  it("refused when the model would still see a tool, or the tool check gives no answer", async () => {
+    const visible = fakeExec({ tools: [{ type: "additional_tools", tools: [{ type: "namespace", name: "functions", tools: [{ type: "custom", name: "exec" }] }] }] });
+    expect(await codexPreflight(CFG, { executor: visible.exec, probe: false })).toMatchObject({ ok: false, kind: "unsafe", detail: expect.stringContaining("exec") });
+    const broken: CodexExecutor = async (job) => (job.op === "tools" ? { code: 0, stdout: "not json", stderr: "", timedOut: false, answer: "" } : fakeExec().exec(job));
+    expect(await codexPreflight(CFG, { executor: broken, probe: false })).toMatchObject({ ok: false, kind: "unsafe" });
+  });
+
+  it("the probe reports a model the account cannot use yet (HTTP 400), an expired login, a limit", async () => {
+    const m = fakeExec({ probe: { code: 1, errorEvent: "status 400 Bad Request: model not supported for this account" } });
+    expect(await codexPreflight({ ...CFG, model: "gpt-6.1-sol" }, { executor: m.exec })).toMatchObject({ ok: false, kind: "model" });
+    expect(await codexPreflight(CFG, { executor: fakeExec({ probe: { code: 1, errorEvent: "401 Unauthorized" } }).exec })).toMatchObject({ ok: false, kind: "auth" });
+    expect(await codexPreflight(CFG, { executor: fakeExec({ probe: { code: 1, errorEvent: "usage limit reached" } }).exec })).toMatchObject({ ok: false, kind: "limit" });
+    expect(await codexPreflight(CFG, { executor: fakeExec({ version: 127 }).exec })).toMatchObject({ ok: false, kind: "missing" });
+  });
+});
+
+describe("Codex provider: isolation (the soji-codex runner over a unix socket)", () => {
+  it("the job sent over the socket and the command the runner spawns carry no worker environment", async () => {
+    const SENTINELS = { APP_AGENT_API_KEY: "agent-SENTINEL-1", ANTHROPIC_API_KEY: "sk-ant-SENTINEL-2", OPENAI_API_KEY: "sk-SENTINEL-3", SOJI_BASE_URL: "https://SENTINEL-4" };
+    const saved = { ...process.env };
+    Object.assign(process.env, SENTINELS);
+    const raws: string[] = [];
+    const { runner, seen } = fakeRunner([{ text: JSON.stringify(answer) }]);
+    // The runner side: its own environment only (what soji-codex@.service sets), never the worker's.
+    const runnerEnv = { PATH: "/usr/bin", CODEX_HOME: "/var/lib/soji-codex/home", HOME: "/var/lib/soji-codex/home", LANG: "C.UTF-8" };
+    const sock = path.join(tmpRoot, "c.sock");
+    const server = net.createServer({ allowHalfOpen: true }, (c) => {
+      let raw = "";
+      c.setEncoding("utf8");
+      c.on("data", (d: string) => (raw += d));
+      c.on("end", async () => {
+        raws.push(raw);
+        const r = await handleJob(raw, directExecutor({ bin: "codex", runner, tmpRoot, env: runnerEnv }));
+        c.end(JSON.stringify(r));
+      });
+    });
+    await new Promise<void>((r) => server.listen(sock, r));
+    try {
+      const client = codexClient({ ...CFG, socket: sock });
+      const r = await client.run({ kind: "JOB_PREP", system: "S", messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify({ cv }) }] }] });
+      expect(r.json).toEqual(answer);
+      const job = JSON.parse(raws[0]!) as Record<string, unknown>;
+      expect(Object.keys(job).sort()).toEqual(["disable", "effort", "model", "op", "prompt", "schema", "timeoutMs"]);
+      for (const v of Object.values(SENTINELS)) {
+        expect(raws[0]).not.toContain(v);
+        expect(JSON.stringify(seen[0]!.env)).not.toContain(v);
+        expect(seen[0]!.args.join(" ")).not.toContain(v);
+      }
+      expect(Object.keys(seen[0]!.env).sort()).toEqual(["CODEX_HOME", "HOME", "LANG", "NO_COLOR", "PATH", "TMPDIR"]);
+    } finally {
+      process.env = saved;
+      await new Promise((r) => server.close(r));
     }
+  });
+
+  it("no runner listening → Codex refused at start-up as missing", async () => {
+    const pre = await codexPreflight({ ...CFG, socket: path.join(tmpRoot, "absent.sock") });
+    expect(pre).toMatchObject({ ok: false, kind: "missing" });
+  });
+
+  it("a stuck runner never holds the worker: the client deadline answers as a timeout", async () => {
+    const sock = path.join(tmpRoot, "stuck.sock");
+    const server = net.createServer(() => undefined);
+    await new Promise<void>((r) => server.listen(sock, r));
+    try {
+      const r = await socketExecutor(sock, { graceMs: 0 })({ op: "exec", prompt: "x", schema: null, model: "", effort: "", disable: [], timeoutMs: 200 });
+      expect(r.timedOut).toBe(true);
+      expect(classifyFailure(r, [])).toBe("timeout");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("the runner validates every job: unknown op, bad model, bad feature names, oversized fields are refused; timeout capped at 10 min", async () => {
+    expect(() => parseJob("nope")).toThrow();
+    expect(() => parseJob(JSON.stringify({ op: "shell", cmd: "id" }))).toThrow(/unknown op/);
+    expect(() => parseJob(JSON.stringify({ op: "tools", model: "x; rm -rf /", disable: [] }))).toThrow(/model/);
+    expect(() => parseJob(JSON.stringify({ op: "tools", model: "", disable: ["--yolo"] }))).toThrow(/feature/);
+    expect(() => parseJob(JSON.stringify({ op: "exec", prompt: "", schema: null, model: "", effort: "", disable: [], timeoutMs: 1 }))).toThrow(/prompt/);
+    expect(() => parseJob(JSON.stringify({ op: "exec", prompt: "p", schema: null, model: "", effort: "insane", disable: [], timeoutMs: 1 }))).toThrow(/effort/);
+    const j = parseJob(JSON.stringify({ op: "exec", prompt: "p", schema: { type: "object" }, model: "gpt-6.1-sol", effort: "high", disable: ["shell_tool"], timeoutMs: 9_999_999, env: { X: "1" }, bin: "/bin/sh" }));
+    expect(j).toEqual({ op: "exec", prompt: "p", schema: { type: "object" }, model: "gpt-6.1-sol", effort: "high", disable: ["shell_tool"], timeoutMs: 600_000 });
+    const refused = await handleJob(JSON.stringify({ op: "shell" }), async () => {
+      throw new Error("must not run");
+    });
+    expect(refused.spawnError).toMatch(/^refused/);
+    expect(classifyFailure(refused, [])).toBe("error");
   });
 });
 
@@ -319,13 +553,14 @@ describe("Codex provider: the real spawn path with a fake binary", () => {
     return p;
   };
 
-  it("a fake `codex` that reads stdin and writes the -o file; forbidden env never reaches it", async () => {
+  it("a fake `codex`: start-up check (version, features, tools), then a run that reads stdin and writes the -o file; forbidden env never reaches it", async () => {
     const bin = await writeBin(
       tmpRoot,
       `
 const args = process.argv.slice(2);
 if (args[0] === "--version") { console.log("codex-cli 9.9.9"); process.exit(0); }
-if (args[0] === "features") { console.log("shell_tool  stable  true\\napps  stable  true"); process.exit(0); }
+if (args[0] === "features") { console.log("shell_tool  stable  true\\nunified_exec  stable  true\\napps  stable  true\\nfast_mode  stable  true"); process.exit(0); }
+if (args[0] === "debug") { const off = args.filter((_, i) => args[i - 1] === "--disable"); console.log(JSON.stringify([{ type: "additional_tools", tools: off.includes("shell_tool") ? [] : [{ type: "function", name: "shell" }] }])); process.exit(0); }
 if (process.env.ANTHROPIC_API_KEY || process.env.APP_AGENT_API_KEY || process.env.OPENAI_API_KEY) process.exit(9);
 let input = "";
 process.stdin.on("data", (d) => (input += d));
@@ -337,9 +572,8 @@ process.stdin.on("end", async () => {
 });`,
     );
     const cfg = { ...CFG, bin };
-    const pre = await codexPreflight(cfg, spawnRunner, { PATH: process.env.PATH });
-    expect(pre).toMatchObject({ ok: true, version: "codex-cli 9.9.9", disable: ["shell_tool", "apps"] });
-    expect(pre.dropped).toContain("browser_use");
+    const pre = await codexPreflight(cfg, { env: { PATH: process.env.PATH }, probe: false });
+    expect(pre).toMatchObject({ ok: true, version: "codex-cli 9.9.9", disable: ["apps", "shell_tool", "unified_exec"] });
     const work = await mkdtemp(path.join(tmpRoot, "w-"));
     const client = codexClient(cfg, { tmpRoot: work, env: { PATH: process.env.PATH, ANTHROPIC_API_KEY: "sk-ant-x", APP_AGENT_API_KEY: "agent", OPENAI_API_KEY: "sk-o" }, disable: pre.disable });
     const r = await client.run({ kind: "JOB_PREP", system: "S", messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify({ cv }) }] }] });
@@ -355,41 +589,71 @@ process.stdin.on("end", async () => {
     expect(classifyFailure(r, [])).toBe("timeout");
   });
 
-  it("missing binary: no call recorded, Codex paused, item to the Claude API", async () => {
+  it("M2 hard deadline: a run that ignores SIGTERM still settles at timeout + grace", async () => {
+    const bin = await writeBin(tmpRoot, `process.on("SIGTERM", () => undefined); setInterval(() => undefined, 1000);`);
+    const t0 = Date.now();
+    const r = await spawnRunner(bin, [], "", { cwd: tmpRoot, env: { PATH: process.env.PATH }, timeoutMs: 300, killGraceMs: 60_000, hardGraceMs: 400 });
+    expect(r.timedOut).toBe(true);
+    expect(Date.now() - t0).toBeLessThan(5_000);
+  });
+
+  it("M2: settles on exit even when a detached grandchild keeps the pipes open", async () => {
+    const bin = await writeBin(tmpRoot, `
+const { spawn } = await import("node:child_process");
+spawn(process.execPath, ["-e", "setTimeout(() => {}, 20000)"], { stdio: ["ignore", "inherit", "inherit"], detached: true }).unref();
+console.log("done");
+process.exit(0);`);
+    const t0 = Date.now();
+    const r = await spawnRunner(bin, [], "", { cwd: tmpRoot, env: { PATH: process.env.PATH }, timeoutMs: 15_000, exitGraceMs: 200 });
+    expect(r.code).toBe(0);
+    expect(r.timedOut).toBe(false);
+    expect(Date.now() - t0).toBeLessThan(5_000);
+  });
+
+  it("missing binary: start-up check refuses it; a run is reported as missing with no call recorded; item back free", async () => {
     const missing = { ...CFG, bin: path.join(tmpRoot, "nope", "codex") };
     const r = await spawnRunner(missing.bin, ["--version"], "", { cwd: tmpRoot, env: {}, timeoutMs: 1000 });
     expect(classifyFailure(r, [])).toBe("missing");
-    expect((await codexPreflight(missing)).ok).toBe(false);
+    expect(await codexPreflight(missing, { probe: false })).toMatchObject({ ok: false, kind: "missing" });
     const claude = fakeClaude();
     const model = routedClient({ codex: codexClient(missing, { tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log });
     const a = fakeApi();
-    await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api: a.api, model, sleep: noSleep, log, verifier: false });
-    expect(a.usage[0]!.map((u) => u.model)).toEqual(["claude-opus-5-5"]);
+    expect(await run(model, a)).toEqual({ state: "requeued", reason: "codex_missing", attempts: 1 });
+    expect(a.usage).toEqual([]);
+    expect(claude.runs()).toBe(0);
     expect(model.cooldownUntil()).toBeGreaterThan(0);
   });
 });
 
 describe("Codex provider: helpers", () => {
-  it("JSON extraction: whole text, fenced, embedded in prose; nothing when absent", () => {
+  it("JSON extraction: whole text, fenced, embedded in prose; nothing when absent; bounded input", () => {
     expect(extractJsonObject('{"a":1}')).toEqual({ a: 1 });
     expect(extractJsonObject('Here:\n```json\n{"a":"}"}\n```')).toEqual({ a: "}" });
     expect(extractJsonObject('Answer: {"a":{"b":"x\\"}"}} trailing')).toEqual({ a: { b: 'x"}' } });
     expect(extractJsonObject("[1,2]")).toBeNull();
     expect(extractJsonObject("no json")).toBeNull();
+    expect(extractJsonObject(" ".repeat(MAX_ANSWER_CHARS) + '{"a":1}')).toBeNull();
+    // Only the first 64 "{" positions are tried: a hostile answer cannot make the search quadratic.
+    expect(extractJsonObject("{x ".repeat(100) + '{"a":1}')).toBeNull();
+    expect(extractJsonObject("{x ".repeat(10) + '{"a":1}')).toEqual({ a: 1 });
   });
 
-  it("schema validation names paths and types, never values", () => {
+  it("schema validation names paths and types, never values; inherited names are not properties", () => {
     expect(validateAgainstSchema(answer, JOB_PREP_SCHEMA)).toEqual([]);
     const errs = validateAgainstSchema({ ...answer, bullets: [[1]], changes: [{ ...answer.changes[0], field: "title" }], injectionSuspected: "no" }, JOB_PREP_SCHEMA);
     expect(errs).toEqual(['$.bullets[0][0]: must be a string', '$.changes[0].field: must be one of "headline", "summary", "skills", "bullet"', "$.injectionSuspected: must be true or false"]);
+    const s = { type: "object", properties: { constructor: { type: "string" } }, required: ["constructor"], additionalProperties: false };
+    expect(validateAgainstSchema({}, s)).toEqual(['$: missing property "constructor"']);
+    expect(validateAgainstSchema({ toString: "x", constructor: "y" }, s)).toEqual(['$: unexpected property "toString"']);
   });
 
-  it("failure classes: limit, auth, missing, error", () => {
+  it("failure classes: limit, auth, model, missing, error", () => {
     const r = (o: Partial<Parameters<typeof classifyFailure>[0]>) => ({ code: 1, stdout: "", stderr: "", timedOut: false, ...o });
     expect(classifyFailure(r({}), ["You've hit your usage limit. Upgrade to Pro or try again later."])).toBe("limit");
     expect(classifyFailure(r({ stderr: "stream error: 429 Too Many Requests" }), [])).toBe("limit");
     expect(classifyFailure(r({ stderr: "Not logged in. Run codex login" }), [])).toBe("auth");
     expect(classifyFailure(r({}), ["refresh token was revoked"])).toBe("auth");
+    expect(classifyFailure(r({}), ["unexpected status 400 Bad Request: {\"detail\":\"The 'gpt-6.1-sol' model is not supported when using Codex with a ChatGPT account.\"}"])).toBe("model");
     expect(classifyFailure(r({ code: 127 }), [])).toBe("missing");
     expect(classifyFailure(r({ spawnError: "ENOENT" }), [])).toBe("missing");
     expect(classifyFailure(r({ stderr: "panic" }), [])).toBe("error");
@@ -405,11 +669,21 @@ describe("Codex provider: helpers", () => {
     expect(parseEvents(`noise\n${out}\n`)).toEqual({ lastText: "second", usage: { input: 10, cached: 4, output: 3 }, errors: ["boom"], failed: false });
   });
 
+  it("features list and tool names are parsed as the CLI prints them", () => {
+    const f = parseFeatures("shell_tool                stable             true\nagent_message_board       under development  false\n\nBad Line\n");
+    expect([...f.known]).toEqual(["shell_tool", "agent_message_board"]);
+    expect([...f.enabled]).toEqual(["shell_tool"]);
+    expect(toolNames([{ type: "additional_tools", tools: [{ type: "namespace", name: "functions", tools: [{ type: "function", name: "spawn_agent" }, { type: "custom", name: "exec" }] }] }])).toEqual(["exec", "spawn_agent"]);
+    expect(toolNames([{ type: "additional_tools", tools: [] }, { type: "message", content: [{ name: "not a tool" }] }])).toEqual([]);
+    expect(toolsArgs({ model: "gpt-6.1-sol", disable: ["shell_tool"] })).toEqual(["debug", "prompt-input", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"', "-c", 'model="gpt-6.1-sol"', "--disable", "shell_tool", "Reply with OK."]);
+  });
+
   it("labels and args: model label fits the server's usage format; no model flag when unset; schema off", () => {
     expect(codexModelLabel("")).toBe("codex-default");
     expect(codexModelLabel("GPT-5.5 Codex")).toBe("codex-gpt-5.5-codex");
+    expect(codexModelLabel("gpt-6.1-sol")).toBe("codex-gpt-6.1-sol");
     expect(codexModelLabel("x".repeat(80))).toMatch(/^[a-z0-9.-]{3,40}$/);
-    const args = codexArgs({ ...CFG, model: "", outputSchema: false, reasoningEffort: "high" }, { dir: "/d", lastPath: "/d/a.txt" });
+    const args = codexArgs({ dir: "/d", lastPath: "/d/a.txt", disable: ["shell_tool"], model: "", effort: "high" });
     expect(args).not.toContain("-m");
     expect(args).not.toContain("--output-schema");
     expect(args).toContain('model_reasoning_effort="high"');

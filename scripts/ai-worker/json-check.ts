@@ -6,8 +6,14 @@
  */
 type Schema = Record<string, unknown>;
 
+/** Longest answer looked at (a whole CV in JSON is far below this); a longer one is refused as "no JSON object". */
+export const MAX_ANSWER_CHARS = 1_000_000;
+/** At most this many "{" positions are tried as the start of the object (bounds the work on a hostile answer). */
+export const MAX_JSON_STARTS = 64;
+
 /** The first top-level JSON object in a text: the whole text, a ```json fence, or the first balanced {...}. */
 export function extractJsonObject(text: string): Record<string, unknown> | null {
+  if (text.length > MAX_ANSWER_CHARS) return null;
   const asObject = (s: string): Record<string, unknown> | null => {
     try {
       const v = JSON.parse(s);
@@ -26,7 +32,8 @@ export function extractJsonObject(text: string): Record<string, unknown> | null 
     if (f) return f;
   }
   // Balanced braces, aware of strings and escapes; every candidate start is tried in order.
-  for (let start = t.indexOf("{"); start !== -1; start = t.indexOf("{", start + 1)) {
+  let tried = 0;
+  for (let start = t.indexOf("{"); start !== -1 && tried < MAX_JSON_STARTS; start = t.indexOf("{", start + 1), tried++) {
     let depth = 0;
     let inStr = false;
     let esc = false;
@@ -69,9 +76,9 @@ export function validateAgainstSchema(value: unknown, schema: Schema, path = "$"
       }
       const o = value as Record<string, unknown>;
       const props = (schema.properties ?? {}) as Record<string, Schema>;
-      for (const k of (schema.required as string[] | undefined) ?? []) if (!(k in o)) push(`missing property "${k}"`);
-      if (schema.additionalProperties === false) for (const k of Object.keys(o)) if (!(k in props)) push(`unexpected property "${k.slice(0, 40)}"`);
-      for (const [k, s] of Object.entries(props)) if (k in o) validateAgainstSchema(o[k], s, `${path}.${k}`, out);
+      for (const k of (schema.required as string[] | undefined) ?? []) if (!Object.hasOwn(o, k)) push(`missing property "${k}"`);
+      if (schema.additionalProperties === false) for (const k of Object.keys(o)) if (!Object.hasOwn(props, k)) push(`unexpected property "${k.slice(0, 40)}"`);
+      for (const [k, s] of Object.entries(props)) if (Object.hasOwn(o, k)) validateAgainstSchema(o[k], s, `${path}.${k}`, out);
       return out;
     }
     case "array":

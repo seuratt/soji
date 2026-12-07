@@ -186,6 +186,20 @@ describe("Codex provider: runs (Codex first, Claude API only for a usage limit)"
     expect(seen[1]!.input).toContain('$: unexpected property "extra"');
   });
 
+  it("Codex tuning (07/12) · more than 8 gaps: the first 8 reach the server, the rest of the answer as Codex wrote it", async () => {
+    const gaps = Array.from({ length: 12 }, (_, i) => ({ requirement: `R${i}`, why: "w", question: "q" }));
+    const { runner, seen } = fakeRunner([{ text: JSON.stringify({ ...answer, gaps }) }]);
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: fakeClaude().client, cooldownMs: 1_800_000, log });
+    const a = fakeApi();
+    expect(await run(model, a)).toEqual({ state: "done", attempts: 1 });
+    expect(seen).toHaveLength(1);
+    const sent = a.submits[0]!.result as Record<string, unknown>;
+    expect(sent.gaps).toEqual(gaps.slice(0, 8));
+    expect(sent.message).toBe(answer.message);
+    expect(seen[0]!.input).toContain("gaps: at most 8, the most important first.");
+    expect(seen[0]!.input).toContain("SKILL WORDING:");
+  });
+
   it("invalid twice → a counted no_json attempt, asked again on Codex (never the Claude API)", async () => {
     const { runner, seen } = fakeRunner([{ text: "no" }, { text: "{\"headline\": 1}" }, { text: JSON.stringify(answer) }]);
     const claude = fakeClaude();

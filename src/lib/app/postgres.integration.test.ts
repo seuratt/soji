@@ -267,7 +267,7 @@ describe.skipIf(process.env.SOJI_LOCAL_POSTGRES_TEST !== "1")("app database swit
     }
   });
 
-  it("public launch: an expired founder link can be renewed (consent date kept); a new e-mail is not stored", async () => {
+  it("public launch: an expired founder link can be renewed once (consent date kept, parallel clicks send one e-mail); a valid link or a new e-mail does not", async () => {
     const prefix = randomUUID();
     const listed = `${prefix}-pending@example.test`;
     const stranger = `${prefix}-new@example.test`;
@@ -286,6 +286,19 @@ describe.skipIf(process.env.SOJI_LOCAL_POSTGRES_TEST !== "1")("app database swit
       expect(renewed.mailedAt).not.toBeNull();
       expect(renewed.confirmedAt).toBeNull();
       expect(await viewToken(oldSecret)).toEqual({ state: "invalid" }); // the old link is replaced
+      expect(await resendConfirmation(oldSecret)).toBe("invalid");
+
+      // A still-valid link does not renew (only expired ones do).
+      const validSecret = newSecret();
+      await sdb().proWaitlist.create({ data: { email: `${prefix}-valid@example.test`, locale: "en", tokenHash: hashToken(validSecret), tokenAt: new Date(), consentAt } });
+      expect(await resendConfirmation(validSecret)).toBe("valid");
+
+      // Five parallel clicks with the same expired link: one swap, one e-mail.
+      const raceSecret = newSecret();
+      await sdb().proWaitlist.create({ data: { email: `${prefix}-race@example.test`, locale: "en", tokenHash: hashToken(raceSecret), tokenAt: oldTokenAt, consentAt } });
+      const results = await Promise.all(Array.from({ length: 5 }, () => resendConfirmation(raceSecret)));
+      expect(results.filter((r) => r === "sent")).toHaveLength(1);
+      expect(results.filter((r) => r !== "sent").every((r) => r === "invalid")).toBe(true);
 
       expect(await joinWaitlist({ email: stranger, locale: "en", source: "hero", existingOnly: true })).toEqual({ mailed: false, found: false });
       expect(await sdb().proWaitlist.findUnique({ where: { email: stranger } })).toBeNull();

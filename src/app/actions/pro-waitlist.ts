@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { routing } from "@/i18n/routing";
 import { senderIp } from "@/lib/academy/session";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -22,6 +23,19 @@ export type JoinResult =
   | { ok: false; error: "email" | "consent" | "rate" | "mail" | "server" }
   | { ok: false; error: "launched"; launch: LaunchedNotice };
 
+/**
+ * Work that must not change how long the answer takes (QA 2026-12-07, timing enumeration): it runs after the response is sent.
+ * Outside a Next request (tests, scripts) `after` throws, so the work starts without being awaited.
+ */
+function inBackground(work: () => Promise<unknown>) {
+  const run = () => work().catch((e) => console.error("pro waitlist background work failed", e instanceof Error ? e.message : e));
+  try {
+    after(run);
+  } catch {
+    void run();
+  }
+}
+
 const launchedNotice = (locale: string): LaunchedNotice => {
   const l = launchCopy(locale);
   return { text: l.closed, cta: l.signup, href: appLinks(locale, "waitlist").signup };
@@ -40,13 +54,10 @@ export async function joinProWaitlist(fd: FormData): Promise<JoinResult> {
   // Public launch (Pedro 2026-12-07): no new founder seats; new people create an App account at the normal price. No page shows
   // the form then, so only a stale page or a direct call gets here. QA 2026-12-07: someone already on the list (e.g. their 72 h link
   // expired) still gets a fresh confirmation link, and confirming keeps the group they signed up for. Nothing new is stored, and
-  // the answer is the same for everyone.
+  // the answer is the same for everyone, in content and in time: the lookup and the e-mail run after the response.
   if (launched) {
-    try {
-      await joinWaitlist({ email, locale, source: cleanSource(fd.get("source")), jobRef: cleanJobRef(fd.get("job")), existingOnly: true });
-    } catch (e) {
-      console.error("pro waitlist resend failed", e instanceof Error ? e.message : e);
-    }
+    const input = { email, locale, source: cleanSource(fd.get("source")), jobRef: cleanJobRef(fd.get("job")), existingOnly: true };
+    inBackground(() => joinWaitlist(input));
     return { ok: false, error: "launched", launch: launchedNotice(locale) };
   }
   try {
@@ -69,16 +80,18 @@ export async function confirmProSeat(token: string): Promise<ConfirmView | { sta
   }
 }
 
-/** "Send me a new link" on an expired confirmation page. Public launch only (the button is shown only then). */
-export async function resendProSeatLink(token: string): Promise<"sent" | "mail" | "confirmed" | "invalid" | "rate" | "off"> {
+/**
+ * "Send me a new link" on an expired confirmation page. Public launch only (the button is shown only then). Only an expired link
+ * of an unconfirmed row renews; the new link and its e-mail are made after the response, so the answer takes the same time.
+ */
+export async function resendProSeatLink(token: string): Promise<"sent" | "confirmed" | "invalid" | "rate" | "off"> {
   if (!(await readPublicLaunch())) return "off";
   if (!joinLimit.check(await senderIp()).ok) return "rate";
-  try {
-    return await resendConfirmation(token);
-  } catch (e) {
-    console.error("pro waitlist resend failed", e instanceof Error ? e.message : e);
-    return "mail";
-  }
+  const view = await viewToken(token).catch(() => ({ state: "invalid" }) as const);
+  if (view.state === "confirmed") return "confirmed";
+  if (view.state !== "expired") return "invalid";
+  inBackground(() => resendConfirmation(token));
+  return "sent";
 }
 
 export async function leaveProWaitlist(token: string): Promise<false | "removed" | "kept"> {

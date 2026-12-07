@@ -6,10 +6,10 @@ import en from "@/messages/en.json";
 
 /**
  * Site entry points at the public launch of SOJI Pro (launch plan §5.7): home band, header, announcement bar and the in-context
- * Pro cards. Off, each renders as before; on, they advertise the App sign-up. The data layer is mocked.
+ * Pro cards, plus the popup on "Apply". Off, each renders as before; on, they advertise the App sign-up. The data layer is mocked.
  */
 
-const state = vi.hoisted(() => ({ live: false }));
+const state = vi.hoisted(() => ({ live: false, settings: {} as Record<string, string> }));
 
 vi.mock("next/image", () => ({ default: (p: { src: string; alt: string }) => h("img", { src: p.src, alt: p.alt }) }));
 vi.mock("@/i18n/navigation", () => ({
@@ -25,16 +25,24 @@ vi.mock("next-intl", () => ({
 vi.mock("next-intl/server", () => ({ getTranslations: async ({ namespace }: { namespace: string }) => (k: string) => ((en as unknown as Record<string, Record<string, string>>)[namespace] ?? {})[k] ?? k }));
 vi.mock("@/lib/pro/waitlist", () => ({ waitlistState: async () => ({ wave: 2, total: 50, taken: 12, left: 38, price: { month: 2400, year: 24000 } }) }));
 vi.mock("@/lib/announcements", () => ({ getAnnouncements: async () => [{ kind: "fresh", count: 12 }, { kind: "newsletter" }] }));
-vi.mock("@/lib/app/settings", async (orig) => ({ ...(await orig<typeof import("@/lib/app/settings")>()), readPublicLaunch: async () => state.live }));
+vi.mock("@/lib/app/settings", async (orig) => {
+  const real = await orig<typeof import("@/lib/app/settings")>();
+  return { ...real, readPublicLaunch: async () => state.live, getAppSettings: async () => real.parseAppSettings((k) => state.settings[k]) };
+});
+vi.mock("@/app/actions/pro-waitlist", () => ({ joinProWaitlist: async () => ({ ok: true }) }));
+vi.mock("@/lib/track", () => ({ track: () => {} }));
 
 const { ProHomeBand, ProCta } = await import("./pro-promo");
 const { SiteHeader } = await import("@/components/site-header");
 const { Announcements } = await import("@/components/announcements");
+const { proApplyGate } = await import("@/lib/pro/apply-gate");
+const { ProApplyDialog } = await import("./pro-apply-gate");
 
 const render = async (el: Promise<ReactElement | null> | ReactElement | null) => renderToStaticMarkup((await el) as ReactElement);
 
 beforeEach(() => {
   state.live = false;
+  state.settings = {};
 });
 
 describe("home band", () => {
@@ -91,5 +99,61 @@ describe("announcement bar", () => {
     const on = await render(Announcements({ locale: "en", launch: true }));
     expect(on).toContain(launchCopy("en").announce.text);
     expect(on).toContain('href="/app/register?src=announce"');
+  });
+  it("on: the App link keeps PT/ES and sends fr/de/it/hi to the English App (no /fr/app/... hop)", async () => {
+    expect(await render(Announcements({ locale: "pt", launch: true }))).toContain('href="/pt/app/register?src=announce"');
+    for (const l of ["fr", "de", "it", "hi"]) {
+      const html = await render(Announcements({ locale: l, launch: true }));
+      expect(html, l).toContain('href="/app/register?src=announce"');
+      expect(html, l).not.toContain(`/${l}/app/`);
+    }
+  });
+});
+
+describe("popup on Apply", () => {
+  const LAUNCH = { app_public_launch: "true", app_enabled: "true" };
+  const job = { ref: "mercor-ai-trainer", title: "AI Trainer" };
+  const dialog = async (locale: string) => {
+    const gate = await proApplyGate(locale);
+    return { gate, html: renderToStaticMarkup(h(ProApplyDialog, { gate: gate!, job, onContinue: () => {} })) };
+  };
+
+  it("off: exactly as production, a founder seat at the open group's price", async () => {
+    const { gate, html } = await dialog("en");
+    expect(gate).toMatchObject({ mode: "seat", monthCents: 2400 });
+    expect(html).toContain("then €24/month");
+    expect(html).not.toContain("/app/register");
+    expect(html).toMatch(/<button[^>]*data-primary/);
+  });
+
+  it("off with the App, billing and sign-ups on: the existing free-week link, unchanged", async () => {
+    state.settings = { app_enabled: "true", app_billing_enabled: "true" };
+    expect(await proApplyGate("en")).toMatchObject({ mode: "open", monthCents: 2400 });
+  });
+
+  it("launch without the App or with admissions paused: still the founder seat", async () => {
+    state.settings = { app_public_launch: "true" };
+    expect(await proApplyGate("en")).toMatchObject({ mode: "seat" });
+    state.settings = { ...LAUNCH, app_admissions_open: "false" };
+    expect(await proApplyGate("en")).toMatchObject({ mode: "seat" });
+  });
+
+  it("launch: invites to create an App account at the normal price, never a seat (billing off or on)", async () => {
+    for (const settings of [LAUNCH, { ...LAUNCH, app_billing_enabled: "true" }]) {
+      state.settings = settings;
+      const { gate, html } = await dialog("en");
+      expect(gate).toMatchObject({ mode: "open", monthCents: 2900 });
+      expect(html).toContain('href="/app/register?src=apply&amp;job=mercor-ai-trainer"');
+      expect(html).toContain("then €29/month");
+      expect(html).not.toContain("€24");
+      expect(html).not.toMatch(/<button[^>]*data-primary/);
+      expect(html).toMatch(/<a[^>]*data-primary/);
+    }
+  });
+
+  it("launch: PT keeps its App, fr/de/it/hi land on the English App sign-up", async () => {
+    state.settings = LAUNCH;
+    expect((await dialog("pt")).html).toContain('href="/pt/app/register?src=apply&amp;job=mercor-ai-trainer"');
+    for (const l of ["fr", "de", "it", "hi"]) expect((await dialog(l)).html, l).toContain('href="/app/register?src=apply&amp;job=mercor-ai-trainer"');
   });
 });

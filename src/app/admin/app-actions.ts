@@ -29,6 +29,7 @@ export async function saveAppSettings(fd: FormData) {
     [APP_PUBLIC_LAUNCH_KEY]: "publicLaunch",
   } satisfies Partial<Record<AppSettingKey, string>>;
   // The public site is cached (ISR): when a switch that changes public pages moves, refresh them now instead of in 5 minutes.
+  // (app_admissions_open, the third launch switch, is saved by setIntakeSwitch below, which does the same.)
   const publicKeys = [APP_PUBLIC_LAUNCH_KEY, "app_enabled"] as const;
   const before = await prisma.appSetting.findMany({ where: { key: { in: [...publicKeys] } } }).catch(() => []);
   const publicChanged = publicKeys.some((k) => (before.find((r) => r.key === k)?.value === "true") !== (fd.get(switches[k]) === "on"));
@@ -80,6 +81,8 @@ export async function setIntakeSwitch(which: IntakeSwitch, mode: "open" | "pause
     });
   });
   revalidatePath("/admin/app");
+  // Admissions are part of the public launch (publicLaunchLive): pausing them puts the waitlist back on the cached site pages.
+  if (which === "admissions") revalidatePublicSite();
 }
 
 /** Weekly Market Match queue actions (APP-210). */

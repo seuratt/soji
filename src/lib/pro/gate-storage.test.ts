@@ -40,6 +40,10 @@ describe("applyRegisterHref", () => {
     expect(applyRegisterHref("pt", "mercor-ai-trainer")).toBe("/pt/app/register?src=apply&job=mercor-ai-trainer");
     expect(applyRegisterHref("en", "mercor-ai-trainer")).toBe("/app/register?src=apply&job=mercor-ai-trainer");
   });
+  it("site languages without an App (fr, de, it, hi) go straight to the English App sign-up", () => {
+    for (const l of ["fr", "de", "it", "hi"]) expect(applyRegisterHref(l, "mercor-ai-trainer")).toBe("/app/register?src=apply&job=mercor-ai-trainer");
+    expect(applyRegisterHref("es", "x")).toBe("/es/app/register?src=apply&job=x");
+  });
   it("leaves Tech refs out (the sign-up only knows SOJI jobs)", () => {
     expect(applyRegisterHref("pt", "tech:acme-engineer")).toBe("/pt/app/register?src=apply");
   });

@@ -52,8 +52,10 @@ describe("parseAppSettings", () => {
     expect(parseAppSettings(from({ app_public_launch: "true" })).publicLaunch).toBe(true);
     for (const v of ["on", "1", "TRUE", "false", ""]) expect(parseAppSettings(from({ app_public_launch: v })).publicLaunch).toBe(false);
   });
-  it("public launch shows only while the App is reachable (app_enabled), and never couples the two switches", () => {
+  it("public launch is effective only with the App on and admissions open, and never couples the switches", () => {
     expect(publicLaunchLive(parseAppSettings(from({ app_public_launch: "true", app_enabled: "true" })))).toBe(true);
+    expect(publicLaunchLive(parseAppSettings(from({ app_public_launch: "true", app_enabled: "true", app_admissions_open: "true" })))).toBe(true);
+    expect(publicLaunchLive(parseAppSettings(from({ app_public_launch: "true", app_enabled: "true", app_admissions_open: "false" })))).toBe(false);
     expect(publicLaunchLive(parseAppSettings(from({ app_public_launch: "true" })))).toBe(false);
     expect(publicLaunchLive(parseAppSettings(from({ app_enabled: "true" })))).toBe(false);
     // Turning the launch on does not turn the App on, and vice versa.

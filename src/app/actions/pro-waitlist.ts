@@ -7,6 +7,7 @@ import { confirmToken, joinWaitlist, leaveWaitlist, viewToken, type ConfirmView 
 import { sampleJobs, type SampleJob } from "@/lib/pro/sample";
 import { cleanJobRef, cleanSource, normalizeEmail } from "@/lib/pro/waves";
 import { countLandingConversionFromRequest } from "@/lib/landing-conversion";
+import { readPublicLaunch } from "@/lib/app/settings";
 
 // Spec §3: 5 sign-ups per IP per hour; a global ceiling so a flood cannot burn the SMTP quota.
 const joinLimit = createRateLimiter({ limit: 5, windowMs: 3_600_000, globalLimit: 200 });
@@ -18,6 +19,9 @@ export type JoinResult = { ok: true } | { ok: false; error: "email" | "consent" 
 export async function joinProWaitlist(fd: FormData): Promise<JoinResult> {
   // Honeypot: a hidden field people never fill. Bots get the same "ok" and nothing is stored or sent.
   if (String(fd.get("company") ?? "").trim()) return { ok: true };
+  // Public launch (Pedro 2026-12-07): no new founder seats; new people create an App account at the normal price. No page shows
+  // the form then, so only a stale page or a direct call gets here. Links already sent can still be confirmed.
+  if (await readPublicLaunch()) return { ok: false, error: "server" };
   const email = normalizeEmail(fd.get("email"));
   if (!email) return { ok: false, error: "email" };
   if (fd.get("consent") !== "on") return { ok: false, error: "consent" };

@@ -14,6 +14,8 @@ export type BarItem = {
   badge: string;
   /** Internal path, or null when the item opens the newsletter popup instead of navigating. */
   href: string | null;
+  /** The href already carries its language (App links: EN/PT/ES only), so it is a plain link, not a localised one. */
+  plain?: true;
 };
 
 const ROTATE_MS = 6000;
@@ -82,7 +84,11 @@ export function AnnouncementBar({ items }: { items: BarItem[] }) {
         <div className="min-w-0 flex-1" aria-live={paused ? "polite" : "off"}>
           {/* key remounts the row so the entrance animation replays for each announcement */}
           <div key={item.id} className="announce-in">
-            {item.href ? (
+            {item.href && item.plain ? (
+              <a href={item.href} onClick={onClick} className={linkClass}>
+                {body}
+              </a>
+            ) : item.href ? (
               <Link href={item.href} onClick={onClick} className={linkClass}>
                 {body}
               </Link>

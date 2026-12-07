@@ -533,7 +533,7 @@ export default async function ProPage({ params, searchParams }: { params: Params
           <H2 center title={c.pricing.title} serif={c.pricing.titleSerif} />
           <p className="mx-auto mt-5 max-w-xl text-center leading-relaxed text-text-muted">{c.pricing.lead}</p>
           {lc ? (
-            <PricingCards c={c} locale={locale} wave={normalPrice} normal={normalPrice} left={left} badge={lc.badge} regionalNote={regionalNote} freeHref={links.signup} proHref={links.signup} />
+            <PricingCards c={c} locale={locale} wave={normalPrice} normal={normalPrice} left={left} badge={lc.badge} regionalNote={regionalNote} freeHref={links.signup} proHref={links.signup} fixedNote={false} />
           ) : (
             <PricingCards c={c} locale={locale} wave={wave} normal={normalPrice} left={left} badge={badge} regionalNote={regionalNote} />
           )}

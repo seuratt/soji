@@ -11,8 +11,9 @@ export const SUPPORT_PILOT_INTAKE_KEY = "support_pilot_intake_open";
 export const APP_ADMISSIONS_KEY = "app_admissions_open";
 /**
  * Public launch of SOJI Pro on the site (launch plan §5.7, Pedro 2026-12-07): /pro drops the founder waitlist and shows sign-in /
- * create-account buttons, and the home band, header and announcement bar advertise the App. Off by default. It changes only the
- * public site: the App gate stays `app_enabled`, and the launch shows only while both are on (see `publicLaunchLive`).
+ * create-account buttons, and the home band, header, announcement bar and Apply popup advertise the App. Off by default. It changes
+ * only the public site: the App gate stays `app_enabled`, and the launch shows only while the App is reachable and takes new
+ * accounts (see `publicLaunchLive`).
  */
 export const APP_PUBLIC_LAUNCH_KEY = "app_public_launch";
 
@@ -100,7 +101,7 @@ export type AppSettings = {
    * is rejected like any invented employer.
    */
   aiSoftFlagsMode: SoftFlagsMode;
-  /** `app_public_launch`: the site's public launch of SOJI Pro. Off by default; only visible together with `enabled`. */
+  /** `app_public_launch`: the site's public launch of SOJI Pro. Off by default; only effective with `enabled` and `appAdmissionsOpen`. */
   publicLaunch: boolean;
 };
 
@@ -170,15 +171,19 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
 
 /**
  * The site shows the public launch (no waitlist, sign-in / create-account buttons) only while `app_public_launch` is on AND the
- * App is reachable (`app_enabled`). With the App still off the buttons would lead to a 404, so the waitlist stays.
+ * App is reachable (`app_enabled`) AND it takes new accounts (`app_admissions_open`, Pedro 2026-12-07). Otherwise the buttons would
+ * lead to a 404 or to "sign-ups paused", so the waitlist stays.
  */
-export const publicLaunchLive = (s: Pick<AppSettings, "publicLaunch" | "enabled">) => s.publicLaunch && s.enabled;
+export const publicLaunchLive = (s: Pick<AppSettings, "publicLaunch" | "enabled" | "appAdmissionsOpen">) => s.publicLaunch && s.enabled && s.appAdmissionsOpen;
 
-/** Light read for the site shell (layout, announcement bar, home band): the two switches `publicLaunchLive` needs. */
+/** The switches `publicLaunchLive` reads (the admin refreshes the public site when one of them changes). */
+export const PUBLIC_LAUNCH_KEYS = [APP_PUBLIC_LAUNCH_KEY, "app_enabled", APP_ADMISSIONS_KEY] as const;
+
+/** Light read for the site shell (layout, announcement bar, home band, Pro cards): the three switches `publicLaunchLive` needs. */
 export async function readPublicLaunch(): Promise<boolean> {
-  const rows = await prisma.appSetting.findMany({ where: { key: { in: [APP_PUBLIC_LAUNCH_KEY, "app_enabled"] } } }).catch(() => []);
+  const rows = await prisma.appSetting.findMany({ where: { key: { in: [...PUBLIC_LAUNCH_KEYS] } } }).catch(() => []);
   const raw = (k: string) => rows.find((r) => r.key === k)?.value;
-  return publicLaunchLive({ publicLaunch: raw(APP_PUBLIC_LAUNCH_KEY) === "true", enabled: raw("app_enabled") === "true" });
+  return publicLaunchLive({ publicLaunch: raw(APP_PUBLIC_LAUNCH_KEY) === "true", enabled: raw("app_enabled") === "true", appAdmissionsOpen: raw(APP_ADMISSIONS_KEY) !== "false" });
 }
 
 export function parseEarlyDays(raw: string | undefined): number {

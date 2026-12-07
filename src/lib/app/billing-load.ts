@@ -1,4 +1,4 @@
-import { getAppSettings } from "@/lib/app/settings";
+import { getAppSettings, publicLaunchLive } from "@/lib/app/settings";
 import { formatMoney } from "@/lib/app/money";
 import { PACKS, creditBalance, packPriceId, plusPriceId, type PackId } from "@/lib/app/plus";
 import { FOUNDER_COPY, fillFounder } from "@/lib/app/copy-founder";
@@ -70,5 +70,7 @@ export async function founderState(account: { id: string; email: string; plan: s
   if (holdsSeat(row)) return { text: fillFounder(f.holds, { price }), urgent: false, invite: false, link: false, bonus };
   if (paid || row) return null;
   // Not on the list: invite while a founder group is open (DEC-9), and offer to link a list e-mail used elsewhere (DEC-15).
-  return { text: open.wave ? fillFounder(f.invite, { open: openPrice }) : null, urgent: false, invite: !!open.wave, link: true, bonus: null };
+  // Public launch (Pedro 2026-12-07): no more founder seats for new people, so no invite; linking a list e-mail stays.
+  const offer = open.wave && !publicLaunchLive(settings);
+  return { text: offer ? fillFounder(f.invite, { open: openPrice }) : null, urgent: false, invite: !!offer, link: true, bonus: null };
 }

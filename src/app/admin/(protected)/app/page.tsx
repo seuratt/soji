@@ -180,9 +180,13 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
               <span>
                 <b>Public launch on the site</b>
                 <span className="block text-muted-foreground">
-                  On: /pro drops the founder list (e-mail form, seat counter, founder groups) and shows &quot;Sign in&quot; and &quot;Create account&quot;; the home band, header and announcement bar advertise the App. Shows only while &quot;App enabled&quot; is also on (otherwise the waitlist stays). Sends no e-mail. Turn on at the opening, with the owner&apos;s decision.
+                  On: /pro drops the founder list (e-mail form, seat counter, founder groups) and shows &quot;Sign in&quot; and &quot;Create account&quot;; the home band, header, announcement bar and the Apply popup advertise the App, and new accounts pay the normal price (founders keep theirs with the same e-mail). Effective only while &quot;App enabled&quot; is on AND App admissions are open (otherwise the waitlist stays). Sends no e-mail. Turn on at the opening, with the owner&apos;s decision.
                 </span>
-                {settings.publicLaunch && !settings.enabled && <span className="block font-medium text-amber-900 dark:text-amber-300">Saved as on, but not visible: App enabled is off.</span>}
+                {settings.publicLaunch && (!settings.enabled || !settings.appAdmissionsOpen) && (
+                  <span className="block font-medium text-amber-900 dark:text-amber-300">
+                    Saved as on, but not visible: {[!settings.enabled && "App enabled is off", !settings.appAdmissionsOpen && "App admissions are paused"].filter(Boolean).join(" and ")}. The site keeps the waitlist.
+                  </span>
+                )}
               </span>
               <Switch name="publicLaunch" defaultChecked={settings.publicLaunch} />
             </label>

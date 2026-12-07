@@ -38,6 +38,7 @@ const OFF = {};
 const APP_ON = { app_enabled: "true" };
 const LAUNCH_NO_APP = { app_public_launch: "true" };
 const LAUNCH = { app_public_launch: "true", app_enabled: "true" };
+const LAUNCH_PAUSED = { app_public_launch: "true", app_enabled: "true", app_admissions_open: "false" };
 
 beforeEach(() => {
   state.settings = {};
@@ -101,6 +102,30 @@ describe("/pro with app_public_launch", () => {
   it("on while the App is off: renders exactly as off (the buttons would lead to a 404)", async () => {
     expect(await renderPro("en", LAUNCH_NO_APP)).toBe(await renderPro("en", OFF));
     expect(await renderPro("pt", LAUNCH_NO_APP)).toBe(await renderPro("pt", OFF));
+  });
+
+  it("on with the App on but admissions paused: the waitlist stays, as with the App on alone", async () => {
+    for (const l of ["en", "pt"]) expect(await renderPro(l, LAUNCH_PAUSED)).toBe(await renderPro(l, { ...APP_ON, app_admissions_open: "false" }));
+    expect(await renderPro("en", LAUNCH_PAUSED)).toContain('name="email"');
+  });
+
+  it("'Fixed price while you stay subscribed' is a founder promise: shown off, gone under the launch's normal price", async () => {
+    for (const l of routing.locales) {
+      expect(await renderPro(l, OFF), l).toContain(PRO_COPY[l].pricing.fixed);
+      expect(await renderPro(l, LAUNCH), l).not.toContain(PRO_COPY[l].pricing.fixed);
+    }
+  });
+
+  it("launched: no page text offers remaining founder (group 2) seats", async () => {
+    for (const l of routing.locales) {
+      const html = await renderPro(l, LAUNCH);
+      const c = PRO_COPY[l];
+      for (const s of [c.pricing.badge2, c.hero.pill2, c.final.sub, c.cta.seats, c.hero.seats, c.hero.after, c.hero.after2, c.hero.group1Closed]) {
+        const head = s.split("{")[0].trim();
+        if (head.length > 3) expect(html, `${l}: ${s}`).not.toContain(head.replace(/'/g, "&#x27;"));
+      }
+      expect(html).not.toMatch(/24(,00)?\u00a0?€|€24/);
+    }
   });
 
   it("App on but launch off: unchanged waitlist plus the existing sign-in line", async () => {

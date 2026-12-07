@@ -208,7 +208,7 @@ const BY_COUNTRY: Record<string, string> = {
     guarulhos, campinas, sao luis, maceio, natal br, teresina, joao pessoa, florianopolis, santos, sao jose dos campos, ribeirao preto,
     uberlandia, sorocaba, joinville, londrina, niteroi, osasco, barueri, alphaville, jundiai, blumenau, vitoria br, cuiaba, campo grande,
     aracaju, juiz de fora, contagem, betim, caxias do sul, maringa, piracicaba, sao bernardo do campo, santo andre,
-    rio branco, macapa, porto velho, boa vista, palmas, sao jose, itajai, navegantes, itapema, porto belo, garuva, balneario camboriu,
+    rio branco, macapa, porto velho, porto seguro, boa vista, palmas, sao jose, itajai, navegantes, itapema, porto belo, garuva, balneario camboriu,
     camboriu, palhoca, biguacu, jaragua do sul, chapeco, criciuma, lages, brusque, tubarao, sao bento do sul, vila velha, cariacica,
     linhares, aracruz, cachoeiro de itapemirim, guarapari, ponta grossa, cascavel, foz do iguacu, sao jose dos pinhais, araucaria,
     paranagua, guarapuava, uberaba, montes claros, ipatinga, sete lagoas, divinopolis, pocos de caldas, pelotas, canoas, novo hamburgo,

@@ -10,11 +10,12 @@
  */
 import { countriesFromLocation } from "@/lib/cv/market/eligibility";
 import { countryCode } from "@/lib/location";
+import { WORKPLACES, type WorkplaceKind } from "./workplaces";
 
 export const EMPLOYMENT_TYPES = ["FULL_TIME", "PART_TIME", "CONTRACT", "HOURLY"] as const;
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
-export const WORKPLACES = ["REMOTE", "HYBRID", "ONSITE"] as const;
-export type WorkplaceKind = (typeof WORKPLACES)[number];
+// Client-safe module (no geo lists); re-exported so server code keeps importing from here.
+export { WORKPLACES, type WorkplaceKind };
 export const SALARY_PERIODS = ["HOUR", "DAY", "MONTH", "YEAR"] as const;
 export type SalaryPeriod = (typeof SALARY_PERIODS)[number];
 export type VisaSponsorship = "YES" | "NO" | "UNKNOWN";

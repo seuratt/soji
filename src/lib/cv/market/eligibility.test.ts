@@ -99,3 +99,13 @@ describe("APP-553 QA I12 · Porto Alegre is in Brazil", () => {
     expect(cfl("Porto, Portugal")).toEqual(["PT"]);
   });
 });
+
+describe("Porto Seguro (Bahia) is in Brazil, as before the geo lists moved to src/lib/geo", () => {
+  it("reads Porto Seguro as BR, written alone, with the state code or with the country", () => {
+    expect(cfl("Porto Seguro")).toEqual(["BR"]);
+    expect(cfl("Porto Seguro, BA")).toEqual(["BR"]);
+    expect(cfl("Porto Seguro, Brazil")).toEqual(["BR"]);
+    expect(cfl("Porto Velho")).toEqual(["BR"]);
+    expect(cfl("Porto")).toEqual(["PT"]);
+  });
+});

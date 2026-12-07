@@ -141,7 +141,7 @@ describe("popup on Apply", () => {
   it("off: exactly as production, a founder seat at the open group's price", async () => {
     const { gate, html } = await dialog("en");
     expect(gate).toMatchObject({ mode: "seat", monthCents: 2400 });
-    expect(html).toContain("then €24/month");
+    expect(html).toContain("Free week: 1 tailored CV included. Then €24/month.");
     expect(html).not.toContain("/app/register");
     expect(html).toMatch(/<button[^>]*data-primary/);
   });
@@ -164,7 +164,7 @@ describe("popup on Apply", () => {
       const { gate, html } = await dialog("en");
       expect(gate).toMatchObject({ mode: "open", monthCents: 2900 });
       expect(html).toContain('href="/app/register?src=apply&amp;job=mercor-ai-trainer"');
-      expect(html).toContain("then €29/month");
+      expect(html).toContain("Free week: 1 tailored CV included. Then €29/month.");
       expect(html).not.toContain("€24");
       expect(html).not.toMatch(/<button[^>]*data-primary/);
       expect(html).toMatch(/<a[^>]*data-primary/);

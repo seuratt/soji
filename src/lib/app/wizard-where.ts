@@ -14,7 +14,8 @@
  * - visaNeed → with "sponsor", roles that say they do not sponsor go to the end and unknown sponsorship is a hint;
  * - remoteAbroad → remote roles restricted to countries the person cannot work in are a hint instead of the end of the list.
  */
-import { WORKPLACES, type WorkplaceKind } from "@/lib/jobs/facts";
+// Client-safe: jobs/facts reads the server-only geo lists (src/lib/geo); this module has no imports.
+import { WORKPLACES, type WorkplaceKind } from "@/lib/jobs/workplaces";
 import { EU27, expandRegions, type ProfilePrefs } from "@/lib/jobs/job-eligibility";
 import { findCity } from "@/lib/jobs/cities";
 import { workRights } from "./visa-status";

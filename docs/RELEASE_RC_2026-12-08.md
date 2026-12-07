@@ -12,10 +12,10 @@ Worktree: `.claude/worktrees/release-rc` (node_modules = APFS clone of `.claude/
 |--------|---------------|--------|
 | claude/edge-guard-2026-12-07 (**base = prod**) | `17a0bba` | prod build 01a2510f (merge 8) |
 | v2/release-2026-12-07 | `9e90e51` | previous prod, parent of `17a0bba`; branch point of the RC |
-| fix/newsletter-popup-hint-2026-12-07 | `114bbd5` | final |
-| feat/pro-public-launch | `1924935` | QA round 5; QA running |
-| feat/referrals-invites | `44d7616` | round 3 + QA round 2 fixes; QA running |
-| feat/ai-codex-provider | `c14c594` | round 5; QA running |
+| fix/newsletter-popup-hint-2026-12-07 | `114bbd5` | final; **GO** |
+| feat/pro-public-launch | `1924935` | QA round 5; **GO** |
+| feat/referrals-invites | `44d7616` | round 3 + QA round 2 fixes; **GO** |
+| feat/ai-codex-provider | `48d6b4e` | round 6; **GO** |
 
 ## Merges (all `--no-ff`, in this order, at the heads below)
 
@@ -32,6 +32,7 @@ Worktree: `.claude/worktrees/release-rc` (node_modules = APFS clone of `.claude/
 | 9 | feat/ai-codex-provider (round 5) | `c14c594` | clean (no schema/migration change) |
 | 10 | feat/pro-public-launch (QA round 5) | `1924935` | clean (no schema/migration change) |
 | 11 | feat/referrals-invites (QA round 2 fixes) | `44d7616` | clean (no schema/migration change) |
+| 12 | feat/ai-codex-provider (round 6) | `48d6b4e` | clean (no schema/migration change; fail-route hardening + ops docs) |
 
 Merges 5 and 6: both branches got a new commit while the RC was being built; their new commits were merged on top,
 same order (referrals before ai-codex), at pinned SHAs.
@@ -127,19 +128,19 @@ done
 grep -n 'x-soji-edge\|EDGE_SECRET' src/lib/edge-guard.ts   # EDGE_HEADER = "x-soji-edge", env.EDGE_SECRET
 ```
 
-Result at 4e872fb (after merge 11): all three files are the same blob as in `17a0bba`; no feature branch touches them
+Result at d4fdc81 (after merge 12): all three files are the same blob as in `17a0bba`; no feature branch touches them
 (`git log 9e90e51..HEAD -- src/proxy.ts src/lib/edge-guard.ts` lists only `17a0bba`); `edge-guard.test.ts` 4/4 pass;
 the build lists `Proxy (Middleware)`. If a later branch changes `src/proxy.ts`, a DIFFERS line is expected: then read
 the diff and confirm the edge-guard block is intact.
 
-## Checks (latest, on merge commit 4e872fb, after merge 11)
+## Checks (latest, on merge commit d4fdc81, after merge 12)
 
 - `prisma generate` (main, supabase, world): OK; Supabase schema regenerates byte-identical.
 - `tsc --noEmit`: 0 errors.
 - `eslint` on the 139 added/modified .ts/.tsx/.mjs/.js files vs `17a0bba`, plus the 3 edge-guard files: 0 problems.
-- `vitest run`: 356 files passed, 52 skipped (DB integration suites, not run by design: they run once on the final RC); 3520 tests passed, 332 skipped.
+- `vitest run`: 356 files passed, 52 skipped (DB integration suites, not run by design: they run once on the final RC); 3520 tests passed, 333 skipped. `scripts/ai-worker/codex.test.ts` 66/66 pass; the round-6 fail-route test is in `worker-routes.integration.test.ts` (17 skipped here), so it is covered only by the final DB run.
 - `next build --webpack`: OK. Only the known warnings (next-intl cache parse, unpdf `import.meta`).
-- (Same checks were also green at 52f366a (merges 1-4), 04ac56e (1-6), 63dabec (1-7), ffd01bb (1-8) and after merge 9.)
+- (Same checks were also green at 52f366a (merges 1-4), 04ac56e (1-6), 63dabec (1-7), ffd01bb (1-8) after merge 9, and 4e872fb (1-11).)
 - The 6 new migrations exist in both `prisma/migrations` and `prisma/supabase/migrations`; the Supabase schema regenerates byte-identical.
 
 ## Not done / needs a decision before deploy

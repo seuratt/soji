@@ -172,3 +172,40 @@ the diff and confirm the edge-guard block is intact.
   MySQL 30/30, PostgreSQL 30/30.
 - Deploy zip built from `2b19d34`: `../hiring-deploy-2026-12-07-codex-tuning.zip` (43 MB, 3145 entries), script check
   OK, no `.env` entries (`unzip -l`), only non-tracked file is `next-env.d.ts`. Not deployed.
+
+## Round 2026-12-07 evening: world location fix + job match card (on deployed `2b19d34`, build 01a251b6)
+
+| # | Branch | Head merged | Result |
+|---|--------|-------------|--------|
+| 14 | feat/world-location-fix | `d263649` | 5 conflicts (below); switch `world_geo_hubs` stays off |
+| 15 | feat/job-compat-pro | `c306866` | 2 conflicts + 1 test prop; switch `job_match_card` stays off |
+| fix | `12443da` | client-safe WORKPLACES, Porto Seguro BR, launch tests on the approved popup wording |
+
+Both branches start at `422e9dd` (already in the RC). Resolutions:
+- `site-header.tsx`: props `launch` (Pro launch) and `worldMenu` (geo hubs); no `worldMenu` = the plain link.
+- `[locale]/layout.tsx`: both blocks; `worldMenu` spread only when set (same "omit when off" as `launch`).
+- `jobs/worldwide/page.tsx`: both import sets (production bot-gate + hub helpers); off = the same `?country=` links.
+- `cv/market/eligibility.ts`: the world version (lists moved to `src/lib/geo`).
+- `vitest.config.ts`: the world branch's `server-only` alias + the RC includes (ai-worker, ai-eval).
+- `pro-apply-gate.tsx` / `apply-gate.ts`: exported dialog (launch tests) + `onMatch`/`match`; launch mode/price + match line.
+- `launch-entry.test.ts`: passes `onMatch: () => {}`; terms line updated to the approved wording (Pedro 2026-12-07).
+- Build fix: `src/lib/jobs/workplaces.ts` (no imports) holds WORKPLACES; jobs/facts re-exports it; wizard-where imports it,
+  so the App v2 wizard (client) no longer reaches the server-only geo lists. Test: `src/lib/jobs/workplaces.test.ts`.
+- `src/lib/geo/cities.ts`: `porto seguro` in BR (the RC read it as BR before), test in `eligibility.test.ts`.
+
+Migrations: none (no Supabase migration, no runner step, no schema change). Only
+`prisma/world/proposals/2026-12-05_worldjob_board_source_index.sql`, a proposal applied nowhere (Pedro, by hand on the VPS).
+
+Checks on `12443da`: edge guard + proxy + bot-gate byte-identical to prod; tsc 0; eslint: only the pre-existing
+`jobs/worldwide/page.tsx:89` error (also in prod); vitest 3864 passed / 333 skipped; `next build --webpack` OK. DB suites on
+a throwaway MySQL 9.7: world 10, signals 2, usajobs 4, partners 3, workable 5, tech-jobs 2, workday 7, founders-launch 12.
+
+Off-state comparison (standalone servers of `2b19d34` and the RC, copies of the local site and world DBs, switches absent):
+- robots.txt, sitemap.xml and all 87 child sitemaps: identical.
+- Header HTML: identical in pt/es and on job, Tech and Pro pages. **de (and fr/it/hi) header label changes**:
+  "Worldwide jobs" → "Jobs weltweit" etc. (world branch, Pedro 2026-12-05 decision, not behind the switch).
+- Worldwide list: no hub links; the country filter **drops VA (2149) and NC (616)**, US states read as countries
+  (the location fix, not behind the switch).
+- Job pages: only server-action ids differ (build noise); no match card.
+- Hub URLs (/country/…, /city/…, /countries, /cities): 404 on both.
+- English unprefixed URLs 308-loop on both builds locally (next-intl rewrite + /en redirect in the proxy); not compared.

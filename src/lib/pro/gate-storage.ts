@@ -70,8 +70,12 @@ export function applyGateMode(s: { enabled: boolean; billingEnabled: boolean; si
   return s.enabled && s.billingEnabled && s.signupOpen && s.appAdmissionsOpen ? "open" : "seat";
 }
 
-/** Sign-up link for the "open" popup. SOJI job slugs ride along (the App opens that job after sign-up); Tech refs do not. */
+/**
+ * Sign-up link for the "open" popup. SOJI job slugs ride along (the App opens that job after sign-up); Tech refs do not.
+ * The App speaks EN/PT/ES: other site languages (fr, de, it, hi) go straight to the English App sign-up.
+ */
 export function applyRegisterHref(locale: string, jobRef: string) {
-  const base = `${locale === "en" ? "" : `/${locale}`}/app/register?src=apply`;
+  const l = locale === "pt" || locale === "es" ? locale : "en";
+  const base = `${l === "en" ? "" : `/${l}`}/app/register?src=apply`;
   return /^[a-z0-9][a-z0-9-]{0,190}$/.test(jobRef) ? `${base}&job=${jobRef}` : base;
 }

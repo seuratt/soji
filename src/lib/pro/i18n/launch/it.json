@@ -1,0 +1,39 @@
+{
+  "pill": "SOJI Pro è aperto · 7 giorni gratis, senza carta",
+  "signup": "Crea un account",
+  "login": "Accedi",
+  "assure": "7 giorni gratis, senza carta · Disdici quando vuoi",
+  "founders": "Hai prenotato un posto da fondatore? Registrati con la stessa email e abbonati entro 3 giorni dalla fine della settimana gratis per mantenere il prezzo del tuo gruppo.",
+  "pricingTitleSerif": "Abbonati quando ti serve.",
+  "pricingLead": "Crea un account gratuito e prova tutto ciò che offre Pro per 7 giorni, senza carta. Dopo, SOJI Pro costa {month} al mese o {year} all'anno. Chi ha prenotato un posto da fondatore mantiene il prezzo del suo gruppo se si registra con la stessa email e si abbona entro 3 giorni dalla fine della settimana gratis.",
+  "badge": "7 giorni gratis",
+  "freeCta": "Crea un account gratuito",
+  "proCta": "Inizia i 7 giorni gratis",
+  "faqTitle": "Prima di",
+  "faqTitleSerif": "creare l'account.",
+  "faqSignup": {
+    "q": "Pago qualcosa per creare un account?",
+    "a": "No. L'account è gratuito. Quando vuoi, inizi i 7 giorni gratis di Pro, senza carta; poi scegli mensile o annuale, oppure resti nel piano gratuito."
+  },
+  "faqFounders": {
+    "q": "Ho prenotato un posto da fondatore. Cosa faccio?",
+    "a": "Crea l'account con l'email che hai usato nella lista dei fondatori. Finiti i 7 giorni gratis, hai altri 3 giorni per abbonarti al prezzo del tuo gruppo; da lì resta finché l'abbonamento è attivo. Se passano quei 3 giorni, si applica il prezzo normale. Ti sei registrato con un'altra email? Collega l'email della lista nella pagina Plan dell'App."
+  },
+  "finalTitle": "La tua prossima candidatura,",
+  "finalTitleSerif": "preparata oggi.",
+  "finalSub": "Crea un account gratuito e prova SOJI Pro per 7 giorni, senza carta.",
+  "home": {
+    "cta": "Crea un account gratuito",
+    "more": "Scopri SOJI Pro",
+    "note": "7 giorni gratis, senza carta"
+  },
+  "header": {
+    "signup": "Crea account",
+    "login": "Accedi"
+  },
+  "announce": {
+    "badge": "Nuovo",
+    "text": "SOJI Pro è aperto: 7 giorni gratis, senza carta",
+    "cta": "Crea account"
+  }
+}

@@ -7,6 +7,7 @@ import { senderIp } from "@/lib/academy/session";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { confirmLink, joinWaitlist, startLink, type LinkView } from "@/lib/pro/waitlist";
 import { normalizeEmail } from "@/lib/pro/waves";
+import { getAppSettings, publicLaunchLive } from "@/lib/app/settings";
 
 // Spec 2026-11-19 A13/A14: few e-mails per account (they go to addresses the person typed), plus a global ceiling.
 const inviteLimit = createRateLimiter({ limit: 3, windowMs: 3_600_000, globalLimit: 300 });
@@ -20,6 +21,8 @@ export async function joinWaitlistFromApp(): Promise<FounderResult> {
   if (!(await appVisible())) return { ok: false, error: "signed_out" };
   const { account } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
+  // Public launch: founder seats are no longer offered (the Plan page hides the invite); new accounts pay the normal price.
+  if (publicLaunchLive(await getAppSettings())) return { ok: false, error: "server" };
   if (!inviteLimit.check(account.id).ok) return { ok: false, error: "rate" };
   const email = normalizeEmail(account.email);
   if (!email) return { ok: false, error: "email" };

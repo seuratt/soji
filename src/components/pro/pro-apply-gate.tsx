@@ -65,7 +65,8 @@ export function useProApplyGate(gate: ProApplyGate | null) {
   return { intercept, dialog };
 }
 
-function ProApplyDialog({ gate, job, onContinue }: { gate: ProApplyGate; job: ApplyJob; onContinue: (via: "button" | "close" | "hide") => void }) {
+/** Exported for the tests (launch-entry.test.ts); pages use `useProApplyGate`. */
+export function ProApplyDialog({ gate, job, onContinue }: { gate: ProApplyGate; job: ApplyJob; onContinue: (via: "button" | "close" | "hide") => void }) {
   const c = gate.copy.popup;
   const [step, setStep] = useState<"offer" | "seat" | "saved">("offer");
   const close = useCallback(() => onContinue("close"), [onContinue]);

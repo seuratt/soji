@@ -1,0 +1,39 @@
+{
+  "pill": "SOJI Pro ist jetzt verfügbar · 7 Tage kostenlos, ohne Karte",
+  "signup": "Konto anlegen",
+  "login": "Anmelden",
+  "assure": "7 Tage kostenlos, ohne Karte · Jederzeit kündbar",
+  "founders": "Sie haben einen Gründerplatz gesichert? Registrieren Sie sich mit derselben E-Mail-Adresse und schließen Sie innerhalb von 3 Tagen nach Ende der Gratiswoche ein Abo ab, um den Preis Ihrer Gruppe zu behalten.",
+  "pricingTitleSerif": "Abonnieren, wenn es hilft.",
+  "pricingLead": "Legen Sie ein kostenloses Konto an und testen Sie alles aus Pro 7 Tage lang, ohne Karte. Danach kostet SOJI Pro {month} im Monat oder {year} im Jahr. Gründer behalten den Preis ihrer Gruppe, wenn sie sich mit derselben E-Mail-Adresse registrieren und innerhalb von 3 Tagen nach Ende der Gratiswoche ein Abo abschließen.",
+  "badge": "7 Tage kostenlos",
+  "freeCta": "Kostenloses Konto anlegen",
+  "proCta": "7 Tage kostenlos starten",
+  "faqTitle": "Bevor Sie",
+  "faqTitleSerif": "ein Konto anlegen.",
+  "faqSignup": {
+    "q": "Kostet das Anlegen eines Kontos etwas?",
+    "a": "Nein. Das Konto ist kostenlos. Wann Sie möchten, starten Sie die 7 kostenlosen Pro-Tage, ohne Karte; danach wählen Sie monatlich oder jährlich oder bleiben im kostenlosen Plan."
+  },
+  "faqFounders": {
+    "q": "Ich habe einen Gründerplatz gesichert. Was nun?",
+    "a": "Legen Sie Ihr Konto mit der E-Mail-Adresse an, die Sie auf der Gründerliste verwendet haben. Nach den 7 Gratistagen haben Sie noch 3 Tage, um das Abo zum Preis Ihrer Gruppe abzuschließen; danach bleibt er, solange das Abo aktiv ist. Verstreichen diese 3 Tage, gilt der normale Preis. Mit einer anderen Adresse registriert? Verknüpfen Sie die Adresse der Liste auf der Seite Plan in der App."
+  },
+  "finalTitle": "Ihre nächste Bewerbung,",
+  "finalTitleSerif": "heute vorbereitet.",
+  "finalSub": "Legen Sie ein kostenloses Konto an und testen Sie SOJI Pro 7 Tage lang, ohne Karte.",
+  "home": {
+    "cta": "Kostenloses Konto anlegen",
+    "more": "SOJI Pro ansehen",
+    "note": "7 Tage kostenlos, ohne Karte"
+  },
+  "header": {
+    "signup": "Konto anlegen",
+    "login": "Anmelden"
+  },
+  "announce": {
+    "badge": "Neu",
+    "text": "SOJI Pro ist jetzt verfügbar: 7 Tage kostenlos, ohne Karte",
+    "cta": "Konto anlegen"
+  }
+}

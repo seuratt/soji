@@ -9,7 +9,7 @@ import { fill, proCopy, type ProCopy } from "@/lib/pro/copy";
 import { getJobStats, getNewJobCount } from "@/lib/jobs";
 import { PRO_EXAMPLE } from "@/lib/pro/example";
 import { waitlistState } from "@/lib/pro/waitlist";
-import { getAppSettings } from "@/lib/app/settings";
+import { getAppSettings, publicLaunchLive } from "@/lib/app/settings";
 import { appPath } from "@/lib/app/copy";
 import { PRO_NORMAL, PRO_WAVES } from "@/lib/pro/waves";
 import { countryFromHeaders, regionalEligible, regionalPrice } from "@/lib/pro/regions";
@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { proShot } from "@/components/pro/pro-promo";
 import { cleanSource } from "@/lib/pro/waves";
 import { bfCopy, bfOn, group1Closed } from "@/lib/pro/black-friday";
+import { appLinks, launchCopy, launchProCopy } from "@/lib/pro/launch";
 
 /**
  * Public SOJI Pro page (spec docs/ESPECIFICACAO_SOJI_PRO_PROMO_2026-11-12.md, ticket APP-110).
@@ -98,6 +99,20 @@ function Shot({ locale, name, alt, priority, className }: { locale: string; name
         <i className="size-2.5 rounded-full bg-white/20" />
       </div>
       <Image src={proShot(locale, name)} alt={alt} width={2560} height={1600} priority={priority} sizes="(min-width: 1152px) 1100px, 100vw" className="block h-auto w-full" />
+    </div>
+  );
+}
+
+/** Public launch (`app_public_launch` + App on): the two App buttons that take the place of the waitlist form. */
+function AppButtons({ signup, login, signupLabel, loginLabel }: { signup: string; login: string; signupLabel: string; loginLabel: string }) {
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+      <a href={signup} className="flex h-11 items-center justify-center rounded-xl bg-white px-6 text-sm font-semibold text-[#09090b] transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+        {signupLabel}
+      </a>
+      <a href={login} className="flex h-11 items-center justify-center rounded-xl border border-white/[0.14] px-6 text-sm font-semibold hover:bg-white/[0.05]">
+        {loginLabel}
+      </a>
     </div>
   );
 }
@@ -191,7 +206,9 @@ export default async function ProPage({ params, searchParams }: { params: Params
   setRequestLocale(locale);
   const [open, settings] = await Promise.all([waitlistState(), getAppSettings()]);
   const appOn = settings.enabled;
-  const c = proCopy(locale, settings.earlyDays);
+  // Public launch (Pedro 2026-12-07): no waitlist, App buttons instead. Only while the App is reachable; otherwise the waitlist stays.
+  const launched = publicLaunchLive(settings);
+  const base = proCopy(locale, settings.earlyDays);
   const [stats, recent] = await Promise.all([getJobStats().catch(() => ({ activeJobs: 0, companies: 0 })), getNewJobCount(7).catch(() => 0)]);
   // After both founder groups are full the counter shows the last group as full (spec §2: "Avisa-me no lançamento").
   const total = open.wave ? open.total : PRO_WAVES[PRO_WAVES.length - 1].size;
@@ -203,10 +220,15 @@ export default async function ProPage({ params, searchParams }: { params: Params
   const regional = regionalEligible(null, ipCountry);
   const wave = regional ? regionalPrice(open.price) : open.price;
   const normalPrice = regional ? regionalPrice(PRO_NORMAL) : PRO_NORMAL;
-  const regionalNote = regional && ipCountry ? fill(c.pricing.regionalNote, { country: new Intl.DisplayNames([locale], { type: "region" }).of(ipCountry) ?? ipCountry }) : null;
+  const regionalNote = regional && ipCountry ? fill(base.pricing.regionalNote, { country: new Intl.DisplayNames([locale], { type: "region" }).of(ipCountry) ?? ipCountry }) : null;
   const priceText = new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(wave.month / 100);
+  // At the public launch new accounts pay the normal price (founder prices stay with the founder-list e-mails, see launch.ts).
+  const lc = launched ? launchCopy(locale) : null;
+  const eurN = (cents: number) => new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(cents / 100);
+  const c = lc ? launchProCopy(base, lc, { month: eurN(PRO_NORMAL.month), year: eurN(PRO_NORMAL.year) }) : base;
+  const links = appLinks(locale, "pro");
   // Black Friday (Pedro, 2026-11-26): shown while the deadline has not passed and group 1 has seats; disappears by itself.
-  const bf = bfOn() && open.wave === 1 ? bfCopy(locale) : null;
+  const bf = !launched && bfOn() && open.wave === 1 ? bfCopy(locale) : null;
   const eur0 = (cents: number) => new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(cents / 100);
   const bfAfter = eur0((regional ? regionalPrice(PRO_WAVES[1]) : PRO_WAVES[1]).month);
   const stage = open.wave === 1 ? "1" : open.wave === 2 ? "2" : "full";
@@ -241,19 +263,20 @@ export default async function ProPage({ params, searchParams }: { params: Params
       url: localizedUrl(locale, "/pro"),
       description: c.meta.description,
       // The public founder price (not the visitor's regional one); Pro is not on sale yet, so the paid offers are pre-orders.
+      // At the public launch: the normal price new accounts pay, on sale now.
       offers: [
         { "@type": "Offer", name: c.pricing.freeName, price: "0", priceCurrency: "EUR", url: localizedUrl(locale, "/pro") },
         ...(
           [
-            [open.price.month, "MON", c.pricing.monthly],
-            [open.price.year, "ANN", c.pricing.yearly],
+            [(launched ? PRO_NORMAL : open.price).month, "MON", c.pricing.monthly],
+            [(launched ? PRO_NORMAL : open.price).year, "ANN", c.pricing.yearly],
           ] as const
         ).map(([cents, unit, label]) => ({
           "@type": "Offer",
           name: `${c.pricing.proName} · ${label}`,
           price: (cents / 100).toFixed(2),
           priceCurrency: "EUR",
-          availability: "https://schema.org/PreOrder",
+          availability: launched ? "https://schema.org/InStock" : "https://schema.org/PreOrder",
           url: `${localizedUrl(locale, "/pro")}#price`,
           priceSpecification: { "@type": "UnitPriceSpecification", price: (cents / 100).toFixed(2), priceCurrency: "EUR", unitCode: unit },
         })),
@@ -282,32 +305,43 @@ export default async function ProPage({ params, searchParams }: { params: Params
               <a href="#join-form" className="mt-4 inline-flex rounded-full bg-amber-300 px-5 py-2.5 text-sm font-semibold text-[#1a1405] hover:opacity-90">{bf.cta} →</a>
             </aside>
           )}
-          <Eyebrow center>{pill}</Eyebrow>
+          <Eyebrow center>{lc ? lc.pill : pill}</Eyebrow>
           <h1 className="mx-auto mt-6 max-w-4xl text-[clamp(38px,6.4vw,76px)] leading-[1.02] font-semibold tracking-[-0.045em] text-balance">
             {c.hero.title} <Serif aura>{c.hero.titleSerif}</Serif>
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-[clamp(16px,1.6vw,18px)] leading-relaxed text-text-muted">{c.hero.sub}</p>
-          <div id="join-form" className="mx-auto mt-9 max-w-[480px] scroll-mt-24">
-            <WaitlistForm c={c} locale={locale} source={src ?? "hero"} />
-            {few ? (
-              <p className="mt-4 text-[13px] text-text-muted">{fill(c.hero.seatsFew, { total, price: priceText })}</p>
-            ) : (
-              <SeatBar className="mt-4" taken={takenInWave} total={total} label={c.hero.seats} after={after} />
-            )}
-            {closedNote && <p className="mt-2 text-[13px] text-text-muted">{closedNote}</p>}
-            <p className="mt-3 flex items-center justify-center gap-1.5 text-[13px] text-text-muted">
-              <Check className="size-3.5 text-accent-strong" aria-hidden />
-              {c.hero.assure}
-            </p>
-            {appOn && (
-              <p className="mt-4 text-[13px] text-text-muted">
-                {c.hero.signIn}{" "}
-                <a href={appPath(locale, "/login")} className="font-semibold text-accent-strong hover:underline">
-                  {c.hero.signInLink}
-                </a>
+          {lc ? (
+            <div id="join-form" className="mx-auto mt-9 max-w-[480px] scroll-mt-24">
+              <AppButtons signup={links.signup} login={links.login} signupLabel={lc.signup} loginLabel={lc.login} />
+              <p className="mt-4 flex items-center justify-center gap-1.5 text-[13px] text-text-muted">
+                <Check className="size-3.5 text-accent-strong" aria-hidden />
+                {lc.assure}
               </p>
-            )}
-          </div>
+              <p className="mt-2 text-[13px] text-text-muted">{lc.founders}</p>
+            </div>
+          ) : (
+            <div id="join-form" className="mx-auto mt-9 max-w-[480px] scroll-mt-24">
+              <WaitlistForm c={c} locale={locale} source={src ?? "hero"} />
+              {few ? (
+                <p className="mt-4 text-[13px] text-text-muted">{fill(c.hero.seatsFew, { total, price: priceText })}</p>
+              ) : (
+                <SeatBar className="mt-4" taken={takenInWave} total={total} label={c.hero.seats} after={after} />
+              )}
+              {closedNote && <p className="mt-2 text-[13px] text-text-muted">{closedNote}</p>}
+              <p className="mt-3 flex items-center justify-center gap-1.5 text-[13px] text-text-muted">
+                <Check className="size-3.5 text-accent-strong" aria-hidden />
+                {c.hero.assure}
+              </p>
+              {appOn && (
+                <p className="mt-4 text-[13px] text-text-muted">
+                  {c.hero.signIn}{" "}
+                  <a href={appPath(locale, "/login")} className="font-semibold text-accent-strong hover:underline">
+                    {c.hero.signInLink}
+                  </a>
+                </p>
+              )}
+            </div>
+          )}
           <div className="relative mx-auto mt-16 max-w-5xl">
             <div aria-hidden className="pro-arc" />
             <figure className="relative">
@@ -498,7 +532,11 @@ export default async function ProPage({ params, searchParams }: { params: Params
           <Eyebrow center>{c.pricing.eyebrow}</Eyebrow>
           <H2 center title={c.pricing.title} serif={c.pricing.titleSerif} />
           <p className="mx-auto mt-5 max-w-xl text-center leading-relaxed text-text-muted">{c.pricing.lead}</p>
-          <PricingCards c={c} locale={locale} wave={wave} normal={normalPrice} left={left} badge={badge} regionalNote={regionalNote} />
+          {lc ? (
+            <PricingCards c={c} locale={locale} wave={normalPrice} normal={normalPrice} left={left} badge={lc.badge} regionalNote={regionalNote} freeHref={links.signup} proHref={links.signup} fixedNote={false} />
+          ) : (
+            <PricingCards c={c} locale={locale} wave={wave} normal={normalPrice} left={left} badge={badge} regionalNote={regionalNote} />
+          )}
           <ul className="mt-7 flex flex-wrap justify-center gap-x-7 gap-y-2 text-[13px] text-text-muted">
             {c.pricing.assure.map((a) => (
               <li key={a} className="flex items-center gap-1.5">
@@ -540,12 +578,24 @@ export default async function ProPage({ params, searchParams }: { params: Params
       <section className="pb-10 text-center">
         <Container>
           <H2 center title={c.final.title} serif={c.final.titleSerif} className="mx-auto max-w-3xl" />
-          <p className="mt-4 text-text-muted">{stage === "full" ? c.final.subFull : fill(few ? c.final.subFew : c.final.sub, { left, total, price: priceText })}</p>
-          <div className="mx-auto mt-8 max-w-[480px]">
-            <WaitlistForm c={c} locale={locale} source={src ?? "final"} id="pro-email-final" />
-            {!few && <SeatBar className="mt-4" taken={takenInWave} total={total} />}
-            {closedNote && <p className="mt-2 text-[13px] text-text-muted">{closedNote}</p>}
-          </div>
+          {lc ? (
+            <>
+              <p className="mt-4 text-text-muted">{lc.finalSub}</p>
+              <div className="mx-auto mt-8 max-w-[480px]">
+                <AppButtons signup={links.signup} login={links.login} signupLabel={lc.signup} loginLabel={lc.login} />
+                <p className="mt-4 text-[13px] text-text-muted">{lc.founders}</p>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mt-4 text-text-muted">{stage === "full" ? c.final.subFull : fill(few ? c.final.subFew : c.final.sub, { left, total, price: priceText })}</p>
+              <div className="mx-auto mt-8 max-w-[480px]">
+                <WaitlistForm c={c} locale={locale} source={src ?? "final"} id="pro-email-final" />
+                {!few && <SeatBar className="mt-4" taken={takenInWave} total={total} />}
+                {closedNote && <p className="mt-2 text-[13px] text-text-muted">{closedNote}</p>}
+              </div>
+            </>
+          )}
         </Container>
         <p aria-hidden className="mt-24 text-[clamp(84px,19vw,250px)] leading-[0.8] font-bold tracking-[-0.06em] text-white/[0.06] select-none">
           SOJI Pro

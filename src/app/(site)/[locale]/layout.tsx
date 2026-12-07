@@ -22,6 +22,8 @@ import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { worldEnabled } from "@/lib/world/db";
 import { worldNavLabel } from "@/lib/world/copy";
 import { socialImages } from "@/lib/seo";
+import { readPublicLaunch } from "@/lib/app/settings";
+import { appLinks, launchCopy } from "@/lib/pro/launch";
 import "../../globals.css";
 
 const inter = Inter({
@@ -99,6 +101,10 @@ export default async function LocaleLayout({
   // The Academy gets a menu link only once it is open to the public (an admin reaches it by URL while it is off).
   const academyOpen = (await getAcademySettings()).enabled;
   const techOpen = (await getTechSettings()).publicOn;
+  // Public launch of SOJI Pro (app_public_launch + App on): the header advertises the App sign-up. Off: the header is unchanged
+  // (the prop is left out entirely, so not even the serialised props change).
+  const launchLinks = appLinks(locale, "menu");
+  const launch = (await readPublicLaunch()) ? { ...launchCopy(locale).header, signupHref: launchLinks.signup, loginHref: launchLinks.login } : undefined;
 
   return (
     <html
@@ -126,8 +132,8 @@ export default async function LocaleLayout({
           <Particles />
           <div className="relative z-10 flex min-h-full flex-1 flex-col">
             <SiteChrome>
-              <Announcements locale={locale} />
-              <SiteHeader techLabel={techOpen ? "Tech & Startups" : undefined} worldLabel={worldEnabled() ? worldNavLabel(locale) : undefined} />
+              <Announcements locale={locale} launch={Boolean(launch)} />
+              <SiteHeader techLabel={techOpen ? "Tech & Startups" : undefined} worldLabel={worldEnabled() ? worldNavLabel(locale) : undefined} {...(launch ? { launch } : {})} />
             </SiteChrome>
             <main className="flex-1">{children}</main>
             <SiteChrome>

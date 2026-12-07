@@ -93,7 +93,12 @@ export function WaitlistForm({ c, locale, source, job, onSent, className, id = "
 const eur = (cents: number, locale: string) => new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(cents / 100);
 
 /** Free vs Pro cards with the monthly/yearly toggle. Prices come from the current wave (server). */
-export function PricingCards({ c, locale, wave, normal, left, badge, regionalNote }: { c: ProCopy; locale: string; wave: { month: number; year: number }; normal: { month: number; year: number }; left: number; badge: string; regionalNote?: string | null }) {
+/**
+ * `freeHref` / `proHref`: where the two buttons go (the waitlist form by default; the App sign-up at the public launch).
+ * `fixedNote`: "Fixed price while you stay subscribed" is a founder promise (Pedro 2026-12-07); the public launch, which shows the
+ * normal price, turns it off.
+ */
+export function PricingCards({ c, locale, wave, normal, left, badge, regionalNote, freeHref = "#join", proHref = "#join", fixedNote = true }: { c: ProCopy; locale: string; wave: { month: number; year: number }; normal: { month: number; year: number }; left: number; badge: string; regionalNote?: string | null; freeHref?: string; proHref?: string; fixedNote?: boolean }) {
   const [yearly, setYearly] = useState(false);
   const p = c.pricing;
   return (
@@ -123,7 +128,7 @@ export function PricingCards({ c, locale, wave, normal, left, badge, regionalNot
             <span className="text-sm text-text-muted">{p.freeSuffix}</span>
           </p>
           <Points items={p.freePoints} />
-          <a href="#join" className="mt-auto flex h-11 items-center justify-center rounded-xl border border-white/[0.14] text-sm font-semibold hover:bg-white/[0.05]">
+          <a href={freeHref} className="mt-auto flex h-11 items-center justify-center rounded-xl border border-white/[0.14] text-sm font-semibold hover:bg-white/[0.05]">
             {p.freeCta}
           </a>
         </div>
@@ -138,14 +143,14 @@ export function PricingCards({ c, locale, wave, normal, left, badge, regionalNot
             <strong className="text-5xl font-semibold tracking-[-0.04em]">{eur(yearly ? wave.year : wave.month, locale)}</strong>
             <span className="text-sm text-text-muted">{yearly ? p.year : p.month}</span>
           </p>
-          <p className="mt-1.5 text-[13px] text-accent-strong">{p.fixed}</p>
+          {fixedNote && <p className="mt-1.5 text-[13px] text-accent-strong">{p.fixed}</p>}
           {regionalNote && (
             <p className="mt-1 text-[13px] text-text-muted">
               <b className="font-semibold text-text">{p.regionalLabel}.</b> {regionalNote}
             </p>
           )}
           <Points items={p.proPoints} accent />
-          <a href="#join" className="mt-auto flex h-11 items-center justify-center rounded-xl bg-white text-sm font-semibold text-[#09090b] hover:bg-white/90">
+          <a href={proHref} className="mt-auto flex h-11 items-center justify-center rounded-xl bg-white text-sm font-semibold text-[#09090b] hover:bg-white/90">
             {p.proCta}
           </a>
         </div>

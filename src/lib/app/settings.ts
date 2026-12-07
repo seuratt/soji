@@ -1,4 +1,6 @@
 import type { Prisma } from "@prisma/client";
+import { cache } from "react";
+import * as nextCache from "next/cache";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -9,9 +11,16 @@ import { prisma } from "@/lib/prisma";
 export const SUPPORT_PILOT_INTAKE_KEY = "support_pilot_intake_open";
 /** New App identities: registration, social sign-up, trial, waitlist and invitations for people without App access. */
 export const APP_ADMISSIONS_KEY = "app_admissions_open";
+/**
+ * Public launch of SOJI Pro on the site (launch plan §5.7, Pedro 2026-12-07): /pro drops the founder waitlist and shows sign-in /
+ * create-account buttons, and the home band, header, announcement bar and Apply popup advertise the App. Off by default. It changes
+ * only the public site: the App gate stays `app_enabled`, and the launch shows only while the App is reachable and takes new
+ * accounts (see `publicLaunchLive`).
+ */
+export const APP_PUBLIC_LAUNCH_KEY = "app_public_launch";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "gamification_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "gamification_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "gamification_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY;
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "gamification_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -94,6 +103,8 @@ export type AppSettings = {
    * is rejected like any invented employer.
    */
   aiSoftFlagsMode: SoftFlagsMode;
+  /** `app_public_launch`: the site's public launch of SOJI Pro. Off by default; only effective with `enabled` and `appAdmissionsOpen`. */
+  publicLaunch: boolean;
 };
 
 export type SoftFlagsMode = "hard" | "soft";
@@ -156,8 +167,70 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     aiMonthlyCapEur: parseEuros(get("ai_monthly_cap_eur"), DEFAULT_AI_MONTHLY_CAP_EUR),
     aiExecutor: parseAiExecutor(get("ai_executor")),
     aiSoftFlagsMode: parseSoftFlagsMode(get("ai_soft_flags_mode")),
+    publicLaunch: get(APP_PUBLIC_LAUNCH_KEY) === "true",
   };
 }
+
+/**
+ * The site shows the public launch (no waitlist, sign-in / create-account buttons) only while `app_public_launch` is on AND the
+ * App is reachable (`app_enabled`) AND it takes new accounts (`app_admissions_open`, Pedro 2026-12-07). Otherwise the buttons would
+ * lead to a 404 or to "sign-ups paused", so the waitlist stays.
+ */
+export const publicLaunchLive = (s: Pick<AppSettings, "publicLaunch" | "enabled" | "appAdmissionsOpen">) => s.publicLaunch && s.enabled && s.appAdmissionsOpen;
+
+/** The switches `publicLaunchLive` reads (the admin refreshes the public site when one of them changes). */
+export const PUBLIC_LAUNCH_KEYS = [APP_PUBLIC_LAUNCH_KEY, "app_enabled", APP_ADMISSIONS_KEY] as const;
+
+/** Cache tag of `readPublicLaunch`: the admin actions that save one of PUBLIC_LAUNCH_KEYS expire it (updateTag). */
+export const PUBLIC_LAUNCH_TAG = "app-public-launch";
+/** Safety net: a cached answer is re-read at most this often even if no admin save expired the tag. */
+export const PUBLIC_LAUNCH_TTL_S = 60;
+
+async function readPublicLaunchFromDb(): Promise<boolean> {
+  const rows = await prisma.appSetting.findMany({ where: { key: { in: [...PUBLIC_LAUNCH_KEYS] } } }).catch(() => []);
+  const raw = (k: string) => rows.find((r) => r.key === k)?.value;
+  return publicLaunchLive({ publicLaunch: raw(APP_PUBLIC_LAUNCH_KEY) === "true", enabled: raw("app_enabled") === "true", appAdmissionsOpen: raw(APP_ADMISSIONS_KEY) !== "false" });
+}
+
+let cachedPublicLaunch: (() => Promise<boolean>) | null = null;
+
+/** Called by the admin actions after saving one of PUBLIC_LAUNCH_KEYS: the next request reads the switches again. */
+export function expirePublicLaunchCache() {
+  try {
+    nextCache.updateTag(PUBLIC_LAUNCH_TAG);
+  } catch {
+    try {
+      nextCache.revalidateTag(PUBLIC_LAUNCH_TAG, { expire: 0 });
+    } catch {
+      /* not inside a Next request: nothing is cached */
+    }
+  }
+}
+
+/** Audit `field` for a launch switch change (QA 2026-12-07): "app_enabled: off -> on". Fits AdminAccessLog.field (80). */
+export const launchSwitchAuditField = (key: (typeof PUBLIC_LAUNCH_KEYS)[number], from: boolean, to: boolean) =>
+  `${key}: ${from ? "on" : "off"} -> ${to ? "on" : "off"}`;
+
+/**
+ * Light read for the site shell (layout, announcement bar, home band, Pro cards): the three switches `publicLaunchLive` needs.
+ * QA 2026-12-07 (pool-exhaustion history): one read per request at most (React `cache`) and, across requests, the Next data cache
+ * (tag PUBLIC_LAUNCH_TAG, expired by the admin save; TTL as a safety net). Outside a Next request (tests, scripts) it reads the DB.
+ */
+export const readPublicLaunch = cache(async (): Promise<boolean> => {
+  let uc: typeof nextCache.unstable_cache | undefined;
+  try {
+    uc = nextCache.unstable_cache; // a test may mock next/cache without it
+  } catch {
+    uc = undefined;
+  }
+  if (typeof uc !== "function") return readPublicLaunchFromDb();
+  cachedPublicLaunch ??= uc(readPublicLaunchFromDb, [PUBLIC_LAUNCH_TAG], { tags: [PUBLIC_LAUNCH_TAG], revalidate: PUBLIC_LAUNCH_TTL_S });
+  try {
+    return await cachedPublicLaunch();
+  } catch {
+    return readPublicLaunchFromDb(); // no incremental cache (not inside a Next request)
+  }
+});
 
 export function parseEarlyDays(raw: string | undefined): number {
   const n = raw === undefined || raw.trim() === "" ? NaN : Number(raw);

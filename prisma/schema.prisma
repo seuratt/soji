@@ -591,10 +591,15 @@ model AcademyLearner {
   financeCurrency  String    @default("EUR") @db.VarChar(3)
   /// CV AI (spec CV IA §11): first time the person agreed to send a CV (no name or contacts) to an AI service.
   cvAiConsentAt    DateTime?
+  /// Codex provider · version of the CV AI consent text ("2026-12-08" names Anthropic and OpenAI); null = the older text (Claude only)
+  cvAiConsentVersion String? @db.VarChar(16)
   /// APP-552 · consent to send the CV text and the job ad to the AI provider for job preparations (once per account)
   jobPrepConsentAt      DateTime?
   /// APP-552 · version of the consent text accepted; a new version asks again
   jobPrepConsentVersion String?   @db.VarChar(16)
+  /// Codex provider (R2-i1) · the consent just withdrawn, kept only for "Desfazer" (restore puts back exactly this)
+  jobPrepConsentPrevAt      DateTime?
+  jobPrepConsentPrevVersion String?   @db.VarChar(16)
   /// APP-136: when the latest offered PRO access ends (end, or the revocation instant). Mirror of ProGrant, written in the same
   /// transaction; access ends exactly at this instant, no Stripe grace. Never touches plan, Stripe fields or payer counts.
   proGrantEndsAt   DateTime?
@@ -927,6 +932,10 @@ model AiCvRequest {
   /// Monday (Lisbon) of the week it was asked in (quota)
   weekOf          DateTime  @db.Date
   attempts        Int       @default(0)
+  /// Codex provider · technical failures given back to the queue without using an attempt (capped; see MAX_FREE_RETRIES)
+  freeRetries     Int       @default(0)
+  /// Codex provider (R2-m1) · after a free return, not claimed again before this (grows per free retry)
+  retryAfter      DateTime?
   claimedAt       DateTime?
   leaseUntil      DateTime?
   resultVersionId String?
@@ -994,6 +1003,10 @@ model JobPrep {
   /// Monday (Lisbon) of the week it was asked in (quota)
   weekOf          DateTime  @db.Date
   attempts        Int       @default(0)
+  /// Codex provider · technical failures given back to the queue without using an attempt (capped; see MAX_FREE_RETRIES)
+  freeRetries     Int       @default(0)
+  /// Codex provider (R2-m1) · after a free return, not claimed again before this (grows per free retry)
+  retryAfter      DateTime?
   leaseUntil      DateTime?
   resultVersionId String?
   applicationId   String?

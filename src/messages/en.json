@@ -264,6 +264,8 @@
   "legal": {
     "privacyTitle": "Privacy policy",
     "privacyUpdated": "Last updated: November 2026",
+    "privacyUpdatedCodex": "Last updated: December 2026",
+    "privacyProcessorsCodex": "We use service providers that process data on our behalf: web hosting (Hostinger), email delivery, payments (Stripe), AI processing for the paid CV Rebuild (Anthropic), AI processing for the AI features of the SOJI App, such as application preparations (Anthropic and OpenAI), and the analytics providers named above (Google and Microsoft). Some of them may process data outside the European Economic Area, relying on safeguards such as standard contractual clauses. We do not sell personal data.",
     "privacyBody": [
       "## Who is responsible",
       "SOJI (\"we\", \"us\") operates hiring.sojistudio.com and is the controller of the personal data described in this policy. You can contact us at info@sojistudio.com.",

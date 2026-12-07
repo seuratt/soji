@@ -1,10 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaContentBlockParam, BetaMessage, BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { WorkerConfig } from "./config";
-import { buildParams, buildVerifierParams, type ModelRequest, type VerifierRequest } from "./params";
-import type { CallUsage } from "./types";
+import { buildParams, buildVerifierParams, LeaseLostError, type ModelRequest, type VerifierRequest } from "./params";
+import type { AiProvider, CallUsage, ClaimOffer } from "./types";
 
-export { baseMaxTokens, buildParams, isCvKind, type ModelRequest } from "./params";
+export { baseMaxTokens, buildParams, isCvKind, LeaseLostError, type ModelRequest } from "./params";
 
 /**
  * APP-556 · the only code that talks to Anthropic. One request per attempt with the official SDK:
@@ -17,7 +17,10 @@ export { baseMaxTokens, buildParams, isCvKind, type ModelRequest } from "./param
  * Tests replace it with a fake `ModelClient`; nothing here runs without a real key.
  */
 /** One billed model run inside a response (with server-side fallback, a request can carry several: usage.iterations). */
-export type CallTokens = Omit<CallUsage, "attempt" | "outcome">;
+export type CallTokens = Omit<CallUsage, "attempt" | "outcome"> & {
+  /** Codex provider: the outcome of a run that came BEFORE the answer (invalid JSON, limit, timeout); the worker keeps it. */
+  outcome?: CallUsage["outcome"];
+};
 export type ModelReply = {
   message: BetaMessage;
   /** The structured answer (the text after the last fallback boundary, parsed as JSON), or null. */
@@ -29,6 +32,35 @@ export interface ModelClient {
   run(req: ModelRequest): Promise<ModelReply>;
   /** Round 9 · the second-pass verifier (Claude Haiku 5.5). Optional: without it the worker submits "skipped". */
   verify?(req: VerifierRequest): Promise<ModelReply>;
+  /** Codex provider · what the next claim offers (providers, holdCodex); absent = the Claude-only worker. */
+  claimOffer?(): Promise<ClaimOffer>;
+  /** Codex provider · whether an item with these providers can run now; false = give it back (free) unstarted. */
+  canServe?(providers: AiProvider[] | undefined): boolean;
+}
+
+/**
+ * Codex provider · a technical failure: no provider could run this item now (Codex timeout or error, expired login, missing
+ * binary, usage limit with no fallback, Codex paused). The item goes back to the queue WITHOUT using one of the person's
+ * attempts (fail mode `free`, Pedro 2026-12-08); `calls` are the runs already made (recorded, 0 €).
+ */
+export class ProviderUnavailableError extends Error {
+  constructor(
+    public readonly reason: string,
+    public readonly calls: CallTokens[] = [],
+  ) {
+    super(`provider unavailable: ${reason}`);
+  }
+}
+/** Runs made before an error (Codex runs before a Claude API error, or a ProviderUnavailableError's own). */
+/**
+ * Codex provider (R2-M1) · this item failed on Codex for a reason that belongs to the item (the no-PII probe still works:
+ * context window, content policy...): ONE normal attempt is used (not free), and the server decides whether to go on.
+ */
+export class ItemFailedError extends ProviderUnavailableError {}
+
+export function priorCallsOf(e: unknown): CallTokens[] {
+  const c = e instanceof ProviderUnavailableError || e instanceof LeaseLostError ? e.calls : (e as { priorCalls?: unknown } | null)?.priorCalls;
+  return Array.isArray(c) ? (c as CallTokens[]) : [];
 }
 
 type RawUsage = { model?: string | null; input_tokens?: number | null; output_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };

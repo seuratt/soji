@@ -3,26 +3,39 @@ import { describe, expect, it, vi } from "vitest";
 // APP-559: with the monthly cap reached, both queues hand the worker nothing and new requests are refused before anything
 // is stored (so no allowance is used). The database must not even be touched.
 const touched: string[] = [];
-const db = new Proxy({}, { get: (_t, model: string) => new Proxy({}, { get: (_u, op: string) => async () => (touched.push(`${model}.${op}`), []) }) });
+const db = new Proxy({}, { get: (_t, model: string) => (model === "$queryRaw" ? async () => (touched.push("$queryRaw"), []) : new Proxy({}, { get: (_u, op: string) => async () => (touched.push(`${model}.${op}`), []) })) });
 vi.mock("@/lib/app/db", () => ({ appDb: () => db, usingAppPostgres: () => false, appJobReader: () => db }));
 vi.mock("@/lib/app/settings", () => ({ getAppSettings: async () => ({ jobPrepEnabled: true, cvAiEnabled: true, aiMonthlyCapEur: 1, aiDailyAlertEur: 1, gamificationChestReward: false }) }));
-vi.mock("@/lib/app/ai/cost", async (orig) => ({ ...(await orig<typeof import("./cost")>()), aiPaused: async () => true }));
+vi.mock("@/lib/app/ai/cost", async (orig) => ({ ...(await orig<typeof import("./cost")>()), aiPaused: async () => true, aiRequestsPaused: async () => true, noteCodexWorker: async () => undefined }));
 
 import { claimJobPreps, requestJobPrep } from "@/lib/app/job-prep/service";
 import { claim, createCvFromAnswers, createRequest } from "@/lib/app/cv-ai/service";
 
 describe("monthly AI cap (APP-559)", () => {
-  it("claims return nothing", async () => {
+  it("claims return nothing (a Claude-only worker, old or new)", async () => {
     expect(await claimJobPreps(3)).toEqual([]);
     expect(await claim(3, new Date())).toEqual([]);
+    expect(await claimJobPreps(3, new Date(), { providers: ["anthropic"], holdCodex: false })).toEqual([]);
+    expect(await claim(3, new Date(), { providers: ["anthropic"], holdCodex: true })).toEqual([]);
     expect(touched).toEqual([]);
   });
+  it("Codex provider: a worker that offers Codex still claims under the cap (the cap stops only Claude-billed calls)", async () => {
+    touched.length = 0;
+    expect(await claimJobPreps(3, new Date(), { providers: ["codex", "anthropic"], holdCodex: false })).toEqual([]);
+    expect(touched.some((t) => t.startsWith("jobPrep."))).toBe(true);
+    touched.length = 0;
+    expect(await claim(3, new Date(), { providers: ["codex"], holdCodex: false })).toEqual([]);
+    expect(touched.some((t) => t.startsWith("aiCvRequest."))).toBe(true);
+    touched.length = 0;
+  });
   it("new requests get 'paused' (the honest message) and nothing is written", async () => {
+    touched.length = 0;
     const ent = { paid: true, trialLimited: false } as never;
     expect(await requestJobPrep({ id: "a", locale: "pt" }, ent, { jobRef: "x" }, new Date())).toEqual({ ok: false, error: "paused" });
     expect(await createRequest({ id: "a" }, { versionId: "v", kind: "REVIEW" }, new Date())).toEqual({ ok: false, error: "paused" });
     expect(await createCvFromAnswers({ id: "a", locale: "pt" }, { paid: true, trialLimited: false, readOnly: false }, { targetRole: "x", answers: [] }, new Date())).toEqual({ ok: false, error: "paused" });
-    expect(touched).toEqual([]);
+    // R2-m3 · the pause is per account, so the account's consent is READ first; nothing is written.
+    expect(touched.filter((t) => t !== "academyLearner.findUnique")).toEqual([]);
   });
   it("the paused message exists in every App language and says the allowance is not used", async () => {
     const { JOBPREP_COPY } = await import("@/lib/app/copy-jobprep");

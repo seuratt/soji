@@ -1,4 +1,4 @@
-import type { CallUsage, CvAiItem, FailMode, FailReply, JobPrepItem, PrecheckReply, Queue, ResultReply, TaskKind, Verification } from "./types";
+import type { CallUsage, ClaimOffer, CvAiItem, FailMode, FailReply, JobPrepItem, PrecheckReply, Queue, ResultReply, TaskKind, Verification } from "./types";
 
 /**
  * APP-556 · the SOJI side of the contract (APP_AGENT_API_KEY): claim, result, and since fix round 1 three bookkeeping calls:
@@ -8,8 +8,9 @@ import type { CallUsage, CvAiItem, FailMode, FailReply, JobPrepItem, PrecheckRep
  * This talks to our own server, not to Anthropic (the Anthropic calls go only through the SDK in model.ts).
  */
 export interface SojiApi {
-  claimJobPreps(limit: number): Promise<JobPrepItem[]>;
-  claimCvAi(limit: number): Promise<CvAiItem[]>;
+  /** `offer` (Codex provider): what this worker can run now; absent = the Claude-only worker from before. */
+  claimJobPreps(limit: number, offer?: ClaimOffer): Promise<JobPrepItem[]>;
+  claimCvAi(limit: number, offer?: ClaimOffer): Promise<CvAiItem[]>;
   recordUsage(queue: Queue, id: string, kind: TaskKind | "VERIFY", usage: CallUsage[], claimToken?: string): Promise<{ status: number }>;
   extend(queue: Queue, id: string): Promise<{ status: number }>;
   submit(queue: Queue, id: string, result: unknown, verification?: Verification): Promise<ResultReply>;
@@ -42,8 +43,8 @@ export function httpApi(baseUrl: string, agentKey: string, fetchImpl: typeof fet
   const submitJob = result("/api/app/agent/job-prep/result");
   const submitCv = result("/api/app/agent/cv/result");
   return {
-    claimJobPreps: async (limit) => items<JobPrepItem>(await post("/api/app/agent/job-prep/claim", { limit })),
-    claimCvAi: async (limit) => items<CvAiItem>(await post("/api/app/agent/cv/claim", { limit })),
+    claimJobPreps: async (limit, offer) => items<JobPrepItem>(await post("/api/app/agent/job-prep/claim", { limit, ...(offer ?? {}) })),
+    claimCvAi: async (limit, offer) => items<CvAiItem>(await post("/api/app/agent/cv/claim", { limit, ...(offer ?? {}) })),
     recordUsage: async (queue, id, kind, usage, claimToken) => ({ status: (await post("/api/app/agent/ai/usage", { queue, id, kind, usage, ...(claimToken ? { claimToken } : {}) })).status }),
     extend: async (queue, id) => ({ status: (await post("/api/app/agent/ai/extend", { queue, id })).status }),
     submit: (queue, id, res, verification) => (queue === "JOB_PREP" ? submitJob(id, res, verification) : submitCv(id, res, verification)),
@@ -53,8 +54,8 @@ export function httpApi(baseUrl: string, agentKey: string, fetchImpl: typeof fet
       return { status: r.status, ok: r.data.ok === true, issues: Array.isArray(r.data.issues) ? (r.data.issues as string[]) : undefined, verifierInput: vi && typeof vi === "object" ? vi : undefined };
     },
     fail: async (queue, id, reason, mode) => {
-      const r = await post("/api/app/agent/ai/fail", { queue, id, reason, retry: mode.retry, again: mode.again === true });
-      return { status: r.status, retry: r.data.retry === true, state: typeof r.data.state === "string" ? r.data.state : undefined };
+      const r = await post("/api/app/agent/ai/fail", { queue, id, reason, retry: mode.retry, again: mode.again === true, ...(mode.free ? { free: true } : {}) });
+      return { status: r.status, retry: r.data.retry === true, state: typeof r.data.state === "string" ? r.data.state : undefined, free: r.data.free === true };
     },
   };
 }

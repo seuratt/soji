@@ -1,3 +1,4 @@
+import type { AiProvider } from "@/lib/app/job-prep/core";
 import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/app/settings";
@@ -17,10 +18,10 @@ export type AiUsageOutcome = (typeof AI_USAGE_OUTCOMES)[number];
 export type AiQueue = "JOB_PREP" | "CV_AI";
 
 /** What the worker sends with a result or a failure. Anything malformed is dropped (a bad report must never block a result). */
-export type WorkerUsage = TokenUsage & { attempt: number; outcome: AiUsageOutcome; /** index of the call inside its attempt (fallback iterations) */ call?: number };
+export type WorkerUsage = TokenUsage & { attempt: number; outcome: AiUsageOutcome; /** index of the call inside its claim (every attempt, Codex run, fallback and verifier call; R3-I2) */ call?: number };
 
 const int = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.min(Math.round(x), 50_000_000) : 0);
-/** Parses the `usage` array of a worker request: at most 6 calls per item (3 attempts, each possibly a fallback). */
+/** Parses the `usage` array of one worker report (each report carries the calls of one model request: at most 6). */
 export function parseWorkerUsage(raw: unknown): WorkerUsage[] {
   const list = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? [raw] : [];
   const out: WorkerUsage[] = [];
@@ -33,7 +34,9 @@ export function parseWorkerUsage(raw: unknown): WorkerUsage[] {
     out.push({
       model,
       attempt: Math.max(1, Math.min(int(o.attempt) || 1, 9)),
-      ...(o.call !== undefined ? { call: Math.min(int(o.call), 9) } : {}),
+      // Codex provider: a claim can make more than 10 runs (two Codex runs per attempt, a Claude fallback, the verifier);
+      // a lower cap would fold distinct calls onto one idempotency key and drop them.
+      ...(o.call !== undefined ? { call: Math.min(int(o.call), 99) } : {}),
       outcome,
       inputTokens: int(o.inputTokens),
       outputTokens: int(o.outputTokens),
@@ -93,11 +96,47 @@ export async function aiSpend(now = new Date()): Promise<AiSpend> {
   return { todayEur: microUsdToEur(total(today)), monthEur: microUsdToEur(total(month)), todayCalls: calls(today), monthCalls: calls(month), byKind: byKind.sort((a, b) => b.monthEur - a.monthEur) };
 }
 
-/** True while the month's spend has reached the cap: claims return nothing and new requests get the "paused" message. */
+/**
+ * True while the month's spend has reached the cap. Since the Codex provider (2026-12-08) the cap stops only Claude-billed
+ * calls: a worker that offers Codex still gets work (routing.ts), and new requests are still taken while such a worker
+ * has claimed recently (aiRequestsPaused). The in-app executor (Claude only) stops here as before.
+ */
 export async function aiPaused(now = new Date()): Promise<boolean> {
   const s = await getAppSettings();
   if (!(s.aiMonthlyCapEur > 0)) return false;
   return capReached((await aiSpend(now)).monthEur, s.aiMonthlyCapEur);
+}
+
+/** Codex provider · when a worker that offers Codex last claimed (AppSetting, written at most once a minute). */
+export const CODEX_SEEN_KEY = "ai_codex_seen_at";
+export const CODEX_RECENT_MS = 10 * 60_000;
+export async function noteCodexWorker(now = new Date()): Promise<void> {
+  try {
+    const iso = now.toISOString();
+    const stale = new Date(now.getTime() - 60_000).toISOString();
+    // ISO strings sort like the times they name: only a marker older than a minute is moved.
+    const moved = await prisma.appSetting.updateMany({ where: { key: CODEX_SEEN_KEY, value: { lt: stale } }, data: { value: iso } });
+    if (moved.count) return;
+    if (!(await prisma.appSetting.findUnique({ where: { key: CODEX_SEEN_KEY } }))) await prisma.appSetting.create({ data: { key: CODEX_SEEN_KEY, value: iso } }).catch(() => undefined);
+  } catch {
+    /* the marker only decides whether new requests are taken under the cap; never block a claim on it */
+  }
+}
+export async function codexWorkerRecent(now = new Date()): Promise<boolean> {
+  const row = await prisma.appSetting.findUnique({ where: { key: CODEX_SEEN_KEY } }).catch(() => null);
+  const t = row ? Date.parse(row.value) : NaN;
+  return Number.isFinite(t) && now.getTime() - t <= CODEX_RECENT_MS;
+}
+/**
+ * New requests of ONE account: refused ("paused") when the cap is reached, unless the providers that account's consent allows
+ * include Codex AND a Codex-capable worker claimed in the last 10 minutes (R2-m3). In "app" executor mode only Claude runs,
+ * so the cap alone decides, as before. Claude-only accounts (switch off, older consent) are paused by the cap alone.
+ */
+export async function aiRequestsPaused(now: Date, providers: readonly AiProvider[]): Promise<boolean> {
+  if (!(await aiPaused(now))) return false;
+  if (!providers.includes("codex")) return true;
+  if ((await getAppSettings()).aiExecutor === "app") return true;
+  return !(await codexWorkerRecent(now));
 }
 
 /**

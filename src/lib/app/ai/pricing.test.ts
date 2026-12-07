@@ -21,4 +21,9 @@ describe("AI prices (APP-559)", () => {
     expect(eurPerUsd({ AI_EUR_PER_USD: "abc" })).toBe(0.92);
     expect(microUsdToEur(1_000_000, {})).toBeCloseTo(0.92);
   });
+  it("Codex runs (subscription) are recorded at 0 €; an unknown Claude model is still priced high", () => {
+    expect(priceFor("codex-gpt-5.5-codex", {})).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+    expect(costMicroUsd({ model: "codex-default", inputTokens: 50_000, outputTokens: 9_000, cacheReadTokens: 10_000, cacheWriteTokens: 0 }, {})).toBe(0);
+    expect(priceFor("codexy", {}).output).toBe(25);
+  });
 });

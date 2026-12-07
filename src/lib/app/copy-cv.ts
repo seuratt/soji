@@ -520,3 +520,28 @@ export const CV_COPY: Record<AppLocale, C> = {
     readOnly: "Solo lectura: puedes seguir descargando tus versiones. Renueva para editarlas.",
   },
 };
+
+/**
+ * Codex provider (Pedro, 2026-12-08, decision 1) · the CV review / other-language consent naming Anthropic AND OpenAI (CV-AI
+ * consent "2026-12-08"). Shown only while the admin switch "ai_codex_consent" is on; off, CV_COPY above is exactly the
+ * production text.
+ */
+const CODEX_CV_CONSENT: Record<AppLocale, Pick<C["ai"]["consent"], "title" | "body">> = {
+  en: {
+    title: "Send this CV to our AI providers?",
+    body: "To improve or translate it, we send the text of this CV, without your name or contact details, to our AI providers (Anthropic and OpenAI). We ask only once. Automatic checks stop invented numbers, employers, titles and dates.",
+  },
+  pt: {
+    title: "Enviar este CV aos nossos fornecedores de IA?",
+    body: "Para o melhorar ou traduzir, enviamos o texto deste CV, sem o teu nome nem contactos, aos nossos fornecedores de IA (Anthropic e OpenAI). Só perguntamos uma vez. Verificações automáticas impedem números, empregadores, cargos e datas inventados.",
+  },
+  es: {
+    title: "¿Enviar este CV a nuestros proveedores de IA?",
+    body: "Para mejorarlo o traducirlo, enviamos el texto de este CV, sin tu nombre ni tus datos de contacto, a nuestros proveedores de IA (Anthropic y OpenAI). Solo lo preguntamos una vez. Comprobaciones automáticas impiden números, empleadores, cargos y fechas inventados.",
+  },
+};
+/** The CV copy for the switch state: on → the CV-AI consent naming Anthropic and OpenAI; off → production. */
+export function cvCopyFor(l: AppLocale, codexOn: boolean): C {
+  const base = CV_COPY[l];
+  return codexOn ? { ...base, ai: { ...base.ai, consent: { ...base.ai.consent, ...CODEX_CV_CONSENT[l] } } } : base;
+}

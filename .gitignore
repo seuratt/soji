@@ -69,3 +69,6 @@ scripts/ux/.demo-seed-state.json
 /scripts/ai-eval/results/
 /scripts/ai-eval/prompts/
 scripts/ux/.ai-ui-state*.json
+
+# Codex tuning harness outputs (fictitious CVs; for local human review only)
+scripts/ai-eval/codex-out/

@@ -10,10 +10,12 @@ import { analyzeDoc, safeScore } from "@/lib/app/cv-score";
 import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
 import { engineBrief, type EngineBrief } from "@/lib/cv/queue";
 import { docToText, isCvDocLocale, type CvDoc } from "@/lib/cv/render";
-import { aiPaused } from "@/lib/app/ai/cost";
+import { aiPaused, aiRequestsPaused, noteCodexWorker } from "@/lib/app/ai/cost";
+import { claimOpen, freeRetryAfter, itemProviders, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
 import { aiPoolCounts } from "@/lib/app/ai/quota";
 import { extraPrepCredits } from "@/lib/app/job-prep/service";
-import { consentDecision, hasJobPrepConsent, JOB_PREP_CONSENT_VERSION, jobPrepAllowance, spendsExtra } from "@/lib/app/job-prep/core";
+import { consentDecision, currentJobPrepConsentVersion, cvAiConsentProviders, cvRequestProviders, jobPrepAllowance, requestProviders, spendsExtra, type AiProvider } from "@/lib/app/job-prep/core";
+import { queuedCvAiIds } from "@/lib/app/ai/claim-query";
 import { buildBaseDoc } from "@/lib/app/base-cv";
 import { findPIIIn, redactPIIIn } from "@/lib/cv/pii";
 import { issueClaimToken } from "@/lib/app/ai/worker-ops";
@@ -69,9 +71,11 @@ export async function createRequest(
   /** Lead decision 7: the free week's one preparation can pay for a review or a translation too (same pool rule). */
   plan: { paid: boolean; trial: boolean } = { paid: true, trial: false },
 ): Promise<{ ok: true; id: string } | { ok: false; error: RequestError }> {
-  if (!(await getAppSettings()).cvAiEnabled) return { ok: false, error: "disabled" };
-  // APP-559: monthly AI cap reached → refused before anything is stored (no allowance used).
-  if (await aiPaused(now)) return { ok: false, error: "paused" };
+  const settings = await getAppSettings();
+  if (!settings.cvAiEnabled) return { ok: false, error: "disabled" };
+  // APP-559: monthly AI cap reached (and, R2-m3, this request cannot go to a running Codex worker) → refused before anything
+  // is stored.
+  if (await aiRequestsPaused(now, cvRequestProviders(settings.aiCodexConsent))) return { ok: false, error: "paused" };
   // CREATE has its own entry point (createCvFromAnswers): it starts from answers, not from a version.
   if (input.kind === "CREATE") return { ok: false, error: "not_reviewable" };
   const v = await appDb().cvVersion.findFirst({ where: { id: input.versionId, accountId: account.id } });
@@ -149,84 +153,113 @@ export type CvAiItem = {
   instructions: { rules: string[] };
   /** R3-I2 · issued at claim; sent back with every usage report (idempotency key = token + call index). */
   claimToken: string;
+  /** Codex provider · who may run this item (consent ∩ what the worker offers ∩ the € cap), Codex first. */
+  providers?: AiProvider[];
 };
 
-/** Gives the runner up to `limit` items. Expired leases go back to the queue; too many attempts, a lost plan or a deleted version → FAILED. */
-export async function claim(limit: number, now: Date): Promise<CvAiItem[]> {
-  if (!(await getAppSettings()).cvAiEnabled) return [];
-  // APP-559: monthly cap reached → nothing for the worker; queued requests wait and nobody is charged.
-  if (await aiPaused(now)) return [];
+/** Codex provider · the providers a CV AI request's consent allows: see cvAiConsentProviders (job-prep/core.ts). */
+export { cvAiConsentProviders };
+
+/**
+ * Gives the runner up to `limit` items. Expired leases go back to the queue; too many attempts, a lost plan or a deleted version → FAILED.
+ * Codex provider: `offer` is what the worker can run now (routing.ts); an item no offered provider may run stays queued.
+ */
+export async function claim(limit: number, now: Date, offer: ClaimOffer = LEGACY_OFFER): Promise<CvAiItem[]> {
+  const settings = await getAppSettings();
+  if (!settings.cvAiEnabled) return [];
+  const codexOn = settings.aiCodexConsent;
+  if (offer.providers.includes("codex")) await noteCodexWorker(now);
+  // APP-559: monthly cap reached → only Codex may run; a Claude-only worker gets nothing (queued requests wait).
+  const capped = await aiPaused(now);
+  if (!claimOpen(offer, capped)) return [];
   const expired = await appDb().aiCvRequest.findMany({ where: { status: "CLAIMED", leaseUntil: { lt: now } } });
   for (const e of expired) {
+    // A lost lease is the worker's own failure (crash, restart): free while the free retries last, then an attempt.
+    const free = (e.freeRetries ?? 0) < MAX_FREE_RETRIES;
     await appDb().aiCvRequest.updateMany({
       where: { id: e.id, status: "CLAIMED", leaseUntil: e.leaseUntil, attempts: e.attempts },
-      data: e.attempts + 1 >= MAX_ATTEMPTS ? { status: "FAILED", error: "lease expired too many times", finishedAt: now } : { status: "QUEUED", attempts: { increment: 1 }, leaseUntil: null },
+      data: free
+        ? { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, retryAfter: freeRetryAfter(now, e.freeRetries ?? 0) }
+        : e.attempts + 1 >= MAX_ATTEMPTS ? { status: "FAILED", error: "lease expired too many times", finishedAt: now } : { status: "QUEUED", attempts: { increment: 1 }, leaseUntil: null },
     });
-    if (e.attempts + 1 >= MAX_ATTEMPTS) await dropFailedCreateSource(e.id); // APP-558 hook: a failed CREATE leaves no CV behind
+    if (!free && e.attempts + 1 >= MAX_ATTEMPTS) await dropFailedCreateSource(e.id); // APP-558 hook: a failed CREATE leaves no CV behind
   }
-  const rows = await appDb().aiCvRequest.findMany({ where: { status: "QUEUED" }, orderBy: { createdAt: "asc" }, take: Math.min(Math.max(limit, 1), 5) });
+  const want = Math.min(Math.max(limit, 1), 5);
   const out: CvAiItem[] = [];
   const fail = (id: string, error: string) => appDb().aiCvRequest.update({ where: { id }, data: { status: "FAILED", error, finishedAt: now, leaseUntil: null } }).then(() => dropFailedCreateSource(id)); // APP-558 hook
-  for (const r of rows) {
-    const got = await appDb().aiCvRequest.updateMany({ where: { id: r.id, status: "QUEUED" }, data: { status: "CLAIMED", claimedAt: now, leaseUntil: new Date(now.getTime() + LEASE_MS) } });
-    if (!got.count) continue; // another runner took it
-    const acc = await appDb().academyLearner.findUnique({ where: { id: r.accountId } });
-    // CREATE uses the AI pool like a job preparation (the free week may use its 1); review and translation need cvAi.
-    // Lead decision 7: every kind uses the one pool, the free week included.
-    const allowed = acc && !acc.deletedAt && getEntitlement(acc, now).paid && !getEntitlement(acc, now).readOnly;
-    if (!acc || !allowed) {
-      await fail(r.id, "plan_changed");
-      continue;
+  // R2-m2 · the scan is filtered in SQL by the account's consent (claim-query.ts): items the offer cannot run are never read,
+  // so nothing starves behind them. R2-m1 · items in a free-retry back-off are not returned either.
+  const ids = await queuedCvAiIds({ offer, capped, codexOn, now, take: Math.max(want * 3, 10) });
+  const rows = ids.length ? await appDb().aiCvRequest.findMany({ where: { id: { in: ids }, status: "QUEUED" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }) : [];
+  {
+    for (const r of rows) {
+      if (out.length >= want) break;
+      const acc = await appDb().academyLearner.findUnique({ where: { id: r.accountId } });
+      // Re-checked in code: the consent may have changed since the scan.
+      const consent = acc ? cvAiConsentProviders(r.kind, acc, codexOn) : [];
+      const providers = consent.length ? itemProviders(consent, offer, capped) : [];
+      // Consent present but nobody offered may run it now: leave it queued (no lease, nothing counted).
+      if (consent.length && !providers.length) continue;
+      const got = await appDb().aiCvRequest.updateMany({ where: { id: r.id, status: "QUEUED" }, data: { status: "CLAIMED", claimedAt: now, leaseUntil: new Date(now.getTime() + LEASE_MS) } });
+      if (!got.count) continue; // another runner took it
+      // CREATE uses the AI pool like a job preparation (the free week may use its 1); review and translation need cvAi.
+      // Lead decision 7: every kind uses the one pool, the free week included.
+      const allowed = acc && !acc.deletedAt && getEntitlement(acc, now).paid && !getEntitlement(acc, now).readOnly;
+      if (!acc || !allowed) {
+        await fail(r.id, "plan_changed");
+        continue;
+      }
+      if (r.kind === "CREATE" && !consent.length) {
+        await fail(r.id, "no_consent");
+        continue;
+      }
+      const v = await appDb().cvVersion.findFirst({ where: { id: r.versionId, accountId: r.accountId } });
+      const parsed = v ? cvDocSchema.safeParse(v.doc) : null;
+      // CREATE (B1): the CV is written from the guided answers ONLY, so nothing from the profile base goes along.
+      // Round 2 (Lead): contact data is removed from everything sent (CV, answers, profile fields), never refused.
+      const doc = !parsed?.success ? null : r.kind === "CREATE" ? EMPTY_DOC : docForAgent(parsed.data as CvDoc, [acc.name]);
+      if (!v || !doc) {
+        await fail(r.id, "source_deleted");
+        continue;
+      }
+      // CREATE always has answers; a REVIEW may (A6: the reinforcing answers).
+      const createInput = r.kind === "CREATE" || (r.kind === "REVIEW" && r.input) ? createAnswersSchema.safeParse(r.input) : null;
+      if (createInput && !createInput.success) {
+        await fail(r.id, "input_invalid");
+        continue;
+      }
+      const p0 = await appDb().proProfile.findUnique({ where: { accountId: r.accountId }, select: { targetRoles: true, languages: true, country: true, targetField: true } });
+      const p = p0 ? { ...p0, ...redactPIIIn({ targetRoles: p0.targetRoles, languages: p0.languages, country: p0.country }, { names: [acc.name] }) } : p0;
+      const ctx = await loadScoreCtx(r.accountId);
+      let engine: EngineBrief | null = null;
+      try {
+        const analysis = analyzeDoc(doc, {}, v.locale, ctx);
+        engine = engineBrief({ ruleResult: analysis, extractedText: docToText(doc, {}), extractMeta: { fileType: "text" } });
+      } catch {
+        engine = null;
+      }
+      const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
+      // R3-M4 · contact details removed from what goes to the AI.
+      const redactions =
+        (r.kind === "CREATE" ? 0 : redactionsIn({ ...(parsed!.data as CvDoc), links: [] }, [acc.name])) +
+        (createInput?.success ? redactionsIn(answersForModel(createInput.data), [acc.name]) : 0) +
+        (p0 ? redactionsIn([p0.targetRoles, p0.languages, p0.country], [acc.name]) : 0);
+      if (redactions) await appDb().aiCvRequest.update({ where: { id: r.id }, data: { redactions } }).catch(() => undefined);
+      out.push({
+        id: r.id,
+        kind: r.kind as AiKind,
+        locale: appLocale(acc.locale),
+        docLocale: v.locale,
+        targetLocale: r.targetLocale,
+        profile: { targetRoles: arr<string>(p?.targetRoles), languages: arr<{ code: string; level: string }>(p?.languages), country: p?.country ?? null },
+        doc,
+        engine,
+        ...(createInput?.success ? { input: redactPIIIn(answersForModel(createInput.data), { names: [acc.name] }) } : {}),
+        instructions: { rules: cvAiRules(r.kind as AiKind) },
+        claimToken: issueClaimToken("CV_AI", r.id, now),
+        providers,
+      });
     }
-    if (r.kind === "CREATE" && !hasJobPrepConsent(acc)) {
-      await fail(r.id, "no_consent");
-      continue;
-    }
-    const v = await appDb().cvVersion.findFirst({ where: { id: r.versionId, accountId: r.accountId } });
-    const parsed = v ? cvDocSchema.safeParse(v.doc) : null;
-    // CREATE (B1): the CV is written from the guided answers ONLY, so nothing from the profile base goes along.
-    // Round 2 (Lead): contact data is removed from everything sent (CV, answers, profile fields), never refused.
-    const doc = !parsed?.success ? null : r.kind === "CREATE" ? EMPTY_DOC : docForAgent(parsed.data as CvDoc, [acc.name]);
-    if (!v || !doc) {
-      await fail(r.id, "source_deleted");
-      continue;
-    }
-    // CREATE always has answers; a REVIEW may (A6: the reinforcing answers).
-    const createInput = r.kind === "CREATE" || (r.kind === "REVIEW" && r.input) ? createAnswersSchema.safeParse(r.input) : null;
-    if (createInput && !createInput.success) {
-      await fail(r.id, "input_invalid");
-      continue;
-    }
-    const p0 = await appDb().proProfile.findUnique({ where: { accountId: r.accountId }, select: { targetRoles: true, languages: true, country: true, targetField: true } });
-    const p = p0 ? { ...p0, ...redactPIIIn({ targetRoles: p0.targetRoles, languages: p0.languages, country: p0.country }, { names: [acc.name] }) } : p0;
-    const ctx = await loadScoreCtx(r.accountId);
-    let engine: EngineBrief | null = null;
-    try {
-      const analysis = analyzeDoc(doc, {}, v.locale, ctx);
-      engine = engineBrief({ ruleResult: analysis, extractedText: docToText(doc, {}), extractMeta: { fileType: "text" } });
-    } catch {
-      engine = null;
-    }
-    const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
-    // R3-M4 · contact details removed from what goes to the AI.
-    const redactions =
-      (r.kind === "CREATE" ? 0 : redactionsIn({ ...(parsed!.data as CvDoc), links: [] }, [acc.name])) +
-      (createInput?.success ? redactionsIn(answersForModel(createInput.data), [acc.name]) : 0) +
-      (p0 ? redactionsIn([p0.targetRoles, p0.languages, p0.country], [acc.name]) : 0);
-    if (redactions) await appDb().aiCvRequest.update({ where: { id: r.id }, data: { redactions } }).catch(() => undefined);
-    out.push({
-      id: r.id,
-      kind: r.kind as AiKind,
-      locale: appLocale(acc.locale),
-      docLocale: v.locale,
-      targetLocale: r.targetLocale,
-      profile: { targetRoles: arr<string>(p?.targetRoles), languages: arr<{ code: string; level: string }>(p?.languages), country: p?.country ?? null },
-      doc,
-      engine,
-      ...(createInput?.success ? { input: redactPIIIn(answersForModel(createInput.data), { names: [acc.name] }) } : {}),
-      instructions: { rules: cvAiRules(r.kind as AiKind) },
-      claimToken: issueClaimToken("CV_AI", r.id, now),
-    });
   }
   return out;
 }
@@ -351,9 +384,16 @@ export async function storeResult(id: string, raw: unknown, now: Date, verificat
 }
 
 /** APP-556 · the worker reports an attempt with nothing to submit. Same rules as job prep (`failJobPrep`): the server counts. */
-export async function failRequest(id: string, reason: string, mode: { retry: boolean; again?: boolean }, now = new Date()): Promise<{ ok: boolean; status: number; state?: "QUEUED" | "FAILED" | "CLAIMED"; retry?: boolean }> {
+export async function failRequest(id: string, reason: string, mode: { retry: boolean; again?: boolean; free?: boolean }, now = new Date()): Promise<{ ok: boolean; status: number; state?: "QUEUED" | "FAILED" | "CLAIMED"; retry?: boolean; free?: boolean }> {
   const row = await appDb().aiCvRequest.findUnique({ where: { id } });
   if (!row || row.status !== "CLAIMED") return { ok: false, status: 409 };
+  // Codex provider: technical failures go back to the queue without using an attempt (up to MAX_FREE_RETRIES), as in failJobPrep.
+  if (mode.free && (row.freeRetries ?? 0) < MAX_FREE_RETRIES) {
+    // R2-m1 · not claimed again before a growing back-off, so it does not sit at the head of the queue.
+    await appDb().aiCvRequest.update({ where: { id }, data: { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, retryAfter: freeRetryAfter(now, row.freeRetries ?? 0), error: reason.slice(0, 500) } });
+    return { ok: true, status: 200, state: "QUEUED", retry: false, free: true };
+  }
+  if (mode.free) mode = { retry: true };
   const last = row.attempts + 1 >= MAX_ATTEMPTS;
   if (mode.again && !last) {
     await appDb().aiCvRequest.update({ where: { id }, data: { attempts: { increment: 1 }, leaseUntil: new Date(now.getTime() + 30 * 60_000), error: reason.slice(0, 500) } });
@@ -381,16 +421,16 @@ export async function createCvFromAnswers(
 ): Promise<{ ok: true; id: string } | { ok: false; error: RequestError | "invalid" }> {
   const s = await getAppSettings();
   if (!s.cvAiEnabled) return { ok: false, error: "disabled" };
-  if (await aiPaused(now)) return { ok: false, error: "paused" };
+  const acc = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { name: true, jobPrepConsentAt: true, jobPrepConsentVersion: true } });
+  if (await aiRequestsPaused(now, requestProviders(acc, s.aiCodexConsent))) return { ok: false, error: "paused" };
   if (!ent.paid || ent.readOnly) return { ok: false, error: "quota" };
   const parsed = createAnswersSchema.safeParse(rawAnswers);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const answers = parsed.data;
-  const acc = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { name: true, jobPrepConsentAt: true, jobPrepConsentVersion: true } });
   if (!acc) return { ok: false, error: "not_found" };
-  const decision = consentDecision(acc, opts.consent === true);
+  const decision = consentDecision(acc, opts.consent === true, s.aiCodexConsent);
   if (decision === "refuse") return { ok: false, error: "consent" };
-  if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: now, jobPrepConsentVersion: JOB_PREP_CONSENT_VERSION } });
+  if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: now, jobPrepConsentVersion: currentJobPrepConsentVersion(s.aiCodexConsent) } });
   const l = appLocale(account.locale);
   const weekOf = asDate(quotaWeek(now));
   const base = await buildBaseDoc(account.id, l);

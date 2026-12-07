@@ -291,14 +291,14 @@ describe("AI worker (APP-556) with a fake client", () => {
     expect(tries).toBe(2);
   });
 
-  it("I5: anything unexpected gives the item back to the queue (never left leased)", async () => {
+  it("I5: anything unexpected gives the item back to the queue (never left leased; free since the Codex round: our crash is not the person's attempt)", async () => {
     const { model } = fakeModel([msg({ json: answer })]);
     const { api, fails } = fakeApi();
     api.submit = async () => {
       throw new Error("SOJI unreachable");
     };
     await expect(processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api, model, sleep: noSleep })).rejects.toThrow("SOJI unreachable");
-    expect(fails).toEqual([expect.objectContaining({ reason: "worker_error", mode: { retry: true } })]);
+    expect(fails).toEqual([expect.objectContaining({ reason: "worker_error", mode: { retry: true, free: true } })]);
   });
 
   it("cost cap: the server's claim is empty, so no model call is made", async () => {

@@ -7,8 +7,8 @@ import { PUBLIC_PROFILE_COPY } from "@/lib/app/copy-public-profile";
 import { slugify } from "@/lib/app/public-profile";
 import { SITE_URL } from "@/lib/site";
 import { SettingsScreen } from "@/components/app/v2/screens/settings/settings-screen";
-import { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
-import { hasJobPrepConsent } from "@/lib/app/job-prep/core";
+import { applyCopyFor } from "@/lib/app/copy-apply-v2";
+import { consentProviders, JOB_PREP_CONSENT_V2 } from "@/lib/app/job-prep/core";
 import { SECONDARY_V2_COPY } from "@/lib/app/copy-secondary-v2";
 import { gameSwitchOn } from "@/lib/app/gamification/service";
 import { appDb } from "@/lib/app/db";
@@ -27,7 +27,13 @@ export default async function SettingsPage({ params }: { params: Promise<{ local
   const prefs = readEmailPrefs(account.emailPrefs);
   const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["Europe/Lisbon", "UTC"];
   // Public expert profile (spec 2026-11-18 §8): only while its switch is on and the plan is paid.
-  const pp = (await getAppSettings()).publicProfileEnabled && ent.paid;
+  const settings = await getAppSettings();
+  const pp = settings.publicProfileEnabled && ent.paid;
+  // Codex provider (R2-m7) · any stored consent (either text) is shown with its date and keeps "Retirar consentimento".
+  // The text names what that consent covers: the "2026-12-08" text with the switch on → Anthropic and OpenAI; an older
+  // consent, or the switch off → the production text (Anthropic only).
+  const consentAt = consentProviders(account, true).length ? account.jobPrepConsentAt : null;
+  const consentCopy = applyCopyFor(l, settings.aiCodexConsent && (!consentAt || account.jobPrepConsentVersion === JOB_PREP_CONSENT_V2)).consent;
   const timezones = zones.includes(account.timezone) ? zones : [account.timezone, ...zones];
   const initial = { name: account.name, locale: appLocale(account.locale), timezone: account.timezone, reminders: prefs.reminders, weeklyMatch: prefs.weeklyMatch, newsletter: account.newsletterOptIn };
   const publicInitial = { on: account.publicOn, slug: account.publicSlug ?? slugify(account.name), name: account.publicName === "FULL" ? ("FULL" as const) : ("INITIALS" as const), index: account.publicIndex };
@@ -54,8 +60,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ local
           : null
       }
       aiConsent={
-        ent.paid || hasJobPrepConsent(account)
-          ? { at: hasJobPrepConsent(account) ? account.jobPrepConsentAt!.toISOString() : null, t: APPLY_V2_COPY[l].consent, locale: l }
+        ent.paid || consentAt
+          ? { at: consentAt ? consentAt.toISOString() : null, t: consentCopy, locale: l }
           : null
       }
     />

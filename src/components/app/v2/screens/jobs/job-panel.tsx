@@ -29,7 +29,7 @@ import { fitPercent } from "@/lib/app/fit-band";
 import { eligLines, hoursLabel, WHY_MAX, type Names } from "@/lib/app/job-panel";
 import type { ClosedJob, JobDetail } from "@/lib/app/job-detail";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
-import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
+import { jobPrepCopyFor, type JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 import { useJobPrep, type JobPrepState } from "./use-job-prep";
@@ -39,7 +39,7 @@ import { createReturnWatch } from "./return-watch";
 import { startApply } from "@/app/actions/app-apply";
 import { aiOption, applyStage, shouldAskApplied, type ApplyStage } from "@/lib/app/apply-flow";
 import type { ApplyData } from "@/lib/app/apply-data";
-import { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
+import { applyCopyFor, type APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import { CV_V2_COPY } from "@/lib/app/copy-cv-v2";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { answerApplied, undoApplyAnswer } from "@/app/actions/app-apply";
@@ -141,7 +141,7 @@ export function JobPanel(props: JobPanelProps) {
   );
 }
 
-function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, trialErrors, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint }: JobPanelProps & { job: SojiJob }) {
+function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, trialErrors, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint }: JobPanelProps & { job: SojiJob }) {
   const nav = useNavigate();
   const t = c.v2.panel;
   const run = useUndoable();
@@ -216,7 +216,11 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   };
   const [trialOpen, setTrialOpen] = React.useState(false);
   const l = appLocale(locale);
-  const ac = APPLY_V2_COPY[l];
+  // Codex provider · the admin switch "ai_codex_consent" (from the server, with the panel state): on → the consent texts
+  // naming Anthropic and OpenAI; off → the production texts.
+  const codexOn = prep?.codexConsent === true;
+  const ac = applyCopyFor(l, codexOn);
+  const prepCopy = codexOn ? jobPrepCopyFor(l, true) : prepCopyBase;
 
   const at = new Date(now);
   const pay = formatPay(job, locale);

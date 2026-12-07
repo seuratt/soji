@@ -390,3 +390,27 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
     error: "No se pudo guardar. Inténtalo de nuevo.",
   },
 };
+
+/**
+ * Codex provider (Pedro, 2026-12-08) · the consent text naming Anthropic AND OpenAI (job-prep consent "2026-12-08"). Shown only
+ * while the admin switch "ai_codex_consent" is on; off, APPLY_V2_COPY above is exactly the production text.
+ */
+const CODEX_CONSENT: Record<AppLocale, Pick<C["consent"], "short" | "given">> = {
+  en: {
+    short: "Your data goes to our AI providers (Anthropic and OpenAI) only to prepare this ·",
+    given: "On {date} you agreed that your CV text (without contact details) and the job ad go to our AI providers (Anthropic and OpenAI), only to prepare your applications.",
+  },
+  pt: {
+    short: "Os teus dados vão para os nossos fornecedores de IA (Anthropic e OpenAI) só para preparar isto ·",
+    given: "A {date} aceitaste que o texto do teu CV (sem contactos) e o anúncio vão para os nossos fornecedores de IA (Anthropic e OpenAI), só para preparar as tuas candidaturas.",
+  },
+  es: {
+    short: "Tus datos van a nuestros proveedores de IA (Anthropic y OpenAI) solo para preparar esto ·",
+    given: "El {date} aceptaste que el texto de tu CV (sin datos de contacto) y el anuncio vayan a nuestros proveedores de IA (Anthropic y OpenAI), solo para preparar tus candidaturas.",
+  },
+};
+/** The "Candidatar" copy for the switch state: on → the consent naming Anthropic and OpenAI; off → production. */
+export function applyCopyFor(l: AppLocale, codexOn: boolean): C {
+  const base = APPLY_V2_COPY[l];
+  return codexOn ? { ...base, consent: { ...base.consent, ...CODEX_CONSENT[l] } } : base;
+}

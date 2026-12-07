@@ -37,8 +37,15 @@ export function eurPerUsd(env: Record<string, string | undefined> = process.env)
 const FIELDS: (keyof ModelPrice)[] = ["input", "output", "cacheRead", "cacheWrite"];
 const envKey = (model: string, field: keyof ModelPrice) => `AI_PRICE_${model.replace(/[^a-z0-9]+/gi, "_").toUpperCase()}_${field.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`;
 
+/**
+ * Codex provider (2026-12-07) · runs through the owner's ChatGPT/Codex subscription are recorded as "codex-<model>": they
+ * are real calls (counted, with their tokens) but cost 0 € in API money, so they never move the cap or the alert.
+ */
+export const FREE_MODEL_PREFIX = "codex-";
+const FREE: ModelPrice = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+
 export function priceFor(model: string, env: Record<string, string | undefined> = process.env): ModelPrice {
-  const base = AI_PRICES[model] ?? UNKNOWN;
+  const base = AI_PRICES[model] ?? (model.startsWith(FREE_MODEL_PREFIX) ? FREE : UNKNOWN);
   const out = { ...base };
   for (const f of FIELDS) {
     const n = Number(env[envKey(model, f)]);

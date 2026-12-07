@@ -27,14 +27,68 @@ export const MAX_ATTEMPTS = 3;
 /**
  * APP-552 · consent to send the CV text (no contacts) and the ad to the AI provider, once per account (Pedro 30/11). Bump the
  * version whenever the consent text changes: everyone is asked again.
+ *
+ * Codex provider (Pedro, 2026-12-08) · two texts. "2026-11-30" names Anthropic only (production); "2026-12-08" names
+ * Anthropic and OpenAI. Which one is current depends on the admin switch "ai_codex_consent" (`codexOn`, default off):
+ * - off: exactly production. The current text is "2026-11-30"; a stored "2026-12-08" consent (given while the switch was
+ *   on) also counts, since it names Anthropic too. Every item is Claude-only.
+ * - on: the current text is "2026-12-08"; an account on "2026-11-30" is asked again at its next preparation, and until
+ *   then its items go to the Claude API only. Only "2026-12-08" items may run on Codex.
+ * Stored consents are never rewritten.
  */
-export const JOB_PREP_CONSENT_VERSION = "2026-11-30";
+export const JOB_PREP_CONSENT_V1 = "2026-11-30";
+export const JOB_PREP_CONSENT_V2 = "2026-12-08";
+export const currentJobPrepConsentVersion = (codexOn: boolean) => (codexOn ? JOB_PREP_CONSENT_V2 : JOB_PREP_CONSENT_V1);
+export type AiProvider = "anthropic" | "codex";
+export const AI_PROVIDERS: AiProvider[] = ["codex", "anthropic"];
+/** The providers each text names (with the switch on). */
+export const CONSENT_PROVIDERS: Record<string, AiProvider[]> = { [JOB_PREP_CONSENT_V1]: ["anthropic"], [JOB_PREP_CONSENT_V2]: ["codex", "anthropic"] };
 export type ConsentRow = { jobPrepConsentAt: Date | null; jobPrepConsentVersion: string | null } | null | undefined;
-export const hasJobPrepConsent = (a: ConsentRow) => !!a?.jobPrepConsentAt && a.jobPrepConsentVersion === JOB_PREP_CONSENT_VERSION;
+/** Whether the stored consent covers a NEW request (the text the person would be shown now). */
+export const hasJobPrepConsent = (a: ConsentRow, codexOn: boolean) =>
+  !!a?.jobPrepConsentAt && (codexOn ? a.jobPrepConsentVersion === JOB_PREP_CONSENT_V2 : a.jobPrepConsentVersion === JOB_PREP_CONSENT_V1 || a.jobPrepConsentVersion === JOB_PREP_CONSENT_V2);
+/** The providers the account's stored consent allows (empty: no consent, withdrawn, or an unknown text). Off: Claude only. */
+export const consentProviders = (a: ConsentRow, codexOn: boolean): AiProvider[] => {
+  const p = a?.jobPrepConsentAt && a.jobPrepConsentVersion ? CONSENT_PROVIDERS[a.jobPrepConsentVersion] : undefined;
+  if (!p) return [];
+  return codexOn ? [...p] : ["anthropic"];
+};
+/**
+ * R2-m3 · the providers a NEW request of this account would carry: its stored consent when it covers a new request, else the
+ * current text's (the person is asked for it before anything is queued).
+ */
+export const requestProviders = (a: ConsentRow, codexOn: boolean): AiProvider[] =>
+  hasJobPrepConsent(a, codexOn) ? consentProviders(a, codexOn) : codexOn ? [...CONSENT_PROVIDERS[JOB_PREP_CONSENT_V2]!] : ["anthropic"];
 /** What the server does with a request: stored consent → ok; ticked now → store it, then ok; neither → refuse. */
-export function consentDecision(a: ConsentRow, ticked: boolean): "ok" | "store" | "refuse" {
-  if (hasJobPrepConsent(a)) return "ok";
+export function consentDecision(a: ConsentRow, ticked: boolean, codexOn: boolean): "ok" | "store" | "refuse" {
+  if (hasJobPrepConsent(a, codexOn)) return "ok";
   return ticked === true ? "store" : "refuse";
+}
+
+/**
+ * Codex provider (Pedro, 2026-12-08, decision 1) · the CV review / other-language consent ("cvAiConsentAt"). Production stored
+ * only a date (text naming no provider, so Claude only); "2026-12-08" names Anthropic and OpenAI and is stored with its
+ * version. Off: exactly production (any stored date counts, nothing goes to Codex). On: only the "2026-12-08" text counts
+ * for a new request (older ones see the new text next time), and only those items may run on Codex. The job-prep consent
+ * no longer counts for REVIEW/LANGUAGE.
+ */
+export const CV_AI_CONSENT_V2 = "2026-12-08";
+export type CvConsentRow = { cvAiConsentAt: Date | null; cvAiConsentVersion?: string | null } | null | undefined;
+export const hasCvAiConsent = (a: CvConsentRow, codexOn: boolean) => !!a?.cvAiConsentAt && (!codexOn || a.cvAiConsentVersion === CV_AI_CONSENT_V2);
+/**
+ * R2-m3 · the providers a NEW review/translation would carry: with the switch on a new request needs the "2026-12-08" text
+ * (asked first when missing), so Codex and Claude; off, Claude only.
+ */
+export const cvRequestProviders = (codexOn: boolean): AiProvider[] => (codexOn ? ["codex", "anthropic"] : ["anthropic"]);
+/** What to store when the person ticks the CV-AI consent now. */
+export const cvAiConsentData = (codexOn: boolean, now: Date) => (codexOn ? { cvAiConsentAt: now, cvAiConsentVersion: CV_AI_CONSENT_V2 } : { cvAiConsentAt: now });
+/**
+ * Providers for one CV AI request. CREATE (a CV built from the job-prep flow) follows the job-prep consent; REVIEW/LANGUAGE
+ * follow the CV-AI consent: Codex only with the "2026-12-08" text and the switch on, else Claude only.
+ */
+export function cvAiConsentProviders(kind: string, acc: (NonNullable<ConsentRow> & NonNullable<CvConsentRow>) | null | undefined, codexOn: boolean): AiProvider[] {
+  if (kind === "CREATE") return consentProviders(acc, codexOn);
+  return codexOn && acc?.cvAiConsentAt && acc.cvAiConsentVersion === CV_AI_CONSENT_V2 ? ["codex", "anthropic"] : ["anthropic"];
 }
 
 /**

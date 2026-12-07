@@ -5,7 +5,12 @@ const from = (o: Partial<Record<AppSettingKey, string>>) => (k: AppSettingKey) =
 
 describe("parseAppSettings", () => {
   it("defaults to off, sign-up open, cap 50, CV AI off", () => {
-    expect(parseAppSettings(from({}))).toEqual({ enabled: false, signupOpen: true, supportPilotIntakeOpen: true, appAdmissionsOpen: true, seatCap: DEFAULT_SEAT_CAP, cvAiEnabled: false, billingEnabled: false, earlyDays: 0, pulseEnabled: false, interviewEnabled: false, publicProfileEnabled: false, plusEnabled: false, packsEnabled: false, trialEmailsEnabled: false, jobPrepEnabled: false, uiV2: "off", uiV2Preview: [], gamification: "off", gamificationPreview: [], gamificationChestReward: false, gamificationPeers: false, appInvites: false, aiDailyAlertEur: 10, aiMonthlyCapEur: 100, aiExecutor: "worker", aiSoftFlagsMode: "soft", publicLaunch: false });
+    expect(parseAppSettings(from({}))).toEqual({ enabled: false, signupOpen: true, supportPilotIntakeOpen: true, appAdmissionsOpen: true, seatCap: DEFAULT_SEAT_CAP, cvAiEnabled: false, billingEnabled: false, earlyDays: 0, pulseEnabled: false, interviewEnabled: false, publicProfileEnabled: false, plusEnabled: false, packsEnabled: false, trialEmailsEnabled: false, jobPrepEnabled: false, uiV2: "off", uiV2Preview: [], gamification: "off", gamificationPreview: [], gamificationChestReward: false, gamificationPeers: false, appInvites: false, aiDailyAlertEur: 10, aiMonthlyCapEur: 100, aiExecutor: "worker", aiSoftFlagsMode: "soft", publicLaunch: false, aiCodexConsent: false });
+  });
+  it("Codex provider: ai_codex_consent is off by default and turns on only with the exact string true", () => {
+    expect(parseAppSettings(from({})).aiCodexConsent).toBe(false);
+    expect(parseAppSettings(from({ ai_codex_consent: "true" })).aiCodexConsent).toBe(true);
+    expect(parseAppSettings(from({ ai_codex_consent: "on" })).aiCodexConsent).toBe(false);
   });
   it("early access is always off (owner 2026-11-13), whatever is stored", () => {
     expect(parseAppSettings(from({ pro_early_days: "0" })).earlyDays).toBe(0);

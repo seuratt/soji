@@ -213,6 +213,13 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
             </label>
             <label className="flex items-center justify-between gap-4 text-sm">
               <span>
+                <b>AI consent naming OpenAI (Codex)</b>
+                <span className="block text-muted-foreground">Off (default): the consent texts, their versions and the privacy notice stay as today (Anthropic only) and every AI item runs on the Claude API. On: the job-prep and CV AI consents name Anthropic and OpenAI (new versions 2026-12-08, everyone is asked again), the privacy notice names OpenAI, and items with the new consent may run on Codex. Turn on together with AI_PROVIDER=codex on the worker, after the Codex login.</span>
+              </span>
+              <Switch name="aiCodexConsent" defaultChecked={settings.aiCodexConsent} />
+            </label>
+            <label className="flex items-center justify-between gap-4 text-sm">
+              <span>
                 <b>Payments (Stripe checkout + portal)</b>
                 <span className="block text-muted-foreground">Off: the Plan page says &quot;payments open soon&quot;. On: real charges with the live SOJI Pro product. Turn on only with VAT/invoicing and the legal texts settled.</span>
               </span>

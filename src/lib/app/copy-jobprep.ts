@@ -221,3 +221,28 @@ export function redactedLine(l: AppLocale, n: number | null | undefined): string
   const c = JOBPREP_COPY[l].redacted;
   return n === 1 ? c.one : c.many.replace("{n}", String(n));
 }
+
+/**
+ * Codex provider (Pedro, 2026-12-08) · the consent text naming Anthropic AND OpenAI (job-prep consent "2026-12-08"). Shown only
+ * while the admin switch "ai_codex_consent" is on; off, JOBPREP_COPY above is exactly the production text.
+ */
+const CODEX_CONSENT: Record<AppLocale, { dialog: string; error: string }> = {
+  en: {
+    dialog: "Your CV text and note (without your name or contact details) and the job ad are sent to our AI providers (Anthropic and OpenAI) only to prepare this.",
+    error: "Tick the box about the AI providers to prepare.",
+  },
+  pt: {
+    dialog: "O texto do teu CV e a nota (sem o teu nome nem contactos) e o anúncio vão para os nossos fornecedores de IA (Anthropic e OpenAI) só para preparar isto.",
+    error: "Marca a caixa sobre os fornecedores de IA para preparar.",
+  },
+  es: {
+    dialog: "El texto de tu CV y la nota (sin tu nombre ni contactos) y el anuncio van a nuestros proveedores de IA (Anthropic y OpenAI) solo para prepararlo.",
+    error: "Marca la casilla sobre los proveedores de IA para preparar.",
+  },
+};
+/** The job-prep copy for the switch state: on → the consent naming Anthropic and OpenAI; off → production. */
+export function jobPrepCopyFor(l: AppLocale, codexOn: boolean): C {
+  const base = JOBPREP_COPY[l];
+  if (!codexOn) return base;
+  return { ...base, dialog: { ...base.dialog, consent: CODEX_CONSENT[l].dialog }, errors: { ...base.errors, consent: CODEX_CONSENT[l].error } };
+}

@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { SojiApi } from "./api";
-import { echoOf, type CallTokens, type ModelClient } from "./model";
+import { echoOf, ItemFailedError, LeaseLostError, priorCallsOf, ProviderUnavailableError, type CallTokens, type ModelClient } from "./model";
 import { redactItem } from "./privacy";
 import { rejectionNote, systemPrompt, userPayload } from "./prompts";
 import { toContract } from "./schemas";
@@ -19,6 +19,9 @@ import type { CallUsage, CvAiItem, FailMode, JobPrepItem, TaskKind, Verification
  * - rate limit / overload / server / network errors → backoff (honouring retry-after), then back to the queue;
  * - authentication/permission → back to the queue and the worker stops (the key is the problem, not the item).
  * Whatever happens, an item never stays leased without a fail: an unexpected error gives it back to the queue.
+ * Codex provider (Pedro, 2026-12-08): technical failures (Codex timeout or error, expired login, missing binary, a limit
+ * with no fallback, this worker's own crash) go back to the queue with fail mode `free`: no attempt of the person is used.
+ * Only a bad model answer (no JSON after Codex's retry, the server's checks rejecting it) counts.
  */
 /** Local safety net only: the server's limit (3 attempts) normally ends things first. */
 export const MAX_MODEL_CALLS = 6;
@@ -39,7 +42,9 @@ export type ProcessOutcome =
   | { state: "done"; attempts: number }
   | { state: "rejected"; attempts: number }
   | { state: "failed"; reason: string; attempts: number }
-  | { state: "gone"; attempts: number };
+  | { state: "gone"; attempts: number }
+  /** Codex provider · a technical failure: back to the queue, no attempt used. */
+  | { state: "requeued"; reason: string; attempts: number };
 
 export class FatalWorkerError extends Error {}
 
@@ -99,6 +104,8 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
 
   /** The verifier step: precheck on the server, then (if it passed) one Haiku call, its usage recorded as "VERIFY". */
   const verify = async (contract: unknown): Promise<Verification | undefined> => {
+    // Codex provider · the verifier is a Claude API call: skipped when the item does not allow it (consent, € cap).
+    if (item.providers && !item.providers.includes("anthropic")) return { status: "skipped" };
     if (!deps.verifier || !model.verify) return deps.verifier === false ? { status: "skipped" } : undefined;
     let pre;
     try {
@@ -133,6 +140,14 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
     const messages: BetaMessageParam[] = [{ role: "user", content: [{ type: "text", text: userPayload(kind, item) }] }];
     const base = deps.maxTokens?.(kind);
     let maxTokens: number | undefined;
+    // M3 · extends the lease between the runs of one call (Codex retry, Claude fallback); false = stop, spend nothing.
+    const heartbeat = async () => {
+      try {
+        return (await api.extend(queue, item.id)).status === 200;
+      } catch {
+        return false;
+      }
+    };
 
     for (let n = 1; n <= MAX_MODEL_CALLS; n++) {
       // Heartbeat: the lease is ours for 30 more minutes, or the item is gone and nothing is spent.
@@ -154,9 +169,34 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
       let reply: Awaited<ReturnType<ModelClient["run"]>> | null = null;
       for (let i = 0; ; i++) {
         try {
-          reply = await model.run({ kind, system, messages, maxTokens });
+          reply = await model.run({ kind, system, messages, maxTokens, providers: item.providers, heartbeat });
           break;
         } catch (e) {
+          // Codex provider: runs made before this error (a Codex attempt before a Claude API error, or Codex-only runs)
+          // are recorded first, at their own outcome (0 €, but every call counts).
+          const prior = priorCallsOf(e);
+          if (prior.length && (await record(prior.map((c): CallUsage => ({ ...c, attempt: n, call: seq++, outcome: c.outcome ?? "error" })))) === "gone") {
+            concluded = true;
+            log(`${queue} ${item.id} no longer leased, stopping`);
+            return { state: "gone", attempts: n };
+          }
+          if (e instanceof LeaseLostError) {
+            concluded = true;
+            log(`${queue} ${item.id} lease not extended between runs, stopping`);
+            return { state: "gone", attempts: n };
+          }
+          if (e instanceof ItemFailedError) {
+            // R2-M1 · Codex failed on THIS item (its probe still works): one normal attempt, the server says whether to go on.
+            log(`${queue} ${item.id} failed on Codex (${e.reason}), one attempt used`);
+            const r = await fail(e.reason, { retry: true });
+            return r.state === "FAILED" ? { state: "failed", reason: e.reason, attempts: n } : { state: "requeued", reason: e.reason, attempts: n };
+          }
+          if (e instanceof ProviderUnavailableError) {
+            // Technical (Codex timeout/error, login, binary, limit with no fallback, paused): back to the queue, free.
+            log(`${queue} ${item.id} no provider available (${e.reason}), back to the queue (no attempt used)`);
+            await fail(e.reason, { retry: true, free: true });
+            return { state: "requeued", reason: e.reason, attempts: n };
+          }
           if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
             await fail(`api_${e.status}`, { retry: true });
             throw new FatalWorkerError(`provider rejected the key (${e.status}); the worker stops`);
@@ -179,7 +219,7 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
         message.stop_reason === "refusal" ? "refusal" : message.stop_reason === "max_tokens" ? "max_tokens" : !json ? "rejected" : json.injectionSuspected === true ? "injection" : "ok";
       // Earlier runs of the same request were models that declined before a fallback.
       // R3-I2 · `call` counts every billed run of THIS claim (attempts and fallback runs): token + call is the key.
-      const calls = reply!.calls.map((c: CallTokens, i, all): CallUsage => ({ ...c, attempt: n, call: seq++, outcome: i < all.length - 1 ? "refusal" : outcome }));
+      const calls = reply!.calls.map((c: CallTokens, i, all): CallUsage => ({ ...c, attempt: n, call: seq++, outcome: c.outcome ?? (i < all.length - 1 ? "refusal" : outcome) }));
       if ((await record(calls)) === "gone") {
         concluded = true;
         log(`${queue} ${item.id} no longer leased, stopping`);
@@ -229,6 +269,7 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
     return { state: "failed", reason: "local_call_limit", attempts: MAX_MODEL_CALLS };
   } finally {
     // Never leave an item leased: anything unexpected (our server unreachable, a bug) gives it back to the queue.
-    if (!concluded) await api.fail(queue, item.id, "worker_error", { retry: true }).catch(() => undefined);
+    // Codex provider: our own crash is technical, so it uses no attempt (the server caps the free retries).
+    if (!concluded) await api.fail(queue, item.id, "worker_error", { retry: true, free: true }).catch(() => undefined);
   }
 }

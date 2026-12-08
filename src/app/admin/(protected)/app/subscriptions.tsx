@@ -31,13 +31,13 @@ const contrast: Partial<Record<Tone, string>> = {
   success: "text-green-800 dark:text-green-300", warning: "text-amber-900 dark:text-amber-300",
 };
 
-export async function AppSubscriptions({ params, canViewSupport, canViewAccounts }: { params: SubscriptionsParams; canViewSupport: boolean; canViewAccounts: boolean }) {
+export async function AppSubscriptions({ params, canViewSupport, canViewAccounts, canConfigure = false }: { params: SubscriptionsParams; canViewSupport: boolean; canViewAccounts: boolean; canConfigure?: boolean }) {
   const data = await readAppSubscriptions(params);
   const { filters } = data;
   return (
     <div lang="pt-PT" className="flex min-w-0 flex-col gap-4">
       <PageHeader title="Subscrições e pagamentos" description="Estado vindo do Stripe (webhook). PRO oferecido, trials e acessos de teste não aparecem aqui." />
-      <AppTabs current="subscriptions" canViewSupport={canViewSupport} canViewAccounts={canViewAccounts} canViewSubscriptions />
+      <AppTabs current="subscriptions" canViewSupport={canViewSupport} canViewAccounts={canViewAccounts} canViewSubscriptions canConfigure={canConfigure} />
       <nav aria-label="Filas de subscrições" className="flex flex-wrap gap-2">
         {(Object.keys(subscriptionViews) as SubscriptionView[]).map((v) => (
           <Button key={v} asChild variant={v === filters.view ? "default" : "outline"} size="sm" className="min-h-10">

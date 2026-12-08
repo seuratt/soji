@@ -8,25 +8,16 @@ import { KpiCard } from "@/components/admin/kpi-card";
 import { SectionCard } from "@/components/admin/section-card";
 import { StatusPill } from "@/components/admin/status-pill";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { getAppSettings, readRetiredUiSwitch } from "@/lib/app/settings";
+import { getAppSettings } from "@/lib/app/settings";
 import { aiSpend } from "@/lib/app/ai/cost";
 import { AI_PRICES, eurPerUsd } from "@/lib/app/ai/pricing";
 import { appAdminStats } from "@/lib/app/admin-stats";
 import { gamificationAdminStats } from "@/lib/app/gamification/admin-stats";
-import { saveAppSettings, setAppMaintenance } from "../../app-actions";
-import { convertLegacyTestPlansAction } from "../../subscriber-actions";
-import { countLegacyTestPlans } from "@/lib/app/pro-grant";
 import { readMaintenance } from "@/lib/app/maintenance";
-import { ConfirmSubmit } from "@/components/admin/confirm-submit";
-import { plusCapacity } from "@/lib/app/plus";
 import { AppTabs } from "./app-tabs";
-import { CutoverCard } from "./cutover-card";
-import { TechJobsCard } from "./tech-jobs-card";
-import { JobMatchCard } from "./job-match-card";
-import { PilotIntakeControl } from "./support/pilot-intake-control";
+import { JobsTab } from "./jobs-tab";
+import { ConfigTab } from "./config-tab";
+import { AiRequestsCard } from "./ai-requests-card";
 import { AppAccounts } from "./accounts";
 import { SupportInbox } from "./support/inbox";
 import { AppSubscriptions } from "./subscriptions";
@@ -45,20 +36,19 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
   const { actor } = await requireAppAdmin("accounts:manage", "support:operate", "billing:read", "pilot:admin");
   const canBilling = actor.capabilities.has("billing:read");
   if (params.tab === "subscriptions") {
-    return <AppSubscriptions params={params} canViewSupport={actor.capabilities.has("support:operate")} canViewAccounts={actor.capabilities.has("accounts:manage")} />;
+    return <AppSubscriptions params={params} canViewSupport={actor.capabilities.has("support:operate")} canViewAccounts={actor.capabilities.has("accounts:manage")} canConfigure={actor.capabilities.has("pilot:admin")} />;
   }
   const canManage = actor.capabilities.has("accounts:manage");
   const canSupport = actor.capabilities.has("support:operate");
   const canConfigure = actor.capabilities.has("pilot:admin");
   const query = parseAccountsParams({ q: params.q }).q;
   if (canManage && query) redirect(accountsHref({ q: query }));
+  const tab = params.tab === "jobs" && canConfigure ? "jobs" : params.tab === "config" && canConfigure ? "config" : "overview";
   const days = parsePeriod(params.days, 28);
-  const maintenance = canConfigure ? await readMaintenance(0) : null;
-  const legacyTestPlans = canConfigure ? await countLegacyTestPlans() : 0;
-  const mxMessage = { on: "Manutenção ligada. Este browser continua a ver a App para verificares antes de reabrir.", off: "Manutenção desligada: a App e a Academy voltaram ao normal.", invalid: "Indica entre 5 e 720 minutos." }[String(params.mx ?? "")];
-  const showMetrics = canSupport || canConfigure;
-  const [settings, s, plusCap, metrics] = await Promise.all([getAppSettings(), appAdminStats(), plusCapacity(), showMetrics ? readSupportMetrics(days) : null]);
-  const retiredUi = await readRetiredUiSwitch();
+  const showMetrics = tab === "overview" && (canSupport || canConfigure);
+  const [settings, s, metrics, maintenance] = await Promise.all([
+    getAppSettings(), tab === "overview" ? appAdminStats() : null, showMetrics ? readSupportMetrics(days) : null, canConfigure ? readMaintenance(0) : null,
+  ]);
   const h = (v: number | null) => (v == null ? "—" : `${v} h`);
   return (
     <div className="flex flex-col gap-6">
@@ -67,51 +57,39 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
         description="Subscription app at /app. Money figures come from Stripe webhook events (none until billing is live)."
         actions={
           <>
-            {canConfigure && <Link href="/admin/app/weekly" className="text-sm underline">Weekly Market Match queue</Link>}
-            {canManage && <Link href="/admin/app/pro-list" className="text-sm underline">SOJI Pro founder list</Link>}
+            {canConfigure && <Button asChild variant="outline" size="sm"><Link href="/admin/app/weekly" prefetch={false}>Weekly Market Match queue</Link></Button>}
+            {canManage && <Button asChild variant="outline" size="sm"><Link href="/admin/app/pro-list" prefetch={false}>SOJI Pro founder list</Link></Button>}
             <StatusPill tone={settings.enabled ? "success" : "neutral"}>{settings.enabled ? "App on" : "App off (404 for the public)"}</StatusPill>
           </>
         }
       />
 
-      {(canSupport || canManage || canBilling) && <AppTabs current="overview" canViewSupport={canSupport} canViewAccounts={canManage} canViewSubscriptions={canBilling} />}
+      <AppTabs current={tab} canViewSupport={canSupport} canViewAccounts={canManage} canViewSubscriptions={canBilling} canConfigure={canConfigure} />
 
-      {maintenance && <section id="maintenance" lang="pt-PT" className="scroll-mt-24"><SectionCard title="Manutenção da App e da Academy"
-        description="Para o corte para o Supabase ou uma reversão. Páginas, ações e APIs da App e da Academy respondem «Voltamos por volta das…» (503); os eventos Stripe da App esperam e o Stripe repete-os depois. O site público não muda."
-        action={<StatusPill tone={maintenance.on ? "warning" : "success"} className={maintenance.on ? "text-amber-900 dark:text-amber-300" : "text-green-800 dark:text-green-300"}>{maintenance.on ? "Em manutenção" : "Normal"}</StatusPill>}>
-        {mxMessage && <p role="status" className="mb-3 text-sm font-medium">{mxMessage}</p>}
-        {maintenance.on ? <form action={setAppMaintenance} className="grid gap-2">
-          <input type="hidden" name="mode" value="off" />
-          <p className="text-sm">Regresso anunciado: {maintenance.until ? new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Lisbon" }).format(maintenance.until) : "sem hora"}.</p>
-          <ConfirmSubmit message="Reabrir a App e a Academy a toda a gente?">Terminar manutenção</ConfirmSubmit>
-        </form> : <form action={setAppMaintenance} className="flex flex-wrap items-end gap-2">
-          <input type="hidden" name="mode" value="on" />
-          <label className="grid gap-1.5 text-sm font-medium">Duração anunciada (minutos)
-            <Input name="minutes" type="number" min={5} max={720} defaultValue={60} className="w-32" />
-          </label>
-          <ConfirmSubmit message="Pôr a App e a Academy em manutenção agora? As pessoas deixam de as poder usar até terminares." variant="destructive">Ligar manutenção</ConfirmSubmit>
-        </form>}
-      </SectionCard></section>}
+      {maintenance?.on && tab !== "config" && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
+        A App e a Academy estão em manutenção. <Link href="/admin/app?tab=config#maintenance" prefetch={false} className="underline underline-offset-4">Terminar em Configuração</Link>
+      </p>}
 
-      {maintenance && <CutoverCard maintenanceOn={maintenance.on} fresh={params.cutover !== undefined} />}
+      {tab === "jobs" && <JobsTab section={typeof params.section === "string" ? params.section : undefined} />}
+      {tab === "config" && <ConfigTab params={params} />}
 
-      {canConfigure && <TechJobsCard />}
-      {canConfigure && <JobMatchCard />}
+      {tab === "overview" && s && <>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard label="Seats in use" value={`${s.seatsUsed} / ${settings.seatCap}`} icon={<Users />} info="Trial, paying, pending checkout, offered PRO and invitations that still hold an offer, against the seat cap (spec §9.7, APP-136)." progress={settings.seatCap ? (s.seatsUsed / settings.seatCap) * 100 : 0} />
+        <KpiCard label="Received, last 30 days" value={eur(s.revenue30Cents)} icon={<CreditCard />} footer={`${s.payments30} payments · from SubEvent PAID`} />
+        <KpiCard label="Trials started, 7 days" value={s.trials7} icon={<UserPlus />} />
+        <KpiCard label="Cancellations, 30 days" value={s.cancels30} icon={<LogOut />} />
+        <KpiCard label="App accounts" value={s.appAccounts} icon={<Users />} footer={`${s.onboarded} finished onboarding`} />
+        <KpiCard label="Waiting list" value={s.waitlist} icon={<Hourglass />} />
+        <KpiCard label="Active / past due" value={`${s.plans.ACTIVE} / ${s.plans.PAST_DUE}`} icon={<ListChecks />} footer={`Ending at period end: ${s.plans.CANCELED_UNTIL_END}`} />
+        <KpiCard label="Free accounts" value={s.plans.FREE} icon={<Users />} footer={`Includes Academy-only accounts · ${s.offered} with offered PRO (not paying)`} />
+      </div>
 
-      {canConfigure && (legacyTestPlans > 0 || params.legacy !== undefined) && <section id="legacy-test-plans" lang="pt-PT" className="scroll-mt-24">
-        <SectionCard title="Planos de teste antigos" description="Contas com plano ativo sem subscrição Stripe, criadas pelo antigo «plano de teste». Contavam como pagantes. Passam a PRO oferecido (origem teste) com a mesma data de fim.">
-          {params.legacy !== undefined && <p role="status" className="mb-3 text-sm font-medium">{`Convertidas: ${params.legacy}.`}</p>}
-          {legacyTestPlans > 0 ? <form action={convertLegacyTestPlansAction} className="flex flex-wrap items-center gap-3">
-            <p className="text-sm">{legacyTestPlans === 1 ? "1 conta por converter." : `${legacyTestPlans} contas por converter.`}</p>
-            <ConfirmSubmit message="Converter estas contas para PRO oferecido (origem teste), mantendo a data de fim?">Converter para PRO oferecido</ConfirmSubmit>
-          </form> : <p className="text-sm text-muted-foreground">Nenhuma conta por converter.</p>}
-        </SectionCard>
-      </section>}
-
-      {canConfigure && <SectionCard title="Entradas do piloto" description="Dois interruptores independentes. Nenhum fecha conversas, contas ou sessões que já existem.">
-        <PilotIntakeControl which="support" open={settings.supportPilotIntakeOpen} />
-        <PilotIntakeControl which="admissions" open={settings.appAdmissionsOpen} />
-      </SectionCard>}
+        <Attention items={[
+          settings.publicLaunch && (!settings.enabled || !settings.appAdmissionsOpen) ? { text: "Lançamento público gravado como ligado mas invisível (App ou admissões desligadas).", href: "/admin/app?tab=config" } : null,
+          s.plans.PAST_DUE > 0 ? { text: `${s.plans.PAST_DUE} subscrições com pagamento em atraso.`, href: "/admin/app?tab=subscriptions" } : null,
+          metrics?.available && metrics.backlog.unanswered > 0 ? { text: `${metrics.backlog.unanswered} pedidos de suporte sem resposta.`, href: inboxHref() } : null,
+        ]} />
 
       {metrics && <section id="support-metrics" aria-labelledby="support-metrics-title" lang="pt-PT" className="grid scroll-mt-24 gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -157,212 +135,42 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
         </>}
       </section>}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Seats in use" value={`${s.seatsUsed} / ${settings.seatCap}`} icon={<Users />} info="Trial, paying, pending checkout, offered PRO and invitations that still hold an offer, against the seat cap (spec §9.7, APP-136)." progress={settings.seatCap ? (s.seatsUsed / settings.seatCap) * 100 : 0} />
-        <KpiCard label="Received, last 30 days" value={eur(s.revenue30Cents)} icon={<CreditCard />} footer={`${s.payments30} payments · from SubEvent PAID`} />
-        <KpiCard label="Trials started, 7 days" value={s.trials7} icon={<UserPlus />} />
-        <KpiCard label="Cancellations, 30 days" value={s.cancels30} icon={<LogOut />} />
-        <KpiCard label="App accounts" value={s.appAccounts} icon={<Users />} footer={`${s.onboarded} finished onboarding`} />
-        <KpiCard label="Waiting list" value={s.waitlist} icon={<Hourglass />} />
-        <KpiCard label="Active / past due" value={`${s.plans.ACTIVE} / ${s.plans.PAST_DUE}`} icon={<ListChecks />} footer={`Ending at period end: ${s.plans.CANCELED_UNTIL_END}`} />
-        <KpiCard label="Free accounts" value={s.plans.FREE} icon={<Users />} footer={`Includes Academy-only accounts · ${s.offered} with offered PRO (not paying)`} />
-      </div>
+        {(canConfigure || canManage) && <AiRequestsCard canOpenAccounts={canManage} />}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {canConfigure && <SectionCard title="Switches" description="Turning the app on opens /app to everyone. Only with the owner's decision (spec §6).">
-          <form action={saveAppSettings} className="grid gap-4">
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>App enabled</b>
-                <span className="block text-muted-foreground">Off: /app answers 404 (a signed-in admin still sees it).</span>
-              </span>
-              <Switch name="enabled" defaultChecked={settings.enabled} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>Public launch on the site</b>
-                <span className="block text-muted-foreground">
-                  On: /pro drops the founder list (e-mail form, seat counter, founder groups) and shows &quot;Sign in&quot; and &quot;Create account&quot;; the home band, header, announcement bar and the Apply popup advertise the App, and new accounts pay the normal price (founders keep theirs with the same e-mail). Effective only while &quot;App enabled&quot; is on AND App admissions are open (otherwise the waitlist stays). Sends no e-mail. Turn on at the opening, with the owner&apos;s decision.
-                </span>
-                {settings.publicLaunch && (!settings.enabled || !settings.appAdmissionsOpen) && (
-                  <span className="block font-medium text-amber-900 dark:text-amber-300">
-                    Saved as on, but not visible: {[!settings.enabled && "App enabled is off", !settings.appAdmissionsOpen && "App admissions are paused"].filter(Boolean).join(" and ")}. The site keeps the waitlist.
-                  </span>
-                )}
-              </span>
-              <Switch name="publicLaunch" defaultChecked={settings.publicLaunch} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>Sign-up open</b>
-                <span className="block text-muted-foreground">Off: new trials go to the waiting list.</span>
-              </span>
-              <Switch name="signupOpen" defaultChecked={settings.signupOpen} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>CV AI (review + other language)</b>
-                <span className="block text-muted-foreground">Off: the buttons say &quot;coming soon&quot; and no request is queued. Turn on only with the CV AI routine tested and the privacy text approved.</span>
-              </span>
-              <Switch name="cvAiEnabled" defaultChecked={settings.cvAiEnabled} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>AI preparation per role (CV + message)</b>
-                <span className="block text-muted-foreground">Off: the job panel hides the button and no request runs. Needs the AI worker running (or, in Needs ANTHROPIC_API_KEY on the host and the privacy text naming Anthropic. Pro 10/week, trial 1, shared with CV AI.quot;appNeeds ANTHROPIC_API_KEY on the host and the privacy text naming Anthropic. Pro 10/week, trial 1, shared with CV AI.quot; mode below, ANTHROPIC_API_KEY on this host) and the privacy text naming Anthropic. Pro 10/week, trial 1, shared with CV AI.</span>
-              </span>
-              <Switch name="jobPrepEnabled" defaultChecked={settings.jobPrepEnabled} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>AI consent naming OpenAI (Codex)</b>
-                <span className="block text-muted-foreground">Off (default): the consent texts, their versions and the privacy notice stay as today (Anthropic only) and every AI item runs on the Claude API. On: the job-prep and CV AI consents name Anthropic and OpenAI (new versions 2026-12-08, everyone is asked again), the privacy notice names OpenAI, and items with the new consent may run on Codex. Turn on together with AI_PROVIDER=codex on the worker, after the Codex login.</span>
-              </span>
-              <Switch name="aiCodexConsent" defaultChecked={settings.aiCodexConsent} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>Payments (Stripe checkout + portal)</b>
-                <span className="block text-muted-foreground">Off: the Plan page says &quot;payments open soon&quot;. On: real charges with the live SOJI Pro product. Turn on only with VAT/invoicing and the legal texts settled.</span>
-              </span>
-              <Switch name="billingEnabled" defaultChecked={settings.billingEnabled} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>Platform status pilot (Outlier, Mercor, micro1)</b>
-                <span className="block text-muted-foreground">Closed weekly questions in the app; results only with 5+ answers a week. Turn on when there are users to answer.</span>
-              </span>
-              <Switch name="pulseEnabled" defaultChecked={settings.pulseEnabled} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>Interview simulator</b>
-                <span className="block text-muted-foreground">Needs the interview routine running (soji-interview-agent). Pro: 3 a week.</span>
-              </span>
-              <Switch name="interviewEnabled" defaultChecked={settings.interviewEnabled} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>Public expert profiles</b>
-                <span className="block text-muted-foreground">Opt-in profiles at /p/(name). Turn on when there are paying subscribers.</span>
-              </span>
-              <Switch name="publicProfileEnabled" defaultChecked={settings.publicProfileEnabled} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>Pro+ plan (human review)</b>
-                <span className="block text-muted-foreground">Shows Pro+ on the Plan page. Needs payments on, the Stripe price and your monthly review capacity.</span>
-              </span>
-              <Switch name="plusEnabled" defaultChecked={settings.plusEnabled} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>One-off packs</b>
-                <span className="block text-muted-foreground">Interview, CV review, extra Market Match and human review packs. Needs payments on and the Stripe prices.</span>
-              </span>
-              <Switch name="packsEnabled" defaultChecked={settings.packsEnabled} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>Free-week e-mails + founder 3-day window</b>
-                <span className="block text-muted-foreground">E-mails 2 days before the free week ends and on days 7–10. Founders who do not pay within 3 days lose the seat (it is never given to anyone else). Off: no e-mails and founders keep their price.</span>
-              </span>
-              <Switch name="trialEmailsEnabled" defaultChecked={settings.trialEmailsEnabled} />
-            </label>
-            <div className="grid gap-1.5">
-              <Label htmlFor="seatCap">Seat cap (while the weekly Market Match runs on the Claude routine)</Label>
-              <Input id="seatCap" name="seatCap" type="number" min={0} defaultValue={settings.seatCap} className="max-w-32" />
-            </div>
-            <div className="grid gap-1 text-sm">
-              <b>App redesign v2</b>
-              <span className="text-muted-foreground">
-                v2 is the only App UI (APP-539). The old switch is ignored. Stored: app_v2 = {retiredUi.appV2 ?? "nothing stored"}, app_v2_preview ={" "}
-                {retiredUi.appV2Preview == null ? "nothing stored" : `${retiredUi.appV2Preview.split(",").filter((x) => x.trim()).length} e-mail(s)`}.
-              </span>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="gamification">Gamification: streak, weekly goal, XP, missions, Progresso (APP-554)</Label>
-              <select id="gamification" name="gamification" defaultValue={settings.gamification} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
-                <option value="off">Off: the App looks as before</option>
-                <option value="preview">Preview: only the e-mails below</option>
-                <option value="on">On: everyone on v2</option>
-              </select>
-              <Label htmlFor="gamificationPreview" className="mt-2">Gamification preview e-mails (comma separated)</Label>
-              <Input id="gamificationPreview" name="gamificationPreview" defaultValue={settings.gamificationPreview.join(", ")} placeholder="you@example.com" />
-            </div>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>Full-week chest: 1 extra AI preparation</b>
-                <span className="block text-muted-foreground">At most once a week, paid plans only, logged. Leave off until billing and AI preparations are live.</span>
-              </span>
-              <Switch name="gamificationChestReward" defaultChecked={settings.gamificationChestReward} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>Anonymous comparison (k ≥ 20)</b>
-                <span className="block text-muted-foreground">&quot;People with a profile like yours…&quot; on Progresso. Review the privacy text (legal draft §B) before turning it on.</span>
-              </span>
-              <Switch name="gamificationPeers" defaultChecked={settings.gamificationPeers} />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span>
-                <b>Invites: 1 free month per paying friend (app_invites)</b>
-                <span className="block text-muted-foreground">Own switch, independent of the gamification. On: &quot;Convidar amigos&quot; in the account menu, a closable card on Hoje and the page /app/referrals. The inviter gets 1 free month when the friend&apos;s first invoice is paid (max 3 a month, same IP/device never, refund or dispute within 14 days voids an unused month). With payments off the page only says invites start at launch. Off: nothing shows and nothing is recorded.</span>
-              </span>
-              <Switch name="appInvites" defaultChecked={settings.appInvites} />
-            </label>
-            <div className="grid gap-1.5">
-              <Label htmlFor="plusCapacity">Pro+ human reviews you can do per month</Label>
-              <Input id="plusCapacity" name="plusCapacity" type="number" min={0} max={1000} defaultValue={plusCap} className="max-w-32" />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="aiDailyAlertEur">AI spend: e-mail me when one day passes (€, 0 = never)</Label>
-              <Input id="aiDailyAlertEur" name="aiDailyAlertEur" inputMode="decimal" defaultValue={String(settings.aiDailyAlertEur)} className="max-w-32" />
-              <Label htmlFor="aiMonthlyCapEur" className="mt-2">AI spend: monthly cap (€, 0 = no cap)</Label>
-              <Input id="aiMonthlyCapEur" name="aiMonthlyCapEur" inputMode="decimal" defaultValue={String(settings.aiMonthlyCapEur)} className="max-w-32" />
-              <span className="text-sm text-muted-foreground">At the cap the worker gets no work and new requests say the AI is paused; nobody&apos;s allowance is used.</span>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="aiExecutor">Who runs AI job preparations</Label>
-              <select id="aiExecutor" name="aiExecutor" defaultValue={settings.aiExecutor} className="max-w-72 rounded-md border bg-background px-2 py-1.5 text-sm">
-                <option value="worker">Worker on the VPS (or the routine), via the agent API</option>
-                <option value="app">This web app (needs ANTHROPIC_API_KEY on the host)</option>
-              </select>
-              <span className="text-sm text-muted-foreground">Only one runs. CV AI always goes through the agent API. The cap and the spend record apply to both.</span>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="aiSoftFlagsMode">Unknown company names in AI text</Label>
-              <select id="aiSoftFlagsMode" name="aiSoftFlagsMode" defaultValue={settings.aiSoftFlagsMode} className="max-w-72 rounded-md border bg-background px-2 py-1.5 text-sm">
-                <option value="soft">Accept and ask the person to confirm (default)</option>
-                <option value="hard">Reject the answer (the worker tries again)</option>
-              </select>
-              <span className="text-sm text-muted-foreground">Soft: the review marks each name the checker could not find in the CV and asks the person (Está certo / Editar); nothing is blocked.</span>
-            </div>
-            <Button type="submit" className="justify-self-start">
-              Save
-            </Button>
-          </form>
-        </SectionCard>}
-
-        <AiSpendCard capEur={settings.aiMonthlyCapEur} alertEur={settings.aiDailyAlertEur} />
-        {settings.gamification !== "off" && <GamificationStats />}
-        <SectionCard title="Why people cancel" description="From the 2-click cancel dialog (APP-043).">
-          {s.reasons.length ? (
-            <ul className="grid gap-2 text-sm">
-              {s.reasons.map((r) => (
-                <li key={r.reason} className="flex justify-between">
-                  <span>{r.reason}</span>
-                  <span className="tabular-nums">{r.n}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">No cancellations yet.</p>
-          )}
-        </SectionCard>
-      </div>
-
+        <div className="grid gap-4 lg:grid-cols-2">
+          <AiSpendCard capEur={settings.aiMonthlyCapEur} alertEur={settings.aiDailyAlertEur} />
+          <SectionCard title="Why people cancel" description="From the 2-click cancel dialog (APP-043).">
+            {s.reasons.length ? (
+              <ul className="grid gap-2 text-sm">
+                {s.reasons.map((r) => (
+                  <li key={r.reason} className="flex justify-between">
+                    <span>{r.reason}</span>
+                    <span className="tabular-nums">{r.n}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">No cancellations yet.</p>
+            )}
+          </SectionCard>
+          {settings.gamification !== "off" && <GamificationStats />}
+        </div>
+      </>}
     </div>
+  );
+}
+
+/** Short list of things that need the owner now; hidden when there is nothing. */
+function Attention({ items }: { items: ({ text: string; href: string } | null)[] }) {
+  const list = items.filter((i): i is { text: string; href: string } => i !== null);
+  if (!list.length) return null;
+  return (
+    <section aria-labelledby="attention-title" lang="pt-PT" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-800 dark:bg-amber-950">
+      <h2 id="attention-title" className="font-semibold text-amber-900 dark:text-amber-300">Precisa de atenção</h2>
+      <ul className="mt-1 grid gap-1">
+        {list.map((i) => <li key={i.text}><Link href={i.href} prefetch={false} className="text-amber-900 underline-offset-4 hover:underline dark:text-amber-300">{i.text}</Link></li>)}
+      </ul>
+    </section>
   );
 }
 

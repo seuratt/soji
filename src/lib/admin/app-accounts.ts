@@ -99,7 +99,7 @@ export async function readAppAccounts(params: AccountsParams) {
   const intake = canReadInvitations && await isAppAdmissionsOpen();
   const now = new Date();
   const where = accountsWhere(filters, now, canReadInvitations);
-  const common = { canViewDisabled, canViewSupport: actor.capabilities.has("support:operate"), canViewSubscriptions: actor.capabilities.has("billing:read"), canReadInvitations, intake };
+  const common = { canViewDisabled, canViewSupport: actor.capabilities.has("support:operate"), canViewSubscriptions: actor.capabilities.has("billing:read"), canConfigure: actor.capabilities.has("pilot:admin"), canReadInvitations, intake };
   const q = filters.q.replace(/[\\%_]/g, c => `\\${c}`);
   const inviteWhere: Prisma.AppInvitationWhereInput = {
     AND: [

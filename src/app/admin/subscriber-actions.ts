@@ -155,5 +155,5 @@ export async function convertLegacyTestPlansAction() {
     recordAppAdminAudit(tx, access, { targetId: accountId, action: "TEST_ACCESS", reason: "LEGACY_TEST_PLAN_CONVERTED", field: `until ${endsAt.toISOString().slice(0, 16)}Z` }));
   await afterAuditedWrite();
   revalidatePath("/admin/app");
-  redirect(`/admin/app?legacy=${result.converted}#legacy-test-plans`);
+  redirect(`/admin/app?tab=config&legacy=${result.converted}#legacy-test-plans`);
 }

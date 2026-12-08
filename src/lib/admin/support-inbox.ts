@@ -127,7 +127,7 @@ export async function readSupportInbox(params: InboxParams) {
     total, pages, filters: { ...filters, page }, ticket, account, external, deliveries, rows,
     requested: typeof params.ticket === "string" && !!params.ticket,
     assignable: assignable.map(option), staff: [...assignable, ...historical].map(option),
-    operatorId: actor.id, writable, canViewAccounts: actor.capabilities.has("accounts:manage"), canViewSubscriptions: actor.capabilities.has("billing:read"),
+    operatorId: actor.id, writable, canViewAccounts: actor.capabilities.has("accounts:manage"), canViewSubscriptions: actor.capabilities.has("billing:read"), canConfigure: actor.capabilities.has("pilot:admin"),
     accountsReturn: actor.capabilities.has("accounts:manage") ? parseAccountsReturn(params.accountsReturn) : undefined,
   };
 }

@@ -3,8 +3,9 @@ import { accountsHref } from "@/lib/admin/app-accounts-config";
 import { inboxHref } from "@/lib/admin/support-inbox-config";
 import { cn } from "@/lib/utils";
 
-export function AppTabs({ current, canViewSupport, canViewAccounts, canViewSubscriptions = false }: {
-  current: "overview" | "support" | "accounts" | "subscriptions";
+export function AppTabs({ current, canViewSupport, canViewAccounts, canViewSubscriptions = false, canConfigure = false }: {
+  current: "overview" | "jobs" | "config" | "support" | "accounts" | "subscriptions";
+  canConfigure?: boolean;
   canViewSupport: boolean;
   canViewAccounts: boolean;
   canViewSubscriptions?: boolean;
@@ -13,6 +14,8 @@ export function AppTabs({ current, canViewSupport, canViewAccounts, canViewSubsc
     <nav aria-label="SOJI App" className="flex flex-wrap gap-2 border-b">
       {[
         { id: "overview", href: "/admin/app", label: "Visão geral", visible: true },
+        { id: "jobs", href: "/admin/app?tab=jobs", label: "Vagas", visible: canConfigure },
+        { id: "config", href: "/admin/app?tab=config", label: "Configuração", visible: canConfigure },
         { id: "support", href: inboxHref(), label: "Suporte", visible: canViewSupport },
         { id: "accounts", href: accountsHref(), label: "Contas", visible: canViewAccounts },
         { id: "subscriptions", href: "/admin/app?tab=subscriptions", label: "Subscrições", visible: canViewSubscriptions },

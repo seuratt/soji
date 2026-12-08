@@ -227,7 +227,7 @@ export async function SupportInbox({ params }: { params: InboxParams }) {
   return (
     <div lang="pt-PT" className="flex min-w-0 flex-col gap-4">
       <PageHeader title="Suporte" description="Pedidos de ajuda na SOJI App." actions={<Link href="/admin/app/incidents" prefetch={false} className="text-sm underline underline-offset-4">Incidentes</Link>} />
-      <AppTabs current="support" canViewSupport canViewAccounts={data.canViewAccounts} canViewSubscriptions={data.canViewSubscriptions} />
+      <AppTabs current="support" canViewSupport canViewAccounts={data.canViewAccounts} canViewSubscriptions={data.canViewSubscriptions} canConfigure={data.canConfigure} />
       <div className={cn("grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(220px,258px)_minmax(0,1fr)]",
         ticket && "xl:grid-cols-[minmax(220px,258px)_minmax(0,1fr)_minmax(190px,224px)]")}>
         <SupportQueue data={data} />

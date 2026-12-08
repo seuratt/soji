@@ -174,7 +174,7 @@ export async function AppAccounts({ params }: { params: AccountsParams }) {
     <div lang="pt-PT" className="flex min-w-0 flex-col gap-4">
       <PageHeader title="Contas" description="Consulta identidades, acessos e convites da SOJI App."
         actions={data.intake && !disabled ? <InvitePerson back={back} /> : undefined} />
-      <AppTabs current="accounts" canViewSupport={data.canViewSupport} canViewAccounts canViewSubscriptions={data.canViewSubscriptions} />
+      <AppTabs current="accounts" canViewSupport={data.canViewSupport} canViewAccounts canViewSubscriptions={data.canViewSubscriptions} canConfigure={data.canConfigure} />
       <SectionCard title={accountScopes[filters.scope]} action={<span className="text-sm tabular-nums text-muted-foreground">
         {number.format(total)} {invites ? (total === 1 ? "convite" : "convites") : (total === 1 ? "conta" : "contas")}
       </span>}>

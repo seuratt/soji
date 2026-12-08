@@ -205,7 +205,7 @@ export async function setAppMaintenance(fd: FormData) {
   const { cookies } = await import("next/headers");
   const on = fd.get("mode") === "on";
   const minutes = Number(fd.get("minutes"));
-  if (on && (!Number.isInteger(minutes) || minutes < 5 || minutes > 720)) redirect("/admin/app?mx=invalid#maintenance");
+  if (on && (!Number.isInteger(minutes) || minutes < 5 || minutes > 720)) redirect("/admin/app?tab=config&mx=invalid#maintenance");
   const value = on ? new Date(Date.now() + minutes * 60_000).toISOString() : "";
   await prisma.$transaction(async (tx) => {
     await tx.appSetting.upsert({ where: { key: MAINTENANCE_KEY }, create: { key: MAINTENANCE_KEY, value }, update: { value } });
@@ -216,7 +216,7 @@ export async function setAppMaintenance(fd: FormData) {
   if (on) jar.set(BYPASS_COOKIE, bypassToken(value), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 12 * 3600 });
   else jar.delete(BYPASS_COOKIE);
   revalidatePath("/admin/app");
-  redirect(`/admin/app?mx=${on ? "on" : "off"}#maintenance`);
+  redirect(`/admin/app?tab=config&mx=${on ? "on" : "off"}#maintenance`);
 }
 
 /**
@@ -239,7 +239,7 @@ export async function runCutoverCopy(fd: FormData) {
     });
   });
   revalidatePath("/admin/app");
-  redirect("/admin/app?cutover=1#cutover");
+  redirect("/admin/app?tab=config&cutover=1#cutover");
 }
 
 /** "Your match with this job" card + popup line (switch job_match_card, off by default). pilot:admin only, audited. */
@@ -253,7 +253,7 @@ export async function setJobMatchSwitch(fd: FormData) {
   });
   forgetJobMatchSetting();
   revalidatePath("/admin/app");
-  redirect("/admin/app#job-match");
+  redirect("/admin/app?tab=jobs#job-match");
 }
 
 /** Tech & Startups switches (section public; soft weekly counter). pilot:admin only, audited. */
@@ -267,5 +267,5 @@ export async function setTechJobsSwitch(fd: FormData) {
     await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "TECH_JOBS_SWITCH", field: `${key}=${value}` });
   });
   revalidatePath("/admin/app");
-  redirect("/admin/app#tech-jobs");
+  redirect("/admin/app?tab=jobs#tech-jobs");
 }

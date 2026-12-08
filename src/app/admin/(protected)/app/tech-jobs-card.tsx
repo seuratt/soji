@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
 import { lisbonWeekKey } from "@/lib/tech-jobs/week";
+import { TECH_LIST } from "@/lib/tech-jobs/paths";
 import { setTechJobsSwitch } from "../../app-actions";
 
 /** Tech & Startups at a glance: crawl state, volume, clicks this week, and the two switches (spec §15). */
@@ -43,6 +44,7 @@ export async function TechJobsCard() {
         <p><span className="font-medium">Contador semanal (3 sem conta, 5 com conta):</span> {settings.limitOn ? "ligado" : "desligado"}</p>
         {toggle("limit", settings.limitOn, settings.limitOn ? "Desligar contador" : "Ligar contador", settings.limitOn ? "Desligar o contador semanal?" : "Ligar o contador? Só com os pagamentos da Pro ligados e a frase do cookie na política de privacidade.")}
       </div>
+      <p><a href={TECH_LIST} target="_blank" rel="noreferrer" className="underline underline-offset-4">Ver todas as vagas no site</a></p>
     </div>
   </SectionCard></section>;
 }

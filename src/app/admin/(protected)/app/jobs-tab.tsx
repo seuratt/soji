@@ -26,7 +26,7 @@ export async function JobsTab({ section }: { section?: string }) {
   const href = (r: JobClickRow) => (r.slug ? (r.section === "tech" ? techPath("en", r.slug) : worldPath("en", r.slug)) : null);
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <TechJobsCard />
         <WorldJobsCard clicks={{ weekKey: stats?.week ?? "", week: stats?.totals.world.week ?? 0, total: stats?.totals.world.total ?? 0, roles: stats?.totals.world.roles ?? 0, truncated: stats?.truncated ?? false }} />
       </div>
@@ -49,7 +49,7 @@ export async function JobsTab({ section }: { section?: string }) {
                     <span className="text-xs text-muted-foreground">{r.company}</span>
                   </span>;
                 } },
-                { key: "section", header: "Secção", cell: (r) => SECTION_LABEL[r.section] },
+                { key: "section", header: "Secção", hideOnCard: filter !== "all", cell: (r) => SECTION_LABEL[r.section] },
                 { key: "state", header: "Estado", cell: (r) => <StatusPill tone={r.closed ? "neutral" : "success"}>{r.closed ? "Fechada" : "Aberta"}</StatusPill> },
                 { key: "week", header: `Semana ${stats.week}`, align: "right", className: "tabular-nums", cell: (r) => r.week || "—" },
                 { key: "total", header: "Total", align: "right", className: "tabular-nums font-semibold", cell: (r) => r.total },

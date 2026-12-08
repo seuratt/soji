@@ -20,7 +20,7 @@ function Toggle({ name, title, checked, children }: { name: string; title: strin
     <label className="flex items-start justify-between gap-4 py-3 text-sm">
       <span className="min-w-0">
         <b>{title}</b>
-        {children && <span className="mt-0.5 block text-muted-foreground">{children}</span>}
+        {children && <span className="mt-0.5 block max-w-prose text-muted-foreground">{children}</span>}
       </span>
       <Switch name={name} defaultChecked={checked} className="mt-0.5 shrink-0" />
     </label>
@@ -31,8 +31,8 @@ function Toggle({ name, title, checked, children }: { name: string; title: strin
  *  missing from the submitted form would be saved as off. */
 function Group({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <fieldset className="grid rounded-lg border px-4 pb-2 pt-1">
-      <legend className="px-1 text-sm font-semibold">{title}</legend>
+    <fieldset className="grid min-w-0 rounded-lg border px-4 pb-2 pt-1">
+      <legend className="px-1 text-sm font-semibold tracking-tight">{title}</legend>
       {description && <p className="pb-1 text-xs text-muted-foreground">{description}</p>}
       <div className="grid divide-y">{children}</div>
     </fieldset>
@@ -61,7 +61,7 @@ export async function ConfigTab({ params }: { params: Record<string, string | st
             <label className="flex items-start justify-between gap-4 py-3 text-sm">
               <span className="min-w-0">
                 <b>Public launch on the site</b>
-                <span className="mt-0.5 block text-muted-foreground">
+                <span className="mt-0.5 block max-w-prose text-muted-foreground">
                   On: /pro drops the founder list (e-mail form, seat counter, founder groups) and shows &quot;Sign in&quot; and &quot;Create account&quot;; the home band, header, announcement bar and the Apply popup advertise the App, and new accounts pay the normal price (founders keep theirs with the same e-mail). Effective only while &quot;App enabled&quot; is on AND App admissions are open (otherwise the waitlist stays). Sends no e-mail. Turn on at the opening, with the owner&apos;s decision.
                 </span>
                 {settings.publicLaunch && (!settings.enabled || !settings.appAdmissionsOpen) && (

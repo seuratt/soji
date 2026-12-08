@@ -2,12 +2,13 @@ import { requireAppAdmin } from "@/lib/admin/app-access";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { accountsHref, parseAccountsParams, type AccountsParams } from "@/lib/admin/app-accounts-config";
-import { CreditCard, Hourglass, ListChecks, LogOut, UserPlus, Users } from "lucide-react";
+import { CreditCard, Hourglass, ListChecks, LogOut, TriangleAlert, UserPlus, Users } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import { KpiCard } from "@/components/admin/kpi-card";
 import { SectionCard } from "@/components/admin/section-card";
 import { StatusPill } from "@/components/admin/status-pill";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { getAppSettings } from "@/lib/app/settings";
 import { aiSpend } from "@/lib/app/ai/cost";
 import { AI_PRICES, eurPerUsd } from "@/lib/app/ai/pricing";
@@ -66,7 +67,7 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
 
       <AppTabs current={tab} canViewSupport={canSupport} canViewAccounts={canManage} canViewSubscriptions={canBilling} canConfigure={canConfigure} />
 
-      {maintenance?.on && tab !== "config" && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
+      {maintenance?.on && tab !== "config" && <p role="status" className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm font-medium">
         A App e a Academy estão em manutenção. <Link href="/admin/app?tab=config#maintenance" prefetch={false} className="underline underline-offset-4">Terminar em Configuração</Link>
       </p>}
 
@@ -74,26 +75,35 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
       {tab === "config" && <ConfigTab params={params} />}
 
       {tab === "overview" && s && <>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Seats in use" value={`${s.seatsUsed} / ${settings.seatCap}`} icon={<Users />} info="Trial, paying, pending checkout, offered PRO and invitations that still hold an offer, against the seat cap (spec §9.7, APP-136)." progress={settings.seatCap ? (s.seatsUsed / settings.seatCap) * 100 : 0} />
-        <KpiCard label="Received, last 30 days" value={eur(s.revenue30Cents)} icon={<CreditCard />} footer={`${s.payments30} payments · from SubEvent PAID`} />
-        <KpiCard label="Trials started, 7 days" value={s.trials7} icon={<UserPlus />} />
-        <KpiCard label="Cancellations, 30 days" value={s.cancels30} icon={<LogOut />} />
-        <KpiCard label="App accounts" value={s.appAccounts} icon={<Users />} footer={`${s.onboarded} finished onboarding`} />
-        <KpiCard label="Waiting list" value={s.waitlist} icon={<Hourglass />} />
-        <KpiCard label="Active / past due" value={`${s.plans.ACTIVE} / ${s.plans.PAST_DUE}`} icon={<ListChecks />} footer={`Ending at period end: ${s.plans.CANCELED_UNTIL_END}`} />
-        <KpiCard label="Free accounts" value={s.plans.FREE} icon={<Users />} footer={`Includes Academy-only accounts · ${s.offered} with offered PRO (not paying)`} />
-      </div>
-
         <Attention items={[
           settings.publicLaunch && (!settings.enabled || !settings.appAdmissionsOpen) ? { text: "Lançamento público gravado como ligado mas invisível (App ou admissões desligadas).", href: "/admin/app?tab=config" } : null,
           s.plans.PAST_DUE > 0 ? { text: `${s.plans.PAST_DUE} subscrições com pagamento em atraso.`, href: "/admin/app?tab=subscriptions" } : null,
           metrics?.available && metrics.backlog.unanswered > 0 ? { text: `${metrics.backlog.unanswered} pedidos de suporte sem resposta.`, href: inboxHref() } : null,
         ]} />
 
+        <section aria-labelledby="business-title" className="grid gap-3">
+          <SectionHeading id="business-title">Negócio</SectionHeading>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <KpiCard label="Seats in use" value={`${s.seatsUsed} / ${settings.seatCap}`} icon={<Users />} info="Trial, paying, pending checkout, offered PRO and invitations that still hold an offer, against the seat cap (spec §9.7, APP-136)." progress={settings.seatCap ? (s.seatsUsed / settings.seatCap) * 100 : 0} />
+            <KpiCard label="Received, last 30 days" value={eur(s.revenue30Cents)} icon={<CreditCard />} footer={`${s.payments30} payments · from SubEvent PAID`} />
+            <KpiCard label="Trials started, 7 days" value={s.trials7} icon={<UserPlus />} />
+            <KpiCard label="Cancellations, 30 days" value={s.cancels30} icon={<LogOut />} />
+          </div>
+          <Card className="p-0">
+            <dl className="grid grid-cols-2 xl:grid-cols-4 xl:divide-x [&>div]:px-4 [&>div]:py-3">
+              <MiniStat icon={<Users />} label="App accounts" value={s.appAccounts} note={`${s.onboarded} finished onboarding`} />
+              <MiniStat icon={<Hourglass />} label="Waiting list" value={s.waitlist} />
+              <MiniStat icon={<ListChecks />} label="Active / past due" value={`${s.plans.ACTIVE} / ${s.plans.PAST_DUE}`} note={`Ending at period end: ${s.plans.CANCELED_UNTIL_END}`} />
+              <MiniStat icon={<Users />} label="Free accounts" value={s.plans.FREE} note={`Includes Academy-only accounts · ${s.offered} with offered PRO (not paying)`} />
+            </dl>
+          </Card>
+        </section>
+
+        {(canConfigure || canManage) && <AiRequestsCard canOpenAccounts={canManage} />}
+
       {metrics && <section id="support-metrics" aria-labelledby="support-metrics-title" lang="pt-PT" className="grid scroll-mt-24 gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="support-metrics-title" className="text-lg font-semibold">Indicadores de suporte</h2>
+          <SectionHeading id="support-metrics-title">Indicadores de suporte</SectionHeading>
           <nav aria-label="Período dos indicadores" className="inline-flex rounded-lg bg-muted p-0.5 text-sm">
             {PERIODS.map((p) => <Link key={p} href={`/admin/app?days=${p}#support-metrics`} prefetch={false} aria-current={p === days ? "page" : undefined}
               className={`rounded-md px-3 py-1 font-medium ${p === days ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{p} dias</Link>)}
@@ -135,9 +145,9 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
         </>}
       </section>}
 
-        {(canConfigure || canManage) && <AiRequestsCard canOpenAccounts={canManage} />}
-
-        <div className="grid gap-4 lg:grid-cols-2">
+        <section aria-labelledby="costs-title" className="grid gap-3">
+          <SectionHeading id="costs-title">Custos e cancelamentos</SectionHeading>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
           <AiSpendCard capEur={settings.aiMonthlyCapEur} alertEur={settings.aiDailyAlertEur} />
           <SectionCard title="Why people cancel" description="From the 2-click cancel dialog (APP-043).">
             {s.reasons.length ? (
@@ -153,9 +163,26 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
               <p className="text-sm text-muted-foreground">No cancellations yet.</p>
             )}
           </SectionCard>
-          {settings.gamification !== "off" && <GamificationStats />}
-        </div>
+          </div>
+        </section>
+        {settings.gamification !== "off" && <GamificationStats />}
       </>}
+    </div>
+  );
+}
+
+/** Section title shared by every block of the overview, so the page reads as a few labelled groups. */
+function SectionHeading({ id, children }: { id: string; children: React.ReactNode }) {
+  return <h2 id={id} lang="pt-PT" className="text-base font-semibold tracking-tight">{children}</h2>;
+}
+
+/** Secondary figure in the compact strip under the main KPIs. */
+function MiniStat({ icon, label, value, note }: { icon: React.ReactNode; label: string; value: React.ReactNode; note?: string }) {
+  return (
+    <div className="grid content-start gap-0.5">
+      <dt className="flex items-center gap-1.5 text-sm text-muted-foreground [&>svg]:size-3.5">{icon}{label}</dt>
+      <dd className="text-xl font-semibold tabular-nums tracking-tight">{value}</dd>
+      {note && <dd className="text-xs text-muted-foreground">{note}</dd>}
     </div>
   );
 }
@@ -165,10 +192,10 @@ function Attention({ items }: { items: ({ text: string; href: string } | null)[]
   const list = items.filter((i): i is { text: string; href: string } => i !== null);
   if (!list.length) return null;
   return (
-    <section aria-labelledby="attention-title" lang="pt-PT" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-800 dark:bg-amber-950">
-      <h2 id="attention-title" className="font-semibold text-amber-900 dark:text-amber-300">Precisa de atenção</h2>
+    <section aria-labelledby="attention-title" lang="pt-PT" className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+      <h2 id="attention-title" className="flex items-center gap-1.5 font-semibold"><TriangleAlert aria-hidden className="size-4 text-warning" />Precisa de atenção</h2>
       <ul className="mt-1 grid gap-1">
-        {list.map((i) => <li key={i.text}><Link href={i.href} prefetch={false} className="text-amber-900 underline-offset-4 hover:underline dark:text-amber-300">{i.text}</Link></li>)}
+        {list.map((i) => <li key={i.text}><Link href={i.href} prefetch={false} className="underline underline-offset-4 decoration-foreground/30 hover:decoration-foreground">{i.text}</Link></li>)}
       </ul>
     </section>
   );

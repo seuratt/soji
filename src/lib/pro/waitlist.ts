@@ -1,4 +1,5 @@
 import { appDb, usingAppPostgres } from "@/lib/app/db";
+import { FINE, appleShell, body, esc, footer, p, pill } from "@/lib/mail/apple-layout";
 import { hashToken, newSecret } from "@/lib/academy/crypto";
 import { sendMailStrict } from "@/lib/mailer";
 import { localizedUrl } from "@/lib/seo";
@@ -114,16 +115,15 @@ export async function waitlistState(now = new Date()) {
 
 const eur = (cents: number, locale: string) => new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(cents / 100);
 
-function esc(s: string) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
-function mailHtml(paragraphs: string[], button?: { href: string; label: string }) {
-  const body = paragraphs.map((p) => `<p style="margin:0 0 14px">${esc(p)}</p>`).join("");
-  const btn = button
-    ? `<p style="margin:22px 0"><a href="${esc(button.href)}" style="display:inline-block;background:#5457e5;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${esc(button.label)}</a></p><p style="margin:0 0 14px;font-size:13px;color:#555">${esc(button.href)}</p>`
-    : "";
-  return `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:560px">${body}${btn}</div>`;
+/** Apple layout (Pedro 2026-12-08). The raw link stays visible under the button for clients that block buttons. */
+function mailHtml(paragraphs: string[], button?: { href: string; label: string }, lang = "en") {
+  const text = paragraphs.map((x, i) => p(esc(x), { mb: i === paragraphs.length - 1 ? 0 : 18 })).join("");
+  const rows = [body(text, "32px 40px 8px")];
+  if (button) {
+    rows.push(`<tr><td style="padding:28px 40px 8px">${pill(button.href, `${esc(button.label)} &rsaquo;`, { big: true })}</td></tr>`);
+    rows.push(footer([`<a href="${esc(button.href)}" style="color:${FINE}">${esc(button.href)}</a>`]));
+  }
+  return appleShell({ lang, preheader: paragraphs[1] ?? paragraphs[0] ?? "", rows });
 }
 
 async function sendConfirm(row: { id: string; email: string; locale: string }, secret: string) {
@@ -131,7 +131,7 @@ async function sendConfirm(row: { id: string; email: string; locale: string }, s
   const link = localizedUrl(row.locale, `/pro/confirm/${secret}`);
   const paras = [m.hello, m.body, m.ignore];
   try {
-    await sendMailStrict({ to: row.email, subject: m.subject, html: mailHtml(paras, { href: link, label: m.button }), text: `${paras.join("\n\n")}\n\n${link}` });
+    await sendMailStrict({ to: row.email, subject: m.subject, html: mailHtml(paras, { href: link, label: m.button }, row.locale), text: `${paras.join("\n\n")}\n\n${link}` });
     await appDb().proWaitlist.update({ where: { id: row.id }, data: { mailedAt: new Date(), mailError: null } });
     return true;
   } catch (e) {
@@ -152,7 +152,7 @@ async function sendAlready(row: { id: string; email: string; locale: string; wav
     : m.alreadyList;
   const paras = [m.hello, line, m.alreadyNext];
   try {
-    await sendMailStrict({ to: row.email, subject: m.alreadySubject, html: mailHtml(paras), text: paras.join("\n\n") });
+    await sendMailStrict({ to: row.email, subject: m.alreadySubject, html: mailHtml(paras, undefined, row.locale), text: paras.join("\n\n") });
   } catch (e) {
     console.error("pro waitlist mail failed", e instanceof Error ? e.message : e);
   }
@@ -295,7 +295,7 @@ export async function startLink(acc: { id: string; email: string; locale: string
   const paras = [m.body.replace("{account}", maskEmail(acc.email)), m.ignore];
   // Same path as the other app e-mails: dev outbox locally, the site's mailboxes and their daily limit in production.
   const { sendTransactional } = await import("@/lib/mail/transactional");
-  await sendTransactional({ to: row.email, subject: m.subject, html: mailHtml(paras, { href: link, label: m.button }), text: `${paras.join("\n\n")}\n\n${link}`, tag: "founder_link", locale: row.locale });
+  await sendTransactional({ to: row.email, subject: m.subject, html: mailHtml(paras, { href: link, label: m.button }, row.locale), text: `${paras.join("\n\n")}\n\n${link}`, tag: "founder_link", locale: row.locale });
   return { ok: true };
 }
 

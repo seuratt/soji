@@ -10,7 +10,8 @@ import { ResponsiveTable } from "@/components/admin/responsive-table";
 import { REMOVED_PREFIX, seatsGiven } from "@/lib/pro/waitlist";
 import { openWave, PRO_WAVES } from "@/lib/pro/waves";
 import { bfBonusMonth, group1Closed, shownGiven } from "@/lib/pro/black-friday";
-import { applyFounderMerge, previewFounderMerge, restoreFounderSeat } from "@/app/admin/app-actions";
+import { applyFounderMerge, previewFounderMerge, restoreFounderSeat, sendFounderLaunchBatch } from "@/app/admin/app-actions";
+import { launchMailProgress } from "@/lib/pro/launch-mail";
 import { ADMIN_BF, readPreview, type MergeFlag, type MxState } from "@/lib/pro/merge-pending";
 import { Button } from "@/components/ui/button";
 
@@ -41,7 +42,7 @@ const mergeMessages: Record<string, string> = {
   confirm_required: "Tick the confirmation box to apply the preview.",
 };
 
-export default async function AdminProListPage({ searchParams }: { searchParams: Promise<{ restore?: string; merge?: string; g1?: string; g2?: string; list?: string; skip?: string }> }) {
+export default async function AdminProListPage({ searchParams }: { searchParams: Promise<{ restore?: string; merge?: string; g1?: string; g2?: string; list?: string; skip?: string; launch?: string; ls?: string; lf?: string }> }) {
   const { actor } = await requireAppAdmin("accounts:manage");
   const canExport = actor.capabilities.has("pilot:admin");
   const canMerge = actor.capabilities.has("pilot:admin");
@@ -51,6 +52,8 @@ export default async function AdminProListPage({ searchParams }: { searchParams:
   const mergeFeedback = sp.merge === "applied"
     ? `Merged: ${Number(sp.g1) || 0} into group 1, ${Number(sp.g2) || 0} into group 2, ${Number(sp.list) || 0} on the launch list; ${Number(sp.skip) || 0} left out. Nothing was e-mailed.`
     : sp.merge ? (mergeMessages[sp.merge] ?? null) : null;
+  const launchFeedback = sp.launch === "sent" ? `Batch done: ${Number(sp.ls) || 0} sent, ${Number(sp.lf) || 0} failed.` : sp.launch === "confirm_required" ? "Tick the box to send." : null;
+  const launch = await launchMailProgress();
   const feedback = result && Object.hasOwn(restoreMessages, result) ? restoreMessages[result as keyof typeof restoreMessages] : null;
   const [rows, given, bySource, notices] = await Promise.all([
     appDb().proWaitlist.findMany({ orderBy: [{ confirmedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], take: 300 }),
@@ -105,8 +108,25 @@ export default async function AdminProListPage({ searchParams }: { searchParams:
         <KpiCard label="Open now" value={open.wave ? `Group ${open.wave} · ${open.left} left` : "Founder groups full"} icon={<Users />} />
       </div>
       <SectionCard
+        title="Launch e-mail (email de abertura)"
+        description="Owner 08/12: everyone on the list with a seat gets the launch e-mail, 20 per press. A row is never e-mailed twice; failed rows are listed and not retried."
+      >
+        <div id="launch" className="flex flex-col gap-3 scroll-mt-24">
+          {launchFeedback && <p role="status" className="text-sm">{launchFeedback}</p>}
+          <p className="text-sm">{launch.total} with a seat · {launch.sent} sent · {launch.failed} failed · {launch.left} left</p>
+          {canMerge && launch.left > 0 && (
+            <form action={sendFounderLaunchBatch} className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="confirm" required /> Pedro said yes to sending (08/12)
+              </label>
+              <Button type="submit" size="sm">Send next {Math.min(20, launch.left)}</Button>
+            </form>
+          )}
+        </div>
+      </SectionCard>
+      <SectionCard
         title="Merge pending sign-ups (Juntar pendentes)"
-        description="Owner decisions D1–D3 (01/12): unconfirmed sign-ups get a seat without the e-mail link. Saved until 30/11 → group 1 (may pass 50); later → group 2. Run the preview first; only clean rows are confirmed, marked admin-bf. Nothing is e-mailed."
+        description="Owner decisions D1–D3 (01/12): unconfirmed sign-ups get a seat without the e-mail link. Saved until 30/11 → group 1 (may pass 50); later → group 2 (may pass 50, owner 08/12). Run the preview first; only clean rows are confirmed, marked admin-bf. Nothing is e-mailed."
       >
         <div id="merge" className="flex flex-col gap-4 scroll-mt-24">
           {mergeFeedback && <p role="status" className="text-sm">{mergeFeedback}</p>}

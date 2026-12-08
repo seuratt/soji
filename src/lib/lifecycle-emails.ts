@@ -10,6 +10,8 @@ import { pickShowcase } from "@/lib/showcase";
 import { NO_PREFS, alertSummary, hasPrefs, matchesPrefs, prefsFromRow, type AlertPrefs } from "@/lib/alerts";
 import { getNewsletterMode, manageUrl, sendViaBrevo, unsubscribeUrl, DAILY_LIMIT } from "@/lib/newsletter";
 import { TEXTS, cvBlock, esc, utm, type DigestJob } from "@/lib/newsletter-templates";
+import { body, footer, p, pill } from "@/lib/mail/apple-layout";
+import { GREY, INK, appleDoc, footLink, jobCard, link } from "@/lib/mail/apple-extra";
 
 /**
  * Two emails after sign-up: a welcome with three open roles right away, and a day-3 note with the best-paid roles and the
@@ -172,35 +174,47 @@ export function renderLifecycle(opts: {
   const customizeUrl = opts.kind === "day3" ? utm(opts.manageUrl, campaign, "set-prefs") : opts.manageUrl;
   const KIT_LINE: Record<string, string> = { en: "Your platform entry kit (PDF)", pt: "O teu kit de entrada nas plataformas (PDF)", es: "Tu kit de entrada en las plataformas (PDF)", fr: "Your platform entry kit (PDF, in English)", de: "Your platform entry kit (PDF, in English)", it: "Your platform entry kit (PDF, in English)", hi: "Your platform entry kit (PDF, in English)" };
   const kitLoc = ["en", "pt", "es"].includes(loc) ? loc : "en";
-  const kitHtml = opts.kind === "welcome" && opts.kit ? `<tr><td style="padding:16px 0 4px"><a href="${utm(absoluteUrl(localizedPath(kitLoc, "tools/platform-kit/pdf")), "welcome")}" style="display:inline-block;background:#4f46e5;color:#fff;font-weight:600;font-size:15px;padding:12px 18px;border-radius:10px;text-decoration:none">${esc(KIT_LINE[loc] ?? KIT_LINE.en)} →</a></td></tr>` : "";
+  const kitUrl = utm(absoluteUrl(localizedPath(kitLoc, "tools/platform-kit/pdf")), "welcome");
+  const kitHtml = opts.kind === "welcome" && opts.kit ? `<tr><td style="padding:4px 24px 12px">${pill(kitUrl, `${esc(KIT_LINE[loc] ?? KIT_LINE.en)} →`)}</td></tr>` : "";
 
   const rows = opts.jobs
-    .map(
-      (j) => `
-      <tr><td style="padding:14px 0;border-bottom:1px solid #e8e8ef">
-        <a href="${jobUrl(j.slug)}" style="font-size:16px;font-weight:600;color:#111827;text-decoration:none">${esc(j.title)}</a>
-        <div style="margin-top:4px;font-size:13px;color:#6b7280">${esc(j.company)}${j.where ? ` · ${esc(j.where)}` : ""}</div>
-        ${j.pay ? `<div style="margin-top:4px;font-size:14px;font-weight:600;color:#4f46e5">${esc(j.pay)}</div>` : ""}
-      </td></tr>`,
+    .map((j) =>
+      jobCard({
+        href: jobUrl(j.slug),
+        titleHtml: esc(j.title),
+        metaHtml: `${esc(j.company)}${j.where ? ` · ${esc(j.where)}` : ""}`,
+        payHtml: j.pay ? esc(j.pay) : "",
+      }),
     )
     .join("");
 
-  const html = `<!doctype html><html lang="${loc}"><body style="margin:0;background:#f4f4f8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
-<div style="display:none;max-height:0;overflow:hidden">${esc(intro)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;padding:28px">
-<tr><td style="font-size:22px;font-weight:800;color:#111827;letter-spacing:-0.5px">SOJI</td></tr>
-<tr><td style="padding-top:14px;font-size:15px;line-height:1.6;color:#374151">${esc(intro)}</td></tr>
-${kitHtml}${extra ? `<tr><td style="padding-top:8px;font-size:14px;line-height:1.6;color:#374151">${esc(extra)}</td></tr>\n` : ""}${opts.alertSummary ? `<tr><td style="padding-top:8px;font-size:13px;color:#6b7280">${esc(t.alertLabel)}: <strong style="color:#374151">${esc(opts.alertSummary)}</strong></td></tr>\n` : ""}<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px">${rows}</table></td></tr>
-<tr><td style="padding-top:22px"><a href="${mainUrl}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:999px">${esc(cta)}</a></td></tr>
-${cv.html}${customize ? `<tr><td style="padding-top:16px;font-size:14px;line-height:1.6;color:#374151"><a href="${customizeUrl}" style="color:#4f46e5">${esc(customize)} →</a></td></tr>\n` : ""}<tr><td style="padding-top:22px;font-size:12px;line-height:1.6;color:#6b7280">${esc(t.payNote)}<br>${esc(t.referral)}</td></tr>
-<tr><td style="padding-top:18px;font-size:12px;line-height:1.6;color:#9ca3af;border-top:1px solid #e8e8ef">${esc(t.why)}<br>
-<a href="${opts.manageUrl}" style="color:#6b7280">${esc(t.manage)}</a> · <a href="${opts.unsubscribeUrl}" style="color:#6b7280">${esc(t.unsubscribe)}</a> · <a href="${privacyUrl}" style="color:#6b7280">${esc(t.privacy)}</a> · info@sojistudio.com</td></tr>
-</table></td></tr></table></body></html>`;
+  const html = appleDoc({
+    lang: loc,
+    preheader: intro,
+    rows: [
+      body(p(esc(intro), { mb: 0 }), "28px 40px 16px"),
+      kitHtml,
+      extra || opts.alertSummary
+        ? body(
+          (extra ? p(esc(extra), { size: 15, mb: opts.alertSummary ? 8 : 0 }) : "")
+            + (opts.alertSummary ? p(`${esc(t.alertLabel)}: <strong style="color:${INK}">${esc(opts.alertSummary)}</strong>`, { size: 14, color: GREY, mb: 0 }) : ""),
+          "0 40px 16px",
+        )
+        : "",
+      rows,
+      `<tr><td style="padding:20px 24px 8px">${pill(mainUrl, esc(cta))}</td></tr>`,
+      cv.html,
+      customize ? body(p(link(customizeUrl, `${esc(customize)} →`, { weight: 600 }), { size: 15, mb: 0 }), "12px 40px 0") : "",
+      footer([
+        `${esc(t.payNote)}<br>${esc(t.referral)}`,
+        `${esc(t.why)}<br>${footLink(opts.manageUrl, esc(t.manage))} · ${footLink(opts.unsubscribeUrl, esc(t.unsubscribe))} · ${footLink(privacyUrl, esc(t.privacy))} · info@sojistudio.com`,
+      ]),
+    ],
+  });
 
   const text = [
     intro,
-    ...(kitHtml ? [`${KIT_LINE[loc] ?? KIT_LINE.en}: ${utm(absoluteUrl(localizedPath(kitLoc, "tools/platform-kit/pdf")), "welcome")}`] : []),
+    ...(kitHtml ? [`${KIT_LINE[loc] ?? KIT_LINE.en}: ${kitUrl}`] : []),
     ...(extra ? [extra] : []),
     ...(opts.alertSummary ? [`${t.alertLabel}: ${opts.alertSummary}`] : []),
     "",

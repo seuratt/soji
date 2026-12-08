@@ -3,6 +3,8 @@ import { absoluteUrl } from "@/lib/site";
 import { localizedPath } from "@/lib/seo";
 import { sendViaBrevo, unsubscribeUrl, manageUrl } from "@/lib/newsletter";
 import { TEXTS, cvBlock, esc, utm } from "@/lib/newsletter-templates";
+import { body, footer, p, pill } from "@/lib/mail/apple-layout";
+import { appleDoc, footLink, jobCard } from "@/lib/mail/apple-extra";
 
 type Copy = { subject: string; intro: string; cta: string };
 const COPY: Record<string, Copy> = {
@@ -14,6 +16,35 @@ const COPY: Record<string, Copy> = {
   it: { subject: "I tuoi ruoli salvati su SOJI", intro: "Ecco i ruoli che hai salvato. Quelli aperti accettano ancora candidature; li ricontrolliamo ogni giorno.", cta: "Vedi tutti i ruoli aperti" },
   hi: { subject: "SOJI पर आपके सेव किए रोल", intro: "ये वे रोल हैं जो आपने सेव किए। खुले रोल पर अभी आवेदन हो सकता है; हम उन्हें रोज़ जाँचते हैं।", cta: "सभी खुले रोल देखें" },
 };
+
+export type SavedRole = { slug: string; title: string; company: string; open: boolean };
+
+/** The saved-roles e-mail (subject, HTML, plain text), without sending it. */
+export function renderSavedRolesEmail(o: { locale: string; items: SavedRole[]; unsubscribeUrl: string; manageUrl: string }) {
+  const loc = COPY[o.locale] ? o.locale : "en";
+  const c = COPY[loc];
+  const t = TEXTS[loc];
+  const { items, unsubscribeUrl: unsub, manageUrl: manage } = o;
+  const url = (slug: string) => utm(absoluteUrl(localizedPath(loc, `jobs/${slug}`)), "saved-roles");
+  const privacy = absoluteUrl(localizedPath(loc, "privacy"));
+  const allUrl = utm(absoluteUrl(localizedPath(loc, "jobs")), "saved-roles");
+  const cv = cvBlock(loc, "saved-roles");
+  const rows = items
+    .map((i) => jobCard({ href: url(i.slug), titleHtml: esc(i.title), metaHtml: `${esc(i.company)}${i.open ? "" : " · closed"}` }))
+    .join("");
+  const html = appleDoc({
+    lang: loc,
+    rows: [
+      body(p(esc(c.intro), { mb: 0 }), "28px 40px 16px"),
+      rows,
+      `<tr><td style="padding:20px 24px 8px">${pill(allUrl, esc(c.cta))}</td></tr>`,
+      cv.html,
+      footer([`${esc(t.why)}<br>${footLink(manage, esc(t.manage))} · ${footLink(unsub, esc(t.unsubscribe))} · ${footLink(privacy, esc(t.privacy))} · info@sojistudio.com`]),
+    ],
+  });
+  const text = [c.intro, "", ...items.map((i) => `- ${i.title} (${i.company})${i.open ? "" : " [closed]"}\n  ${url(i.slug)}`), "", `${c.cta}: ${allUrl}`, "", cv.text, "", t.why, `${t.manage}: ${manage}`, `${t.unsubscribe}: ${unsub}`, `${t.privacy}: ${privacy}`].join("\n");
+  return { subject: c.subject, html, text };
+}
 
 /** Stores the roles for this subscriber and emails them the list (once per day per address). */
 export async function saveRolesAndEmail(opts: { subscriberId: string; email: string; locale: string; token: string; slugs: string[] }) {
@@ -31,38 +62,17 @@ export async function saveRolesAndEmail(opts: { subscriberId: string; email: str
   if (recent > 0 || jobs.length === 0) return false;
 
   const loc = COPY[opts.locale] ? opts.locale : "en";
-  const c = COPY[loc];
-  const t = TEXTS[loc];
-  const url = (slug: string) => utm(absoluteUrl(localizedPath(loc, `jobs/${slug}`)), "saved-roles");
-  const items = jobs.map((j) => ({
+  const items: SavedRole[] = jobs.map((j) => ({
     slug: j.slug,
     company: j.company,
     open: j.active && (!j.expiresAt || j.expiresAt > new Date()),
     title: (j.translations.find((x) => x.locale === loc) ?? j.translations.find((x) => x.locale === "en") ?? j.translations[0])?.title ?? j.slug,
   }));
   const unsub = unsubscribeUrl(loc, opts.token);
-  const manage = manageUrl(loc, opts.token);
-  const privacy = absoluteUrl(localizedPath(loc, "privacy"));
-  const allUrl = utm(absoluteUrl(localizedPath(loc, "jobs")), "saved-roles");
-  const cv = cvBlock(loc, "saved-roles");
-  const rows = items
-    .map(
-      (i) => `<tr><td style="padding:12px 0;border-bottom:1px solid #e8e8ef"><a href="${url(i.slug)}" style="font-size:16px;font-weight:600;color:#111827;text-decoration:none">${esc(i.title)}</a><div style="margin-top:4px;font-size:13px;color:#6b7280">${esc(i.company)}${i.open ? "" : " · closed"}</div></td></tr>`,
-    )
-    .join("");
-  const html = `<!doctype html><html lang="${loc}"><body style="margin:0;background:#f4f4f8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;padding:28px">
-<tr><td style="font-size:22px;font-weight:800;color:#111827;letter-spacing:-0.5px">SOJI</td></tr>
-<tr><td style="padding-top:14px;font-size:15px;line-height:1.6;color:#374151">${esc(c.intro)}</td></tr>
-<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px">${rows}</table></td></tr>
-<tr><td style="padding-top:22px"><a href="${allUrl}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:999px">${esc(c.cta)}</a></td></tr>
-${cv.html}<tr><td style="padding-top:18px;font-size:12px;line-height:1.6;color:#9ca3af;border-top:1px solid #e8e8ef">${esc(t.why)}<br><a href="${manage}" style="color:#6b7280">${esc(t.manage)}</a> · <a href="${unsub}" style="color:#6b7280">${esc(t.unsubscribe)}</a> · <a href="${privacy}" style="color:#6b7280">${esc(t.privacy)}</a> · info@sojistudio.com</td></tr>
-</table></td></tr></table></body></html>`;
-  const text = [c.intro, "", ...items.map((i) => `- ${i.title} (${i.company})${i.open ? "" : " [closed]"}\n  ${url(i.slug)}`), "", `${c.cta}: ${allUrl}`, "", cv.text, "", t.why, `${t.manage}: ${manage}`, `${t.unsubscribe}: ${unsub}`, `${t.privacy}: ${privacy}`].join("\n");
-  await sendViaBrevo({ to: opts.email, subject: c.subject, html, text, unsubscribe: unsub, tags: ["saved-roles"] });
+  const { subject, html, text } = renderSavedRolesEmail({ locale: loc, items, unsubscribeUrl: unsub, manageUrl: manageUrl(loc, opts.token) });
+  await sendViaBrevo({ to: opts.email, subject, html, text, unsubscribe: unsub, tags: ["saved-roles"] });
   await prisma.emailLog
-    .create({ data: { to: opts.email, kind: "SAVEDROLES", locale: loc, subject: c.subject, applicationIds: JSON.stringify({ roles: items.length }), status: "SENT" } })
+    .create({ data: { to: opts.email, kind: "SAVEDROLES", locale: loc, subject, applicationIds: JSON.stringify({ roles: items.length }), status: "SENT" } })
     .catch((e) => console.error("saved roles: could not write the email log:", e));
   return true;
 }

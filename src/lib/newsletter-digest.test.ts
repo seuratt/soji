@@ -119,7 +119,7 @@ describe("readers without preferences (T2/T4)", () => {
   it("invites them to set field and country, tagged set-prefs, above the jobs", () => {
     const m = renderDigest({ ...base, locale: "pt", byReach: true, askPrefs: true });
     expect(m.html).toContain("Recebe só vagas da tua área e do teu país");
-    expect(m.html).toContain("https://x/m?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=weekly-digest&amp;utm_content=set-prefs".replace(/&amp;/g, "&"));
+    expect(m.html).toContain("https://x/m?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=weekly-digest&amp;utm_content=set-prefs");
     expect(m.html.indexOf("set-prefs")).toBeLessThan(m.html.indexOf("job-1"));
     expect(m.html).toContain(TEXTS.pt.newKickerReach);
     expect(m.text).toContain("utm_content=set-prefs");
@@ -138,7 +138,7 @@ describe("story link (T3)", () => {
   it("renders the optional link tagged utm_content=story inside the story card", () => {
     const st = { ...story.en, link: { path: "jobs/inpatient-facility-coder-icd-10-drg-review", label: "See the role" } };
     const m = renderDigest({ ...base, promo: "cv", locale: "pt", story: st });
-    expect(m.html).toContain("/pt/jobs/inpatient-facility-coder-icd-10-drg-review?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=weekly-digest&amp;utm_content=story".replace(/&amp;/g, "&"));
+    expect(m.html).toContain("/pt/jobs/inpatient-facility-coder-icd-10-drg-review?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=weekly-digest&amp;utm_content=story");
     expect(m.html.indexOf("utm_content=story")).toBeLessThan(m.html.indexOf("cv-card"));
     expect(m.text).toContain("See the role: https://");
     expect(storyProblems({ ...story, en: st })).toEqual([]);

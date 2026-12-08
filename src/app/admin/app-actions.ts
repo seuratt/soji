@@ -181,6 +181,20 @@ export async function applyFounderMerge(fd: FormData) {
   redirect(`/admin/app/pro-list?merge=applied&g1=${result.group1}&g2=${result.group2}&list=${result.launchList}&skip=${result.skipped}#merge`);
 }
 
+/** Launch e-mail to the founder list, one batch per press (Pedro 2026-12-08: everyone on the list, in batches). Audited. */
+export async function sendFounderLaunchBatch(fd: FormData) {
+  const access = await requireAppAdmin("pilot:admin");
+  if (fd.get("confirm") !== "on") redirect("/admin/app/pro-list?launch=confirm_required#launch");
+  const { sendLaunchBatch } = await import("@/lib/pro/launch-mail");
+  const r = await sendLaunchBatch(20);
+  await prisma.$transaction((tx) =>
+    recordAppAdminAudit(tx, access, { targetId: "pro-waitlist", targetType: "FOUNDER_LIST", action: "SERVICE_MESSAGE", field: `launch-mail sent=${r.sent} failed=${r.failed}`, reason: "Founder launch e-mail batch (owner 08/12)" }),
+  );
+  await afterAuditedWrite();
+  revalidatePath("/admin/app/pro-list");
+  redirect(`/admin/app/pro-list?launch=sent&ls=${r.sent}&lf=${r.failed}#launch`);
+}
+
 /**
  * App + Academy maintenance for the cutover or a rollback (pilot:admin, audited). The operator who turns it on gets a cookie
  * that lets this browser keep using the App, to check it before reopening; it stops working when the window changes.

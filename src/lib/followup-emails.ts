@@ -7,6 +7,8 @@ import { localizedPath } from "./seo";
 import { EMAIL_TEMPLATES } from "./followup-templates";
 import { normalizeLocale } from "@/i18n/config";
 import { SITE_URL } from "./site";
+import { body, footer, p as ap, pill } from "./mail/apple-layout";
+import { GREY, appleDoc, footLink, innerCard as card, link as aLink } from "./mail/apple-extra";
 
 /* ------------------------------------------------------------------ */
 /* Policy                                                              */
@@ -203,9 +205,10 @@ export function buildEmail(args: {
     intro = one ? t.remOne(items[0].title, items[0].platform) : t.remMany;
   }
 
-  const btn = (url: string, label: string) =>
-    `<a href="${url}" style="display:inline-block;background:#5b5bf0;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:600;">${esc(label)}</a>`;
-  const link = (url: string, label: string) => `<a href="${url}">${esc(label)}</a>`;
+  // Apple e-mail design (apple-layout.ts): dark pill for the main action, blue text links, soft cards.
+  const btn = (url: string, label: string) => `<div style="padding:6px 0 18px">${pill(url, esc(label))}</div>`;
+  const link = (url: string, label: string) => aLink(url, esc(label));
+  const tp = (html: string, o: { color?: string; mb?: number } = {}) => ap(html, { size: 16, color: o.color, mb: o.mb ?? 14 });
 
   const applyLabel = (i: Item) => (args.kind === "REMINDER" ? t.cont(i.platform) : t.apply(i.platform));
 
@@ -213,18 +216,18 @@ export function buildEmail(args: {
   let textItems: string;
   if (one) {
     const i = items[0];
-    htmlItems = `<p>${btn(i.goUrl, applyLabel(i))}</p>${i.note ? `<p style="color:#666;">${esc(i.note)}</p>` : ""}<p style="color:#666;">${esc(t.alreadyDone)} ${link(i.doneUrl, t.done)}</p>`;
+    htmlItems = `${btn(i.goUrl, applyLabel(i))}${i.note ? tp(esc(i.note), { color: GREY }) : ""}${tp(`${esc(t.alreadyDone)} ${link(i.doneUrl, t.done)}`, { color: GREY })}`;
     textItems = `${applyLabel(i)}: ${i.goUrl}${i.note ? `\n${i.note}` : ""}\n\n${t.alreadyDone} ${t.done}: ${i.doneUrl}`;
   } else {
-    htmlItems =
-      "<ul style=\"padding-left:18px;\">" +
-      items
-        .map(
-          (i) =>
-            `<li style="margin-bottom:10px;"><b>${esc(i.title)}</b><br>${link(i.goUrl, applyLabel(i))} &nbsp;·&nbsp; <span style="color:#666;">${link(i.doneUrl, t.doneOne)}</span>${i.note ? `<br><span style="color:#666;">${esc(i.note)}</span>` : ""}</li>`,
-        )
-        .join("") +
-      "</ul>";
+    htmlItems = items
+      .map((i) =>
+        card(
+          ap(`<b>${esc(i.title)}</b>`, { size: 16, mb: 6 }) +
+            ap(`${link(i.goUrl, applyLabel(i))} &nbsp;·&nbsp; <span style="color:${GREY};">${link(i.doneUrl, t.doneOne)}</span>`, { size: 15, mb: i.note ? 6 : 0 }) +
+            (i.note ? ap(esc(i.note), { size: 14, color: GREY, mb: 0 }) : ""),
+        ),
+      )
+      .join("");
     textItems = items
       .map((i) => `- ${i.title}\n  ${applyLabel(i)}: ${i.goUrl}\n  ${t.doneOne}: ${i.doneUrl}${i.note ? `\n  ${i.note}` : ""}`)
       .join("\n");
@@ -232,19 +235,24 @@ export function buildEmail(args: {
 
   // A quiet invitation to the free CV check: the application stays the main action above it.
   const cvUrl = `${SITE_URL}${localizedPath(L, "cv-review")}?src=email-apply`;
-  const cvHtml = `<p style="background:#f4f4ff;border-radius:10px;padding:12px 14px;margin:18px 0;">${esc(t.cvLine)} ${link(cvUrl, t.cvCta)}</p>`;
+  const cvHtml = `<div style="height:6px"></div>${card(ap(`${esc(t.cvLine)} ${link(cvUrl, t.cvCta)}`, { size: 15, mb: 0 }))}<div style="height:6px"></div>`;
 
-  const html = `<!DOCTYPE html><html><body style="font-family: Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #222;">
-<p>${esc(t.hi(firstName))}</p>
-<p>${esc(intro)}</p>
-${ask ? `<p>${esc(ask)}</p>` : ""}
-${htmlItems}
-${cvHtml}
-<p>${esc(t.questions)}</p>
-<p>${esc(t.regards)}<br>${SIGNATURE.map(esc).join("<br>")}</p>
-<hr style="border:none;border-top:1px solid #ddd;margin:20px 0;">
-<p style="font-size:12px;color:#888;">${esc(t.footer)} ${link(stopUrl, t.stop)}</p>
-</body></html>`;
+  const html = appleDoc({
+    lang: L,
+    rows: [
+      body(
+        tp(esc(t.hi(firstName))) +
+          tp(esc(intro)) +
+          (ask ? tp(esc(ask)) : "") +
+          htmlItems +
+          cvHtml +
+          tp(esc(t.questions)) +
+          tp(`${esc(t.regards)}<br>${SIGNATURE.map(esc).join("<br>")}`, { mb: 0 }),
+        "28px 40px 8px",
+      ),
+      footer([`${esc(t.footer)} ${footLink(stopUrl, esc(t.stop))}`]),
+    ],
+  });
 
   const text = [
     t.hi(firstName),

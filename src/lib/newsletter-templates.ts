@@ -1,6 +1,8 @@
 import { absoluteUrl } from "@/lib/site";
 import { localizedPath } from "@/lib/seo";
 import type { StoryLocale } from "@/lib/newsletter-stories";
+import { body, footer, hero, p, pill } from "@/lib/mail/apple-layout";
+import { ACCENT, FINE, GREY, INK, appleDoc, darkPromo, footLink, heading, jobCard, kicker, link, softCard } from "@/lib/mail/apple-extra";
 
 export type DigestJob = {
   slug: string;
@@ -245,31 +247,11 @@ export function cvBlock(loc: string, campaign: string) {
   const t = TEXTS[loc] ?? TEXTS.en;
   const url = utm(`${absoluteUrl(localizedPath(loc, "cv-review"))}?src=email-newsletter`, campaign);
   return {
-    html: `<tr><td style="padding-top:16px;font-size:14px;line-height:1.6;color:#374151">${esc(t.cvLine)} <a href="${url}" style="color:#4f46e5;font-weight:600">${esc(t.cvCta)} →</a></td></tr>\n`,
+    html: body(p(`${esc(t.cvLine)} ${link(url, `${esc(t.cvCta)} →`, { weight: 600 })}`, { size: 15, color: GREY, mb: 0 }), "16px 40px 0") + "\n",
     text: `${t.cvLine} ${url}`,
   };
 }
 
-/** Colours of the digest, taken from the site's dark theme (`.theme-dark` in globals.css). */
-const C = {
-  page: "#08090f",
-  card: "#0d0f18",
-  line: "#1b1e2e",
-  glow: "#1d1f5a",
-  cvCard: "#11133a",
-  cvLine: "#2b2e78",
-  text: "#f3f4f7",
-  body: "#c4c8d8",
-  muted: "#9ba0b4",
-  fine: "#9097ab",
-  label: "#8b8ff7",
-  cvLabel: "#a5a8ff",
-  button: "#5457e5",
-  outline: "#2a2d45",
-  payBg: "#1a1c47",
-  pill: "#23263a",
-};
-const FONT = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,'Noto Sans Devanagari','Nirmala UI',Mangal,sans-serif";
 /** ISO-8601 week number (UTC), used to alternate the product card week by week. */
 export function isoWeek(d: Date) {
   const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -277,8 +259,6 @@ export function isoWeek(d: Date) {
   const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
   return Math.ceil(((t.getTime() - y.getTime()) / 86_400_000 + 1) / 7);
 }
-
-const gap = (px: number) => `<tr><td style="height:${px}px;line-height:${px}px;font-size:0">&nbsp;</td></tr>`;
 
 export function renderDigest(opts: {
   locale: string;
@@ -313,72 +293,71 @@ export function renderDigest(opts: {
   const promo = opts.promo ?? (opts.edition && isoWeek(opts.edition) % 2 === 1 ? "pro" : "cv");
   const proUrl = utm(`${absoluteUrl(localizedPath(loc, "pro"))}?src=newsletter`, "weekly-digest", "pro-card");
   const date = opts.edition ? new Intl.DateTimeFormat(loc, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(opts.edition) : "";
-  const pill = [t.weekly, date].filter(Boolean).join(" · ");
-  const kicker = opts.byReach ? t.newKickerReach : t.newKicker;
+  const edition = [t.weekly, date].filter(Boolean).join(" · ");
+  const listKicker = opts.byReach ? t.newKickerReach : t.newKicker;
   const prefsUrl = opts.askPrefs && opts.manageUrl ? utm(opts.manageUrl, "weekly-digest", "set-prefs") : null;
 
-  const header = `<tr><td class="pad" style="padding:0 8px 18px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td style="font-size:20px;font-weight:800;letter-spacing:-0.5px;color:${C.text}">SOJI</td>
-<td align="right" style="font-size:12px;color:${C.muted}"><span style="display:inline-block;border:1px solid ${C.pill};border-radius:999px;padding:5px 12px;background:${C.card}">${esc(pill)}</span></td>
-</tr></table></td></tr>`;
+  const header = `<tr><td align="center" style="padding:0 24px 4px">${kicker(esc(edition), { align: "center", mb: 0 })}</td></tr>`;
 
-  const storyCard = story
-    ? `<tr><td bgcolor="${C.card}" class="pad" style="background:${C.card};background-image:radial-gradient(ellipse at 50% 0%,${C.glow} 0%,${C.card} 62%);border:1px solid ${C.line};border-radius:20px;padding:34px 32px 30px 32px">
-<div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:${C.label};font-weight:600">${esc(story.kicker)}</div>
-<h1 class="h1" style="margin:12px 0 0 0;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-0.8px;color:${C.text}">${esc(story.title)}</h1>
-<p style="margin:16px 0 0 0;font-size:16px;line-height:26px;color:${C.body}">${esc(story.body)}</p>
-${story.note ? `<p style="margin:12px 0 0 0;font-size:13px;line-height:20px;color:${C.fine}">${esc(story.note)}</p>` : ""}
-${storyLinkUrl && story.link ? `<p style="margin:16px 0 0 0;font-size:15px;line-height:22px"><a href="${storyLinkUrl}" style="color:${C.label};font-weight:600;text-decoration:none">${esc(story.link.label)} →</a></p>` : ""}
-</td></tr>
-${gap(14)}`
+  const storyRows = story
+    ? hero(esc(story.kicker), esc(story.title))
+      + body(
+        p(esc(story.body), { mb: story.note || storyLinkUrl ? 14 : 0 })
+          + (story.note ? p(esc(story.note), { size: 13, color: FINE, mb: storyLinkUrl ? 14 : 0 }) : "")
+          + (storyLinkUrl && story.link ? p(link(storyLinkUrl, `${esc(story.link.label)} →`, { weight: 600 }), { mb: 0 }) : ""),
+        "20px 40px 20px",
+      )
     : "";
 
   const card = promo === "pro" ? { kicker: t.proKicker, lead: t.proLead, url: proUrl, cta: t.proCta } : { kicker: t.cvKicker, lead: cvLead, url: cvUrl, cta: t.cvCta };
-  const cvCard = `<tr><td bgcolor="${C.cvCard}" class="pad" style="background:${C.cvCard};border:1px solid ${C.cvLine};border-radius:20px;padding:26px 28px">
-<div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:${C.cvLabel};font-weight:600">${esc(card.kicker)}</div>
-<div style="margin:8px 0 0 0;font-size:20px;line-height:26px;font-weight:700;letter-spacing:-0.4px;color:${C.text}">${esc(card.lead)}</div>
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px"><tr><td bgcolor="${C.button}" style="background:${C.button};border-radius:999px">
-<a class="btn-full" href="${card.url}" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:999px">${esc(card.cta)} →</a>
-</td></tr></table>
-</td></tr>`;
+  const cardRow = promo === "pro"
+    ? darkPromo({ kicker: esc(card.kicker), leadHtml: esc(card.lead), href: card.url, ctaHtml: `${esc(card.cta)} →` })
+    : softCard(kicker(esc(card.kicker), { color: ACCENT, align: "center", mb: 8 }) + heading(esc(card.lead), { align: "center", mb: 20 }) + pill(card.url, `${esc(card.cta)} →`), { inner: "30px 26px", align: "center" });
 
   const jobCards = opts.jobs
-    .map((j, i) => {
-      const url = jobUrl(j.slug, i + 1);
-      return `${i ? gap(10) : ""}<tr><td bgcolor="${C.card}" class="pad" style="background:${C.card};border:1px solid ${C.line};border-radius:16px;padding:20px 24px">
-<a href="${url}" style="font-size:17px;font-weight:600;color:${C.text};letter-spacing:-0.2px;text-decoration:none">${esc(j.title)}</a>
-<div style="margin-top:4px;font-size:13px;color:${C.muted}">${esc(j.company)}${j.where ? ` · ${esc(j.where)}` : ""}</div>
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:10px"><tr>
-${j.pay ? `<td style="font-size:12px;font-weight:600;color:${C.cvLabel};background:${C.payBg};border-radius:999px;padding:4px 11px">${esc(j.pay)}</td><td width="10"></td>` : ""}<td><a href="${url}" style="font-size:13px;font-weight:600;color:${C.label};text-decoration:none">${esc(t.viewRole)} →</a></td>
-</tr></table>
-</td></tr>`;
-    })
+    .map((j, i) =>
+      jobCard({
+        href: jobUrl(j.slug, i + 1),
+        titleHtml: esc(j.title),
+        metaHtml: `${esc(j.company)}${j.where ? ` · ${esc(j.where)}` : ""}`,
+        payHtml: j.pay ? esc(j.pay) : "",
+        viewHtml: `${esc(t.viewRole)} →`,
+      }),
+    )
     .join("\n");
 
-  const html = `<!doctype html><html lang="${loc}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="supported-color-schemes" content="dark light"><title>${esc(subject)}</title>
-<style>body{margin:0;padding:0;background:${C.page}}a{text-decoration:none}@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:20px!important;padding-right:20px!important}.h1{font-size:26px!important;line-height:32px!important}.btn-full{display:block!important;text-align:center!important}}</style></head>
-<body bgcolor="${C.page}" style="margin:0;padding:0;background:${C.page};font-family:${FONT};color:${C.text}">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${C.page}">${esc(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.page}" style="background:${C.page}"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px">
-${header}
-${storyCard}${cvCard}
-${gap(26)}
-<tr><td class="pad" style="padding:0 8px 10px 8px"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:${C.muted};font-weight:600">${esc(kicker)}</div>${opts.alertSummary ? `<div style="margin-top:6px;font-size:13px;color:${C.muted}">${esc(t.alertLabel)}: <strong style="color:${C.body}">${esc(opts.alertSummary)}</strong></div>` : ""}${prefsUrl ? `<div style="margin-top:6px;font-size:13px"><a href="${prefsUrl}" style="color:${C.label};font-weight:600;text-decoration:none">${esc(t.setPrefs)} →</a></div>` : ""}</td></tr>
-${jobCards}
-<tr><td class="pad" style="padding:18px 8px 0 8px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border:1px solid ${C.outline};border-radius:999px"><a href="${allUrl}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:600;color:${C.text};text-decoration:none;border-radius:999px">${esc(t.cta)}</a></td></tr></table></td></tr>
-${nextUrl && story?.nextRead ? `${gap(28)}<tr><td bgcolor="${C.card}" class="pad" style="background:${C.card};border:1px solid ${C.line};border-radius:16px;padding:18px 24px"><div style="font-size:13px;line-height:20px;color:${C.muted}">${esc(t.nextReadLabel)}: <a href="${nextUrl}" style="color:${C.label};font-weight:600;text-decoration:none">${esc(story.nextRead.label)} →</a></div></td></tr>` : ""}
-<tr><td class="pad" style="padding:24px 8px 0 8px;font-size:12px;line-height:19px;color:${C.fine}">${esc(t.payNote)} ${esc(t.referral)}</td></tr>
-<tr><td class="pad" style="padding:16px 8px 0 8px;font-size:12px;line-height:19px;color:${C.fine}">${esc(t.why)}<br>
-${opts.manageUrl ? `<a href="${opts.manageUrl}" style="color:${C.muted};text-decoration:underline">${esc(t.manage)}</a> · ` : ""}<a href="${opts.unsubscribeUrl}" style="color:${C.muted};text-decoration:underline">${esc(t.unsubscribe)}</a> · <a href="${privacyUrl}" style="color:${C.muted};text-decoration:underline">${esc(t.privacy)}</a> · info@sojistudio.com</td></tr>
-</table></td></tr></table></body></html>`;
+  const jobsHead = body(
+    kicker(esc(listKicker), { mb: opts.alertSummary || prefsUrl ? 8 : 0 })
+      + (opts.alertSummary ? p(`${esc(t.alertLabel)}: <strong style="color:${INK}">${esc(opts.alertSummary)}</strong>`, { size: 14, color: GREY, mb: prefsUrl ? 8 : 0 }) : "")
+      + (prefsUrl ? p(link(prefsUrl, `${esc(t.setPrefs)} →`, { weight: 600 }), { size: 15, mb: 0 }) : ""),
+    "28px 40px 8px",
+  );
+
+  const html = appleDoc({
+    lang: loc,
+    title: subject,
+    preheader,
+    rows: [
+      header,
+      storyRows,
+      cardRow,
+      jobsHead,
+      jobCards,
+      `<tr><td style="padding:20px 24px 8px">${pill(allUrl, esc(t.cta))}</td></tr>`,
+      nextUrl && story?.nextRead ? softCard(p(`${esc(t.nextReadLabel)}: ${link(nextUrl, `${esc(story.nextRead.label)} →`, { weight: 600 })}`, { size: 15, mb: 0 }), { pad: "20px 24px 0" }) : "",
+      footer([
+        `${esc(t.payNote)} ${esc(t.referral)}`,
+        `${esc(t.why)}<br>${opts.manageUrl ? `${footLink(opts.manageUrl, esc(t.manage))} · ` : ""}${footLink(opts.unsubscribeUrl, esc(t.unsubscribe))} · ${footLink(privacyUrl, esc(t.privacy))} · info@sojistudio.com`,
+      ]),
+    ],
+  });
 
   const text = [
     ...(story ? [story.kicker.toUpperCase(), story.title, "", story.body, ...(story.note ? ["", story.note] : []), ...(storyLinkUrl && story.link ? ["", `${story.link.label}: ${storyLinkUrl}`] : []), ""] : []),
     `${t.cvKicker}: ${cvLead}`,
     `${t.cvCta}: ${cvUrl}`,
     "",
-    kicker,
+    listKicker,
     ...(opts.alertSummary ? [`${t.alertLabel}: ${opts.alertSummary}`] : []),
     ...(prefsUrl ? [`${t.setPrefs}: ${prefsUrl}`] : []),
     "",

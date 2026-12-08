@@ -171,6 +171,7 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
     expect(to).not.toContain(email("m-ok1"));
     expect(to).not.toContain(email("m-ok2")); // released by "não fui eu"
     expect(to).toContain(email("m-late"));
+    expect(to).toContain(email("g1-1")); // Pedro 08/12: people who confirmed by e-mail get the launch e-mail too
     await prisma.proWaitlist.update({ where: { id: row.id }, data: { convertedAt: null, listOptOutAt: null } });
   });
 
@@ -186,6 +187,43 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
     expect(out).toEqual({ released: 1, checked: 2 });
     expect((await seat("m-ok1")).forfeitedAt).toBeNull();
     expect((await seat("m-late")).forfeitedAt?.toISOString()).toBe(day31.toISOString());
+  });
+
+  it("Pedro 08/12: the merge puts a pending sign-up after the deadline in group 2 even when group 2 is full (never the launch list)", async () => {
+    const last = (await prisma.proWaitlist.findFirst({ where: { wave: 2 }, orderBy: { seat: "desc" }, select: { seat: true } }))?.seat ?? 0;
+    await prisma.proWaitlist.createMany({
+      data: Array.from({ length: 50 - last }, (_, i) => ({
+        email: email(`g2-${i}`), locale: "en", tokenHash: `g2${run}${String(i).padStart(4, "0")}`.padEnd(64, "e"), tokenAt: AFTER, consentAt: AFTER,
+        confirmedAt: AFTER, wave: 2, seat: last + i + 1,
+      })),
+    });
+    await pending("m-late2", new Date(AFTER.getTime() + 1000));
+    const now = new Date(AFTER.getTime() + 120_000);
+    const preview = await merge.previewMerge("admin@example.test", null, now);
+    const result = await merge.applyMerge(preview.at, async () => {}, now);
+    expect(result).toMatchObject({ state: "applied", group2: 1, launchList: 0 });
+    expect(await seat("m-late2")).toMatchObject({ wave: 2, seat: 51, confirmedBy: "admin-bf" });
+  });
+
+  it("Pedro 08/12: launch e-mail in batches: every seat holder once, never twice, failures kept apart", async () => {
+    await prisma.appSetting.deleteMany({ where: { key: launch.LAUNCH_SENT_KEY } });
+    const all = await launch.launchMailRecipients(2000);
+    const to: string[] = [];
+    const fail = email("g1-2");
+    const fake = async (m: { to: string; html: string }) => {
+      to.push(m.to);
+      expect(m.html).toContain("hiring.sojistudio.com");
+      return m.to === fail ? { ok: false, provider: "dev", error: "boom" } : { ok: true, provider: "dev" };
+    };
+    const first = await launch.sendLaunchBatch(20, fake);
+    expect(first).toEqual({ sent: 19, failed: 1 });
+    let guard = 0;
+    while ((await launch.launchMailProgress()).left > 0 && guard++ < 20) await launch.sendLaunchBatch(20, fake);
+    expect(new Set(to).size).toBe(to.length); // nobody twice
+    expect(to.length).toBe(all.length);
+    expect(await launch.launchMailProgress()).toMatchObject({ total: all.length, sent: all.length - 1, failed: 1, left: 0 });
+    expect(await launch.sendLaunchBatch(20, fake)).toEqual({ sent: 0, failed: 0 });
+    await prisma.appSetting.deleteMany({ where: { key: launch.LAUNCH_SENT_KEY } });
   });
 
   describe("free month on the first paid invoice (fake Stripe)", () => {

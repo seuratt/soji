@@ -4,6 +4,8 @@ import { localizedPath } from "@/lib/seo";
 import { sendViaBrevo, unsubscribeUrl, manageUrl } from "@/lib/newsletter";
 import { TEXTS, esc } from "@/lib/newsletter-templates";
 import { makePdfToken } from "@/lib/pdf-token";
+import { body, footer, p, pill } from "@/lib/mail/apple-layout";
+import { GREY, appleDoc, footLink } from "@/lib/mail/apple-extra";
 
 type Copy = { subject: string; intro: string; cta: string; note: string };
 const COPY: Record<string, Copy> = {
@@ -16,31 +18,38 @@ const COPY: Record<string, Copy> = {
   hi: { subject: "आपका SOJI पे इंडेक्स PDF", intro: "SOJI पर खुले रोल के आधार पर, क्षेत्र और प्लेटफ़ॉर्म के हिसाब से AI ट्रेनिंग कितना पे देती है, उसका PDF यहाँ है। लिंक 30 दिन चलता है।", cta: "PDF डाउनलोड करें", note: "आँकड़े बताई गई दरें हैं, गारंटीशुदा कमाई नहीं।" },
 };
 
+/** The Pay Index PDF e-mail (subject, HTML, plain text), without sending it. */
+export function renderPayIndexPdfEmail(o: { locale: string; link: string; unsubscribeUrl: string; manageUrl: string }) {
+  const loc = COPY[o.locale] ? o.locale : "en";
+  const c = COPY[loc];
+  const t = TEXTS[loc];
+  const { link, unsubscribeUrl: unsub, manageUrl: manage } = o;
+  const privacy = absoluteUrl(localizedPath(loc, "privacy"));
+  const html = appleDoc({
+    lang: loc,
+    rows: [
+      body(p(esc(c.intro), { mb: 0 }), "28px 40px 20px"),
+      `<tr><td style="padding:0 24px 8px">${pill(link, esc(c.cta))}</td></tr>`,
+      body(p(esc(c.note), { size: 13, color: GREY, align: "center", mb: 0 }), "16px 40px 0"),
+      footer([`${esc(t.why)}<br>${footLink(manage, esc(t.manage))} · ${footLink(unsub, esc(t.unsubscribe))} · ${footLink(privacy, esc(t.privacy))} · info@sojistudio.com`]),
+    ],
+  });
+  const text = [c.intro, "", `${c.cta}: ${link}`, "", c.note, "", t.why, `${t.manage}: ${manage}`, `${t.unsubscribe}: ${unsub}`, `${t.privacy}: ${privacy}`].join("\n");
+  return { subject: c.subject, html, text };
+}
+
 /** Emails the Pay Index PDF link. At most one per address per day, so the form cannot be used to flood an inbox. */
 export async function sendPayIndexPdfEmail(opts: { email: string; locale: string; subscriberToken: string }) {
   const since = new Date(Date.now() - 24 * 3_600_000);
   const recent = await prisma.emailLog.count({ where: { to: opts.email, kind: "LEADMAGNET", createdAt: { gte: since } } });
   if (recent > 0) return false;
   const loc = COPY[opts.locale] ? opts.locale : "en";
-  const c = COPY[loc];
-  const t = TEXTS[loc];
   const link = `${SITE_URL}/api/pdf/${encodeURIComponent(makePdfToken())}`;
   const unsub = unsubscribeUrl(loc, opts.subscriberToken);
-  const manage = manageUrl(loc, opts.subscriberToken);
-  const privacy = absoluteUrl(localizedPath(loc, "privacy"));
-  const html = `<!doctype html><html lang="${loc}"><body style="margin:0;background:#f4f4f8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;padding:28px">
-<tr><td style="font-size:22px;font-weight:800;color:#111827;letter-spacing:-0.5px">SOJI</td></tr>
-<tr><td style="padding-top:14px;font-size:15px;line-height:1.6;color:#374151">${esc(c.intro)}</td></tr>
-<tr><td style="padding-top:22px"><a href="${link}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:999px">${esc(c.cta)}</a></td></tr>
-<tr><td style="padding-top:18px;font-size:12px;line-height:1.6;color:#6b7280">${esc(c.note)}</td></tr>
-<tr><td style="padding-top:18px;font-size:12px;line-height:1.6;color:#9ca3af;border-top:1px solid #e8e8ef">${esc(t.why)}<br><a href="${manage}" style="color:#6b7280">${esc(t.manage)}</a> · <a href="${unsub}" style="color:#6b7280">${esc(t.unsubscribe)}</a> · <a href="${privacy}" style="color:#6b7280">${esc(t.privacy)}</a> · info@sojistudio.com</td></tr>
-</table></td></tr></table></body></html>`;
-  const text = [c.intro, "", `${c.cta}: ${link}`, "", c.note, "", t.why, `${t.manage}: ${manage}`, `${t.unsubscribe}: ${unsub}`, `${t.privacy}: ${privacy}`].join("\n");
-  await sendViaBrevo({ to: opts.email, subject: c.subject, html, text, unsubscribe: unsub, tags: ["lead-magnet-payindex"] });
+  const { subject, html, text } = renderPayIndexPdfEmail({ locale: loc, link, unsubscribeUrl: unsub, manageUrl: manageUrl(loc, opts.subscriberToken) });
+  await sendViaBrevo({ to: opts.email, subject, html, text, unsubscribe: unsub, tags: ["lead-magnet-payindex"] });
   await prisma.emailLog
-    .create({ data: { to: opts.email, kind: "LEADMAGNET", locale: loc, subject: c.subject, applicationIds: "{}", status: "SENT" } })
+    .create({ data: { to: opts.email, kind: "LEADMAGNET", locale: loc, subject, applicationIds: "{}", status: "SENT" } })
     .catch((e) => console.error("leadmagnet: could not write the email log:", e));
   return true;
 }

@@ -142,6 +142,16 @@ export async function readPreview(now = new Date()): Promise<MergePreview | null
   }
 }
 
+/**
+ * Seat for a row placed by the admin merge. Pedro 2026-12-08: every pending sign-up until 30/11 → group 1 (19 €, even past 50,
+ * as D1); every pending sign-up after 30/11 → group 2 (24 €), even past its 50 seats. Never the launch list.
+ */
+export async function placeMergeSeat(tx: Parameters<typeof placeNext>[0], consentAt: Date): Promise<{ wave: number; seat: number }> {
+  if (honoursGroup1(consentAt)) return (await placeNext(tx, consentAt))!;
+  const last = (await tx.proWaitlist.findFirst({ where: { wave: 2 }, orderBy: { seat: "desc" }, select: { seat: true } }))?.seat ?? 0;
+  return { wave: 2, seat: last + 1 };
+}
+
 export type MergeResult =
   | { state: "stale" }
   | { state: "applied"; group1: number; group2: number; launchList: number; skipped: number; alreadyConfirmed: number };
@@ -169,7 +179,7 @@ export async function applyMerge(previewAt: string, audit: AuditFn, now = new Da
         const ordered = open.filter((r) => ok.has(r.id)).sort((a, b) => a.consentAt.getTime() - b.consentAt.getTime() || a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
         const counts = { group1: 0, group2: 0, launchList: 0 };
         for (const r of ordered) {
-          const place = await placeNext(tx, r.consentAt);
+          const place = await placeMergeSeat(tx, r.consentAt);
           const done = await tx.proWaitlist.updateMany({
             where: { id: r.id, confirmedAt: null },
             data: { confirmedAt: now, wave: place?.wave ?? null, seat: place?.seat ?? null, confirmedBy: ADMIN_BF },

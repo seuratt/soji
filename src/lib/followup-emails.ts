@@ -371,7 +371,8 @@ export async function runFollowups(opts: { force?: boolean; sendReal?: boolean; 
 
   const sentLast24h = real
     ? await prisma.emailLog.count({
-        where: { status: "SENT", kind: { notIn: ["newsletter", "NEWSLETTER"] }, createdAt: { gt: new Date(now.getTime() - DAY) } },
+        // App e-mail (app_*) goes through Brevo since 2026-12-09, so it does not use the mailboxes' quota.
+        where: { status: "SENT", kind: { notIn: ["newsletter", "NEWSLETTER"] }, NOT: { kind: { startsWith: "app_" } }, createdAt: { gt: new Date(now.getTime() - DAY) } },
       })
     : 0;
   let budget = Math.max(0, Math.min(MAX_EMAILS_PER_RUN, DAILY_CAP * mailboxCount() - sentLast24h));

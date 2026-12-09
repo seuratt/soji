@@ -18,14 +18,15 @@ export type MailResult = { ok: boolean; provider: string; id?: string; error?: s
 type Provider = "brevo" | "resend" | "smtp" | "dev" | "none";
 
 /**
- * Owner decision 2026-11-12: app e-mail uses the same method as the application e-mails — the site's SMTP mailboxes in
- * rotation (each with its own daily limit, ~100), replies going to info@sojistudio.com. Brevo/Resend stay available by
- * setting TRANSACTIONAL_PROVIDER explicitly.
+ * Owner decision 2026-12-09 (replaces 2026-11-12): app e-mail goes through Brevo whenever BREVO_API_KEY is set, so it
+ * never spends the Hostinger mailboxes' quota. Those mailboxes also send the Supabase Auth sign-up e-mails (info@), and
+ * running them dry blocked sign-ups. TRANSACTIONAL_PROVIDER=smtp brings back the SMTP rotation; resend stays available.
  */
 export function providerFromEnv(env: NodeJS.ProcessEnv = process.env): Provider {
   const p = (env.TRANSACTIONAL_PROVIDER ?? "").toLowerCase();
   if (p === "brevo" && env.BREVO_API_KEY) return "brevo";
   if (p === "resend" && env.RESEND_API_KEY) return "resend";
+  if (p !== "smtp" && p !== "brevo" && env.BREVO_API_KEY && env.NODE_ENV === "production") return "brevo";
   if (env.MAIL_TRANSPORT === "json") return "smtp";
   if (env.SMTP_HOST && env.SMTP_USER && (p === "smtp" || env.NODE_ENV === "production")) return "smtp";
   return env.NODE_ENV === "production" ? "none" : "dev";
@@ -44,7 +45,8 @@ function parseFrom(raw: string | undefined): { name: string; email: string } | n
 }
 
 async function deliver(provider: Provider, msg: MailMessage, env: NodeJS.ProcessEnv): Promise<MailResult> {
-  const from = parseFrom(env.APP_MAIL_FROM || env.ACADEMY_MAIL_FROM);
+  // Brevo default sender: the one the newsletter already sends from (verified in Brevo).
+  const from = parseFrom(env.APP_MAIL_FROM || env.ACADEMY_MAIL_FROM) ?? (provider === "brevo" ? { name: "SOJI", email: env.NEWSLETTER_FROM_EMAIL || "pedro.serra@sojistudio.com" } : null);
   if (provider === "none") return { ok: false, provider, error: "no transactional provider configured" };
   if (provider === "dev") {
     const dir = path.join(process.cwd(), ".mail-outbox");
@@ -66,7 +68,7 @@ async function deliver(provider: Provider, msg: MailMessage, env: NodeJS.Process
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": env.BREVO_API_KEY!, "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ sender: from, to: [{ email: msg.to }], subject: msg.subject, htmlContent: msg.html, textContent: msg.text, tags: [msg.tag] }),
+      body: JSON.stringify({ sender: from, replyTo: { email: "info@sojistudio.com", name: "SOJI" }, to: [{ email: msg.to }], subject: msg.subject, htmlContent: msg.html, textContent: msg.text, tags: [msg.tag] }),
     });
     if (!res.ok) return { ok: false, provider, error: `brevo ${res.status}`, uncertain: res.status >= 500 };
     const j = (await res.json().catch(() => ({}))) as { messageId?: string };

@@ -34,6 +34,14 @@ describe("sendTransactional", () => {
     expect(body.sender).toEqual({ name: "SOJI", email: "hello@sojistudio.com" });
     expect(vi.mocked(prisma.emailLog.create).mock.calls[0]![0].data).toMatchObject({ kind: "app_trial_start", status: "SENT" });
   });
+  it("Brevo by default in production uses the newsletter sender and replies to info@", async () => {
+    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ messageId: "m2" }), { status: 201 }));
+    const r = await sendTransactional(msg, { NODE_ENV: "production", BREVO_API_KEY: "k", SMTP_HOST: "smtp.x", SMTP_USER: "a@x" } as unknown as NodeJS.ProcessEnv);
+    expect(r).toMatchObject({ ok: true, provider: "brevo" });
+    const body = JSON.parse(String(f.mock.calls[0]![1]!.body));
+    expect(body.sender).toEqual({ name: "SOJI", email: "pedro.serra@sojistudio.com" });
+    expect(body.replyTo).toEqual({ email: "info@sojistudio.com", name: "SOJI" });
+  });
   it("a provider error is returned and logged, not thrown", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("no", { status: 401 }));
     const r = await sendTransactional(msg, env({ TRANSACTIONAL_PROVIDER: "resend", RESEND_API_KEY: "k", APP_MAIL_FROM: "hello@sojistudio.com" }));
@@ -57,8 +65,14 @@ describe("renderAppEmail", () => {
   });
 });
 
-describe("providerFromEnv: SMTP mailboxes (owner decision 2026-11-12)", () => {
-  it("uses the SMTP mailboxes in production when no provider is named", () => {
+describe("providerFromEnv: Brevo by default, SMTP mailboxes as fallback (owner decision 2026-12-09)", () => {
+  it("uses Brevo in production when the key is set and no provider is named", () => {
+    expect(providerFromEnv({ NODE_ENV: "production", SMTP_HOST: "smtp.x", SMTP_USER: "a@x", BREVO_API_KEY: "k" } as unknown as NodeJS.ProcessEnv)).toBe("brevo");
+  });
+  it("TRANSACTIONAL_PROVIDER=smtp keeps the mailboxes", () => {
+    expect(providerFromEnv({ NODE_ENV: "production", SMTP_HOST: "smtp.x", SMTP_USER: "a@x", BREVO_API_KEY: "k", TRANSACTIONAL_PROVIDER: "smtp" } as unknown as NodeJS.ProcessEnv)).toBe("smtp");
+  });
+  it("uses the SMTP mailboxes in production when there is no Brevo key", () => {
     expect(providerFromEnv({ NODE_ENV: "production", SMTP_HOST: "smtp.x", SMTP_USER: "a@x" } as unknown as NodeJS.ProcessEnv)).toBe("smtp");
   });
   it("an explicit Brevo choice still wins", () => {

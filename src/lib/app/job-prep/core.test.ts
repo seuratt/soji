@@ -172,8 +172,8 @@ describe("02/12 · job-tailored CV changes (before / after / why)", () => {
     expect(issues([ch({ field: "bullet", role: 3, bullet: 0, before: "Wrote test plans" })])).toContain("change_not_in_source");
     expect(issues([ch({ field: "bullet", role: 0, bullet: 5, before: "Wrote test plans" })])).toContain("change_not_in_source");
     expect(issues([ch({ after: "QA analyst, 99 workbooks" })])).toContain("new_number");
-    expect(issues([ch({ why: "x".repeat(241) })])).toEqual(["schema"]);
-    expect(issues(Array.from({ length: 26 }, () => ch({})))).toEqual(["schema"]);
+    expect(issues([ch({ why: "x".repeat(241) })])).toEqual(["schema", "schema.changes.why.too_big.240"]);
+    expect(issues(Array.from({ length: 26 }, () => ch({})))).toEqual(["schema", "schema.changes.too_big.25"]);
   });
   it("R4-M2: after must be in the returned CV; why/after get the message's fact checks", () => {
     const issues = (changes: unknown[]) => {
@@ -381,5 +381,20 @@ describe("R7-I4 · ai_soft_flags_mode: hard by default", () => {
     expect(run()).toMatchObject({ ok: false, issues: ["message_new_name"] });
     expect(run("hard")).toMatchObject({ ok: false });
     expect(run("soft")).toMatchObject({ ok: true, flags: [{ text: "Zalando", reason: "unknown_org" }] });
+  });
+});
+
+describe("job preparation output contract", () => {
+  it("reports the rejected field and bound without returning the CV or generated text", () => {
+    const headline = "private CV text ".repeat(20);
+    const result = validateJobPrep({ ...good, headline }, source, job);
+    expect(result).toMatchObject({ ok: false, issues: ["schema", "schema.headline.too_big.120"] });
+    expect(JSON.stringify(result)).not.toContain("private CV text");
+  });
+
+  it("allows a message-only request to keep a source CV with a long original bullet", () => {
+    const cv = { ...source, experience: source.experience.map((role) => ({ ...role, bullets: ["Reviewed spreadsheets. ".repeat(20)] })) };
+    const result = validateJobPrep({ ...good, message: "I reviewed spreadsheets.", bullets: cv.experience.map((role) => role.bullets) }, cv, job, { messageOnly: true });
+    expect(result).toMatchObject({ ok: true, cv });
   });
 });

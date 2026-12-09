@@ -24,6 +24,7 @@ type C = {
     trialCta: string;
     proCta: string;
     retry: string;
+    recover: string;
     check: string;
     next: string;
   };
@@ -101,6 +102,7 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       trialCta: "Start 7 days free",
       proCta: "See Pro",
       retry: "The last attempt failed and did not count towards your limit.",
+      recover: "Continue with my CV",
       check: "Check the conditions in the ad before you apply.",
       next: "Continue",
     },
@@ -203,6 +205,7 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       trialCta: "Começar 7 dias grátis",
       proCta: "Ver o Pro",
       retry: "A última tentativa falhou e não contou para o teu limite.",
+      recover: "Continuar com o meu CV",
       check: "Confirma as condições do anúncio antes de te candidatares.",
       next: "Continuar",
     },
@@ -305,6 +308,7 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       trialCta: "Empezar 7 días gratis",
       proCta: "Ver Pro",
       retry: "El último intento falló y no contó para tu límite.",
+      recover: "Continuar con mi CV",
       check: "Revisa las condiciones del anuncio antes de postularte.",
       next: "Continuar",
     },

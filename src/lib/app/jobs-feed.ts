@@ -3,7 +3,7 @@ import { appDb, appJobReader } from "@/lib/app/db";
 import { matchJobs, sojiMatches, type MatchReason } from "@/lib/cv/match";
 import { profileToPrefs } from "./match-adapter";
 import { checkPreparation } from "./preparation";
-import { canApply, type CanApply } from "./eligibility";
+import { canApply, explicitAdEligibility, readAdRequirements, type CanApply } from "./eligibility";
 import { loadTechRows, parseTechRowSlug, techLocation, techRowSlug, type TechRow } from "./tech-feed";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { regionsOf } from "@/lib/tech-jobs/classify";
@@ -97,7 +97,7 @@ export async function jobsForAccount(accountId: string, locale: string, limit = 
     score: m.score,
     createdAt: m.job.createdAt.toISOString(),
     salary: { min: m.job.salaryMin, max: m.job.salaryMax, currency: m.job.salaryCurrency },
-    elig: canApply(m.job, p),
+    elig: canApply({ ...m.job, adRequirements: readAdRequirements(m.job.translation?.description ?? m.job.translation?.summary) }, p),
     status: statusBySlug.get(m.job.slug) ?? null,
     earlyUntil: m.job.earlyUntil?.toISOString() ?? null,
   }));
@@ -366,7 +366,7 @@ async function allJobsInner(accountId: string, locale: string, opts: { scored: b
     fitParts: partsBy.get(j.slug) ?? null,
     scoreCap: capBy.get(j.slug),
     matched: scoreBy.has(j.slug),
-    elig: p ? canApply(j, p) : null,
+    elig: p ? canApply({ ...j, adRequirements: readAdRequirements(j.translation?.description ?? j.translation?.summary) }, p) : null,
   }));
   if (techOn) {
     const region = p?.country ? regionsOf([p.country]).split(",").filter(Boolean) : [];
@@ -419,7 +419,7 @@ async function allJobsInner(accountId: string, locale: string, opts: { scored: b
     for (const { w, score, parts } of picked)
       // The office place is not an eligibility list (canApply reads it as one), so a Worldwide row's eligibility comes only from
       // the wizard answers (`fit`, below): offices, visa, work mode.
-      rows.push({ ...worldBase(w), score, reason: null, fitParts: parts ?? null, matched: score !== null, elig: null });
+      rows.push({ ...worldBase(w), score, reason: null, fitParts: parts ?? null, matched: score !== null, elig: explicitAdEligibility(readAdRequirements(w.translation.description), p?.country ?? null) });
   }
   // APP-546 C: minimum pay per kind, level and company kind order the fits (notes, never hidden).
   const mins = asMinPay(p?.minPay);

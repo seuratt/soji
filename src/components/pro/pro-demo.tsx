@@ -101,6 +101,7 @@ export function ProDemo({ c, locale, areas, modes, countries, defaultCountry, si
                       <span className="mt-1 block truncate text-[13px] text-text-muted">
                         {j.company} · {c.sources[j.source]}
                       </span>
+                      {j.check && <span className="mt-1 block text-[13px] text-text-muted">{c.check}{j.excerpt ? ` · “${j.excerpt}”` : ""}</span>}
                     </span>
                     <Score n={j.score} band={c.bands[j.band]} label={fill(c.match, { n: j.score })} />
                   </Link>

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { INJECTION_RE, numbersIn, stripTimeExpressions } from "@/lib/cv/validate";
 import type { CvDoc } from "@/lib/cv/render";
+import { CV_DOC_LIMITS as CV_LIMITS } from "@/lib/cv/cv-limits";
 import { CHANGES_MAX, cvChangeSchema, KNOWN_TOOLS, TECH_SHAPE, validateCvAiResult, type CvAiIssue, type CvChange } from "@/lib/app/cv-ai/core";
 import { CURATED_TOOLS, foldText, LEADERSHIP_WORDS, normalizeFacts, PRAISE_WORDS, wordsIn } from "@/lib/app/cv-ai/create-facts";
 import { stringsIn } from "@/lib/cv/pii";
@@ -146,11 +147,11 @@ export const messageLocaleOf = (raw: string | null | undefined): MessageLocale |
 
 /** What the model returns (structured output). Bounded so a bad answer cannot flood the database. */
 export const jobPrepOutputSchema = z.object({
-  headline: z.string().max(160),
-  summary: z.string().max(900),
-  skills: z.array(z.string().max(60)).max(30),
+  headline: z.string().max(CV_LIMITS.headline),
+  summary: z.string().max(CV_LIMITS.summary),
+  skills: z.array(z.string().max(CV_LIMITS.skillLength)).max(CV_LIMITS.skills),
   /** One list per role, same order as the source experience. */
-  bullets: z.array(z.array(z.string().max(300)).max(8)).max(12),
+  bullets: z.array(z.array(z.string().max(CV_LIMITS.bulletLength)).max(CV_LIMITS.bullets)).max(CV_LIMITS.roles),
   message: z.string().max(LETTER_MAX_CHARS),
   notes: z.array(z.string().max(240)).max(6),
   /**
@@ -192,7 +193,7 @@ export function mergeJobPrep(source: CvDoc, out: JobPrepOutput): CvDoc {
   };
 }
 
-export type JobPrepIssue = CvAiIssue | "bullets_shape" | "message_empty" | "message_link" | "message_number" | "message_long" | "message_new_name" | "message_claim";
+export type JobPrepIssue = CvAiIssue | `schema.${string}` | "bullets_shape" | "message_empty" | "message_link" | "message_number" | "message_long" | "message_new_name" | "message_claim";
 
 /**
  * R7-I1 · HARD claim checks on the message, the letter and the change reasons, like the CREATE text: languages (one
@@ -269,8 +270,22 @@ export function validateJobPrep(
     softFlags?: "hard" | "soft";
   } = {},
 ): JobPrepValidation {
-  const parsed = jobPrepOutputSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, issues: ["schema"], injection: false };
+  const textOnly = opts.messageOnly || opts.letter;
+  // Older workers may mirror the source CV into a text-only response. Those fields are unused and obey the source
+  // CV limits, so applying the tailored-output limits to them can reject an otherwise valid message.
+  const input = textOnly && raw && typeof raw === "object"
+    ? { ...raw, headline: "", summary: "", skills: [], bullets: [], changes: [] }
+    : raw;
+  const parsed = jobPrepOutputSchema.safeParse(input);
+  if (!parsed.success) {
+    // Zod's messages and input can include text. Only schema paths, error codes and numeric bounds go to logs/retries.
+    const details = parsed.error.issues.map((issue): JobPrepIssue => {
+      const field = issue.path.filter((part) => typeof part === "string").join(".") || "output";
+      const limit = issue.code === "too_big" ? `.${issue.maximum}` : "";
+      return `schema.${field}.${issue.code}${limit}`;
+    });
+    return { ok: false, issues: ["schema", ...new Set(details.slice(0, 5))], injection: false };
+  }
   const out = parsed.data;
   // Confirmed facts count as source text for the checks (numbers, skills, names), never as CV fields themselves.
   const facts = factsSource(opts.facts);
@@ -358,6 +373,7 @@ export const JOB_PREP_RULES = [
   "Write the CV in docLanguage and the message and notes in messageLanguage. Plain text, no Markdown, no placeholders such as [..] or TBD, no contact details.",
   "Message: at most 120 words, ready to paste into an application form or an e-mail to the company. Why this person fits this role, using only facts from the CV; you may name the role and the company. No links; no numbers that are not in the CV or the ad.",
   "If the person added a note, use it only when it is consistent with the CV.",
+  `Output limits: headline ${CV_LIMITS.headline} characters, summary ${CV_LIMITS.summary}, up to ${CV_LIMITS.skills} skills of ${CV_LIMITS.skillLength} characters, up to ${CV_LIMITS.bullets} bullets per role of ${CV_LIMITS.bulletLength} characters, notes up to 6 of 240 characters. Each gap requirement is at most 120 characters, why and question at most 240 each.`,
   "notes: at most 6 short, practical tips about gaps between the CV and the ad. Never promise results.",
   "mode \"message\" (APP-552): the person applies with their CV as it is. Return headline, summary, skills and bullets unchanged from the CV; only the message and notes matter.",
   "mode \"letter\" (APP-556): a full cover letter of 3 to 4 short paragraphs in messageLanguage, in `message`; the CV fields come back unchanged. Same facts-only rules as the message.",

@@ -85,6 +85,8 @@ export type EligCopy = {
   countryOk: string;
   countryNo: string;
   countryUnknown: string;
+  residenceCheck: string;
+  credentialCheck: string;
   languageOk: string;
   languageMissing: string;
   rulesExcluded: string;
@@ -107,6 +109,10 @@ export function eligReasonText(r: EligibilityReason, c: EligCopy, names: Names):
       return c.countryNo.replace("{countries}", list(r.allowed, names));
     case "country_unknown":
       return c.countryUnknown;
+    case "residence_check":
+      return c.residenceCheck;
+    case "credential_check":
+      return c.credentialCheck;
     case "language_ok":
       return c.languageOk.replace("{language}", names.language(r.language));
     case "language_missing":

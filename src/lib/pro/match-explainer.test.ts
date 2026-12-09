@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+const techJobs = vi.hoisted(() => ({ findMany: vi.fn() }));
+vi.mock("@/lib/prisma", () => ({ prisma: { techJob: techJobs } }));
+vi.mock("@/lib/jobs", () => ({ getActiveJobs: async () => [] }));
+vi.mock("@/lib/tech-jobs/settings", () => ({ getTechSettings: async () => ({ publicOn: true }) }));
 
 import { pointsScore, worldExplain, worldTerms } from "@/lib/app/world-score";
-import { DEMO_AREAS, DEMO_LOCKED_ROWS, demoInputs, pickDemo, type DemoJob } from "./demo-match";
+import { DEMO_AREAS, DEMO_LOCKED_ROWS, demoInputs, demoMatches, pickDemo, type DemoJob } from "./demo-match";
 import { EXPLAINER_COPY } from "./match-explainer-copy";
 
 describe("/pro how we calculate · the example is the App's real score", () => {
@@ -57,4 +60,20 @@ describe("/pro demo", () => {
       expect(chosen.size, area).toBeGreaterThan(0);
     }
   });
+});
+
+it("excludes the Japan listing from the Portuguese demo even when the ATS says worldwide", async () => {
+  const common = { title: "AI Trainer", company: "Example", location: "Remote", countries: ["worldwide"], postedAt: new Date("2026-12-09"), firstSeenAt: new Date("2026-12-09"), salary: null, facts: null };
+  techJobs.findMany.mockResolvedValue([
+    { ...common, id: "jp", slug: "ai-trainer-japan", title: "AI Trainer - Primary Care Doctors - Japan", description: "What you'll bring\nCurrent residence in Japan\nRegistered status as a physician with a current medical license" },
+    { ...common, id: "pt", slug: "ai-trainer-portugal", description: "Candidates must reside in Portugal." },
+    { ...common, id: "unclear", slug: "ai-trainer-unclear", countries: [], description: "Training and evaluating models." },
+  ]);
+  const result = await demoMatches("pt", "ai", "PT", "remote");
+  expect(result?.shown).toEqual(expect.arrayContaining([
+    expect.objectContaining({ href: "/jobs/tech-startups/ai-trainer-portugal" }),
+    expect.objectContaining({ href: "/jobs/tech-startups/ai-trainer-unclear", check: true }),
+  ]));
+  expect(result?.shown.some((role) => role.href.includes("japan"))).toBe(false);
+  expect(result?.more).toBe(0);
 });

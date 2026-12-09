@@ -6,6 +6,7 @@ import { loadApplyData, type ApplyData } from "@/lib/app/apply-data";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale } from "@/lib/app/copy";
 import { loadJobDetail, loadJobPanel, type ClosedJob, type JobDetail } from "@/lib/app/job-detail";
+import { explicitAdEligibility, readAdRequirements, type CanApply } from "@/lib/app/eligibility";
 import { appDb } from "@/lib/app/db";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { asEducation, asExperience, asNotice, asSeniority, asStart, equipmentAnswer, profileHints, schedulesAnswer } from "@/lib/app/profile-wizard";
@@ -33,6 +34,7 @@ export type JobPanelData = {
   detail: JobDetail | null;
   closed: ClosedJob | null;
   missing: boolean;
+  explicitEligibility?: CanApply | null;
   prep: Awaited<ReturnType<typeof jobPrepState>> | undefined;
   /** APP-544: what the posting asks that the person said in the wizard they don't have (equipment, years). Texts, every plan. */
   hints?: string[];
@@ -54,7 +56,7 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
     detail
       ? appDb().proProfile.findUnique({
           where: { accountId: account.id },
-          select: { experience: true, equipment: true, educationLevel: true, schedules: true, startWhen: true, noticePeriod: true, hoursPerWeek: true, seniority: true, inclusiveHints: true, minPay: true },
+          select: { country: true, experience: true, equipment: true, educationLevel: true, schedules: true, startWhen: true, noticePeriod: true, hoursPerWeek: true, seniority: true, inclusiveHints: true, minPay: true },
         })
       : Promise.resolve(null),
     detail ? loadApplyData(account, ent, slug) : Promise.resolve(undefined),
@@ -63,7 +65,7 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
   ]);
   const visa = detail && parseJobRef(slug)?.source === "world" ? await worldVisaForAccount(account.id, slug).catch(() => null) : undefined;
   const h = detail && profile ? hintTexts(detail, profile, appLocale(locale)) : { texts: [] as string[], level: undefined };
-  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level, apply, visa };
+  return { detail, explicitEligibility: ent.paid && detail ? explicitAdEligibility(readAdRequirements(detail.description), profile?.country ?? null) : null, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level, apply, visa };
 }
 
 /**

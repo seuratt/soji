@@ -7,7 +7,7 @@ import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import { cvDocSchema } from "@/lib/app/cv-doc";
 import { buildBaseDoc } from "@/lib/app/base-cv";
 import { docForAgent, quotaWeek, redactionsIn, REVIEWABLE_SOURCES, type CvChange } from "@/lib/app/cv-ai/core";
-import { canApply } from "@/lib/app/eligibility";
+import { canApply, explicitAdEligibility, readAdRequirements } from "@/lib/app/eligibility";
 import { notify } from "@/lib/app/notifications";
 import { safeScore } from "@/lib/app/cv-score";
 import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
@@ -112,18 +112,19 @@ async function jobSource(jobRef: string, locale: string, early: boolean, profile
     return {
       title: w.title, company: w.company, tech: true, externalUrl: w.applyUrl || w.url,
       text: `${w.title} · ${w.company} · ${w.location}\n\n${techTextToMarkdown(w.description)}`.slice(0, JOB_TEXT_MAX),
-      elig: null,
+      elig: profile ? explicitAdEligibility(readAdRequirements(w.description), profile.country) : null,
     };
   }
   const tech = parseTechRowSlug(jobRef);
   if (tech) {
     const t = await getTechJob(tech);
     if (!t || t.closedAt) return null;
-    const location = techLocation(countryList(t.countries));
+    const countries = countryList(t.countries);
+    const location = techLocation(countries);
     return {
       title: t.title, company: t.company, tech: true, externalUrl: t.url,
       text: `${t.title} · ${t.company} · ${location || t.location}\n\n${techTextToMarkdown(t.description)}`.slice(0, JOB_TEXT_MAX),
-      elig: profile ? canApply({ location, remote: true, languages: [], meta: null }, profile, { platform: false }) : null,
+      elig: profile ? canApply({ location, countryScopeKnown: countries.length > 0, remote: true, languages: [], meta: null, adRequirements: readAdRequirements(t.description) }, profile, { platform: false }) : null,
     };
   }
   const slug = entrySlug(jobRef);
@@ -134,7 +135,7 @@ async function jobSource(jobRef: string, locale: string, early: boolean, profile
   return {
     title: tr?.title ?? j.slug, company: j.company, tech: false, externalUrl: null,
     text: `${tr?.title ?? j.slug} · ${j.company} · ${j.location}\n\n${tr?.description ?? ""}`.slice(0, JOB_TEXT_MAX),
-    elig: profile ? canApply(j, profile) : null,
+    elig: profile ? canApply({ ...j, adRequirements: readAdRequirements(en?.description ?? tr?.description) }, profile) : null,
   };
 }
 

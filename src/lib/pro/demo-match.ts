@@ -6,6 +6,7 @@ import { profileToPrefs } from "@/lib/app/match-adapter";
 import { loadTechRows } from "@/lib/app/tech-feed";
 import { loadWorldCandidates, type WorldMode } from "@/lib/app/world-feed";
 import { dedupeWorld, engineCompat, pointsScore, worldExplain, worldTerms, type WorldTerms } from "@/lib/app/world-score";
+import { canApply, explicitAdEligibility, readAdRequirements } from "@/lib/app/eligibility";
 import { fitBand, type FitBand } from "@/lib/app/fit-band";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { regionsOf } from "@/lib/tech-jobs/classify";
@@ -46,7 +47,7 @@ export const isDemoArea = (v: string): v is DemoArea => Object.hasOwn(DEMO_AREAS
 export const isDemoMode = (v: string): v is DemoMode => (DEMO_MODES as readonly string[]).includes(v);
 
 export type DemoSource = "ai" | "tech" | "world";
-export type DemoJob = { title: string; company: string; source: DemoSource; href: string; score: number; band: FitBand };
+export type DemoJob = { title: string; company: string; source: DemoSource; href: string; score: number; band: FitBand; check?: boolean; excerpt?: string };
 export type DemoResult = { shown: DemoJob[]; locked: number[]; more: number };
 type Fit = DemoJob & { createdAt: string };
 
@@ -57,7 +58,7 @@ export function pickDemo(fits: Fit[], shown = DEMO_SHOWN): DemoResult {
   for (const f of sorted) if (picked.length < shown && !picked.some((p) => p.company === f.company)) picked.push(f);
   for (const f of sorted) if (picked.length < shown && !picked.includes(f)) picked.push(f);
   const rest = sorted.filter((f) => !picked.includes(f));
-  return { shown: picked.map((f) => ({ title: f.title, company: f.company, source: f.source, href: f.href, score: f.score, band: f.band })), locked: rest.slice(0, DEMO_LOCKED_ROWS).map((f) => f.score), more: rest.length };
+  return { shown: picked.map((f) => ({ title: f.title, company: f.company, source: f.source, href: f.href, score: f.score, band: f.band, ...(f.check ? { check: true as const } : {}), ...(f.excerpt ? { excerpt: f.excerpt } : {}) })), locked: rest.slice(0, DEMO_LOCKED_ROWS).map((f) => f.score), more: rest.length };
 }
 
 /** The demo answers as the App's scoring inputs (a profile with that profession, those kinds of work and that country). */
@@ -79,16 +80,19 @@ async function remoteFits(area: DemoArea, country: string, locale: string): Prom
     techOn ? loadTechRows({ regions: ["WW", ...region], take: TECH_POOL }).catch(() => []) : Promise.resolve([]),
   ]);
   const out: Fit[] = [];
+  const profile = { country, workAuth: [], languages: [] };
   for (const m of matchJobs(ai, input.prefs, input.targetField)) {
     const title = m.job.translation?.title ?? m.job.enTitle ?? "";
     const c = engineCompat({ title: m.job.enTitle ?? title, company: m.job.company, body: `${m.job.translation?.summary ?? ""} ${m.job.translation?.description ?? ""}` }, m.score, m.reason.role, terms, chosen);
-    if (c.score === null) continue;
-    out.push({ title, company: m.job.company, source: "ai", href: `/jobs/${m.job.slug}`, score: c.score, band: fitBand(c.score), createdAt: new Date(m.job.createdAt).toISOString() });
+    const eligibility = canApply({ ...m.job, adRequirements: readAdRequirements(m.job.translation?.description ?? m.job.translation?.summary) }, profile);
+    if (c.score === null || eligibility.status === "no") continue;
+    out.push({ check: eligibility.status === "check", excerpt: eligibility.status === "check" ? eligibility.excerpt ?? undefined : undefined, title, company: m.job.company, source: "ai", href: `/jobs/${m.job.slug}`, score: c.score, band: fitBand(c.score), createdAt: new Date(m.job.createdAt).toISOString() });
   }
   for (const m of matchJobs(tech, input.prefs, input.targetField)) {
     const c = engineCompat({ title: m.job.title, company: m.job.company, body: m.job.translation?.description ?? "" }, m.score, m.reason.role, terms, chosen);
-    if (c.score === null) continue;
-    out.push({ title: m.job.title, company: m.job.company, source: "tech", href: `/jobs/tech-startups/${m.job.slug}`, score: c.score, band: fitBand(c.score), createdAt: m.job.createdAt });
+    const eligibility = canApply(m.job, profile, { platform: false });
+    if (c.score === null || eligibility.status === "no") continue;
+    out.push({ check: eligibility.status === "check", excerpt: eligibility.status === "check" ? eligibility.excerpt ?? undefined : undefined, title: m.job.title, company: m.job.company, source: "tech", href: `/jobs/tech-startups/${m.job.slug}`, score: c.score, band: fitBand(c.score), createdAt: m.job.createdAt });
   }
   return out;
 }
@@ -99,9 +103,12 @@ async function worldFits(area: DemoArea, country: string, mode: WorldMode): Prom
   // The App's candidate read (world-feed.ts loadWorldCandidates): title words, newest first, LIMIT DEMO_WORLD_POOL.
   const words = [...terms.keywords, ...terms.roleKeywords];
   const rows = await loadWorldCandidates({ countries: [country], modes: [mode] }, words, [], DEMO_WORLD_POOL);
-  return dedupeWorld(rows.map((w) => ({ w, score: pointsScore(worldExplain(w, terms).pts) })))
-    .filter((x): x is { w: (typeof rows)[number]; score: number } => x.score !== null)
-    .map(({ w, score }) => ({ title: w.title, company: w.company, source: "world" as const, href: `/jobs/worldwide/${w.slug}`, score, band: fitBand(score), createdAt: w.createdAt }));
+  return dedupeWorld(rows.map((w) => ({ w, score: pointsScore(worldExplain(w, terms).pts) }))).flatMap(({ w, score }) => {
+    const eligibility = explicitAdEligibility(readAdRequirements(w.translation.description), country);
+    if (score === null || eligibility?.status === "no") return [];
+    const check = !eligibility || eligibility.status === "check";
+    return [{ title: w.title, company: w.company, source: "world", href: `/jobs/worldwide/${w.slug}`, score, band: fitBand(score), createdAt: w.createdAt, check, excerpt: check ? eligibility?.excerpt ?? undefined : undefined }];
+  });
 }
 
 const cache = new Map<string, { at: number; v: Promise<DemoResult> }>();

@@ -39,6 +39,7 @@ export type ExplainerCopy = {
     button: string;
     sending: string;
     match: string;
+    check: string;
     bands: { top: string; high: string; mid: string };
     sources: Record<DemoSource, string>;
     lockedTitle: string;
@@ -100,6 +101,7 @@ const en: ExplainerCopy = {
     button: "Show my 3 roles",
     sending: "Searching…",
     match: "{n}% compatible",
+    check: "Eligibility to check",
     bands: { top: "Very high", high: "High", mid: "Medium" },
     sources: { ai: "AI jobs", tech: "Tech & Startups", world: "Worldwide" },
     lockedTitle: "+{n} more compatible roles",
@@ -161,6 +163,7 @@ const pt: ExplainerCopy = {
     button: "Ver as minhas 3 vagas",
     sending: "A procurar…",
     match: "{n}% compatível",
+    check: "Elegibilidade por confirmar",
     bands: { top: "Muito alta", high: "Alta", mid: "Média" },
     sources: { ai: "Vagas de IA", tech: "Tech & Startups", world: "Worldwide" },
     lockedTitle: "+{n} vagas compatíveis",
@@ -222,6 +225,7 @@ const es: ExplainerCopy = {
     button: "Ver mis 3 ofertas",
     sending: "Buscando…",
     match: "{n} % compatible",
+    check: "Requisitos por confirmar",
     bands: { top: "Muy alta", high: "Alta", mid: "Media" },
     sources: { ai: "Empleos de IA", tech: "Tech & Startups", world: "Worldwide" },
     lockedTitle: "+{n} ofertas compatibles",
@@ -283,6 +287,7 @@ const fr: ExplainerCopy = {
     button: "Voir mes 3 offres",
     sending: "Recherche…",
     match: "{n} % compatible",
+    check: "Admissibilité à vérifier",
     bands: { top: "Très élevée", high: "Élevée", mid: "Moyenne" },
     sources: { ai: "Emplois IA", tech: "Tech & Startups", world: "Worldwide" },
     lockedTitle: "+{n} offres compatibles",
@@ -344,6 +349,7 @@ const de: ExplainerCopy = {
     button: "Meine 3 Stellen zeigen",
     sending: "Suche läuft…",
     match: "{n} % passend",
+    check: "Voraussetzungen prüfen",
     bands: { top: "Sehr hoch", high: "Hoch", mid: "Mittel" },
     sources: { ai: "KI-Jobs", tech: "Tech & Startups", world: "Worldwide" },
     lockedTitle: "+{n} weitere passende Stellen",
@@ -405,6 +411,7 @@ const it: ExplainerCopy = {
     button: "Mostra le mie 3 offerte",
     sending: "Ricerca in corso…",
     match: "{n}% compatibile",
+    check: "Requisiti da verificare",
     bands: { top: "Molto alta", high: "Alta", mid: "Media" },
     sources: { ai: "Lavori IA", tech: "Tech & Startups", world: "Worldwide" },
     lockedTitle: "+{n} offerte compatibili",
@@ -466,6 +473,7 @@ const hi: ExplainerCopy = {
     button: "मेरी 3 नौकरियाँ दिखाएँ",
     sending: "खोज रहे हैं…",
     match: "{n}% मेल",
+    check: "पात्रता की पुष्टि करें",
     bands: { top: "बहुत ऊँचा", high: "ऊँचा", mid: "मध्यम" },
     sources: { ai: "AI नौकरियाँ", tech: "Tech & Startups", world: "Worldwide" },
     lockedTitle: "+{n} और मेल खाती नौकरियाँ",

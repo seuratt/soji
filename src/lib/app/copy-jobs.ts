@@ -40,6 +40,8 @@ type C = {
     countryOk: string;
     countryNo: string;
     countryUnknown: string;
+    residenceCheck: string;
+    credentialCheck: string;
     languageOk: string;
     languageMissing: string;
     rulesExcluded: string;
@@ -241,6 +243,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       countryOk: "Your country ({country}) is accepted.",
       countryNo: "Only for: {countries}.",
       countryUnknown: "Add your country to your profile to know for sure.",
+      residenceCheck: "Check the residence requirement in the listing.",
+      credentialCheck: "Check the required professional licence.",
       languageOk: "You have the language this role asks for ({language}).",
       languageMissing: "The role asks for {language}, which is not in your profile.",
       rulesExcluded: "The platform's rules exclude {country}.",
@@ -423,6 +427,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       countryOk: "O teu país ({country}) é aceite.",
       countryNo: "Só para: {countries}.",
       countryUnknown: "Junta o teu país ao perfil para saberes ao certo.",
+      residenceCheck: "Confirma o requisito de residência no anúncio.",
+      credentialCheck: "Confirma se tens a licença profissional exigida.",
       languageOk: "Tens a língua que a vaga pede ({language}).",
       languageMissing: "A vaga pede {language}, que não está no teu perfil.",
       rulesExcluded: "As regras da plataforma excluem {country}.",
@@ -605,6 +611,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       countryOk: "Tu país ({country}) está aceptado.",
       countryNo: "Solo para: {countries}.",
       countryUnknown: "Añade tu país al perfil para saberlo con certeza.",
+      residenceCheck: "Confirma el requisito de residencia del anuncio.",
+      credentialCheck: "Confirma si tienes la licencia profesional requerida.",
       languageOk: "Tienes el idioma que pide la oferta ({language}).",
       languageMissing: "La oferta pide {language}, que no está en tu perfil.",
       rulesExcluded: "Las reglas de la plataforma excluyen {country}.",

@@ -130,7 +130,12 @@ export function rejectionNote(issues: string[], reasons: string[] = []): string 
     change_not_applied: "a change whose after text is not in the CV you returned",
     message_new_name: "a company, school, certificate, tool or skill phrase in the message or in a change (after or why) that is not in the CV, the confirmed facts or the job ad. Skill phrases count too: name skills with the CV's own words, with no new describing word in front ('database queries' when the CV says 'queries'). The company and role you apply to are fine; do not drop them",
   };
-  const lines = issues.map((i) => `- ${known[i] ?? i}`);
+  const lines = issues.map((i) => {
+    const field = /^schema\.([a-z.]+)\.(too_big|invalid_type|invalid_value)(?:\.(\d+))?$/i.exec(i);
+    if (!field) return `- ${known[i] ?? i}`;
+    const limit = field[3] ? ` (maximum ${field[3]} characters or items)` : "";
+    return `- The field ${field[1]} failed validation: ${field[2]}${limit}.`;
+  });
   // Round 9 · the verifier's reasons (the exact claims) go along, so the next answer drops exactly those.
   const detail = reasons.length ? `\nThe claims to remove or fix:\n${reasons.slice(0, 10).map((r) => `- ${r}`).join("\n")}` : "";
   return `The server rejected your previous answer for:\n${lines.join("\n")}${detail}\nWrite the whole answer again, keeping everything else, and fix exactly these problems. Facts only from the source.`;

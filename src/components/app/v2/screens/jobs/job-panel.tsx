@@ -150,6 +150,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
   // QA I1: a failed call is its own state ("error", with "Tentar outra vez"), never "closed"; QA I5: closed roles too.
   type Data = { state: "loading" } | { state: "ok"; detail: JobDetail } | { state: "error" } | { state: "closed"; closed: ClosedJob | null };
   const [data, setData] = React.useState<Data>({ state: "loading" });
+  const [explicitEligibility, setExplicitEligibility] = React.useState<Awaited<ReturnType<typeof jobPanelData>>["explicitEligibility"]>(null);
   const [seed, setSeed] = React.useState<JobPrepState | null | undefined>(undefined);
   // APP-544: what this posting asks that the person said (wizard) they don't have.
   const [hints, setHints] = React.useState<string[]>([]);
@@ -169,6 +170,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
         if (d.detail) {
           setData({ state: "ok", detail: d.detail });
           setSeed(d.prep ?? null);
+          setExplicitEligibility(d.explicitEligibility);
           setHints(d.hints ?? []);
           setLevelHint(d.levelHint);
           setApplyData(d.apply ?? null);
@@ -207,12 +209,23 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
   // AI preparation (paid plans only; the free plan never asks). Polls while it is being prepared.
   const { state: prep, reload } = useJobPrep(paid ? job.slug : null, { manual: true, seed });
   const prepInput = prep === undefined ? undefined : prep === null ? { enabled: false, paid, status: null, left: 0 } : { enabled: prep.enabled, paid: prep.paid, status: prep.prep?.status ?? null, left: prep.usage.left };
-  const ai = aiOption({ paid, elig: job.elig?.status ?? null, prep: prepInput, trialAvailable });
+  const elig = paid
+    ? job.elig?.status === "no" || (job.elig?.status === "check" && explicitEligibility?.status === "ok")
+      ? job.elig
+      : explicitEligibility ? { ...explicitEligibility, notes: job.elig?.notes ?? [] } : job.elig
+    : null;
+  const ai = aiOption({ paid, elig: elig?.status ?? null, prep: prepInput, trialAvailable });
   const [applyOpen, setApplyOpen] = React.useState(false);
   const [applyKey, setApplyKey] = React.useState(0);
+  const [preferExisting, setPreferExisting] = React.useState(false);
   const openApply = () => {
+    setPreferExisting(false);
     setApplyKey((k) => k + 1);
     setApplyOpen(true);
+  };
+  const recoverApply = () => {
+    openApply();
+    setPreferExisting(true);
   };
   const [trialOpen, setTrialOpen] = React.useState(false);
   const l = appLocale(locale);
@@ -227,12 +240,11 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
   const where = job.where ?? jobWhere(job, locale, c.v2);
   const hours = hoursLabel(detail?.hoursPerWeek, t.hours);
   // QA I1: the same rule as the row (fitPercent): no % and no "Porque te serve" on a role that is not a fit.
-  const score = fitPercent(job, paid);
+  const score = fitPercent({ ...job, elig }, paid);
   const why = score !== null ? (job.why ?? []).slice(0, WHY_MAX) : [];
   const notFit = paid && score === null ? job.notFitText : undefined;
   // QA R2-M6: the level is said once, in "Não conta como compatível", when that section shows it.
   const shownHints = notFit && job.notFit?.kind === "level" ? hints.filter((h) => h !== levelHint) : hints;
-  const elig = paid ? job.elig : null;
 
   // Save → "Guardada", with Desfazer (QA I2–I4): one request at a time; Desfazer only deletes a row THIS click created;
   // focus moves to the element that takes the button's place ("Guardada" after saving, "Guardar" after undoing).
@@ -501,6 +513,14 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
             </p>
           )}
 
+          {paid && prep?.prep?.status === "FAILED" && (
+            <section aria-labelledby="jp-prep-failed" className="flex flex-col items-start gap-2">
+              <h3 id="jp-prep-failed" className="v2-heading">{t.prepTitle}</h3>
+              <p className="v2-meta" role="status">{ac.choose.retry}</p>
+              <Button size="sm" variant="secondary" onClick={recoverApply}>{ac.choose.recover}</Button>
+            </section>
+          )}
+
           {paid && prep?.prep && prep.prep.status !== "FAILED" && (
             <section aria-labelledby="jp-prep" className="flex flex-col gap-3">
               <h3 id="jp-prep" className="v2-heading">
@@ -660,7 +680,8 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
           key={applyKey}
           open={applyOpen}
           onOpenChange={setApplyOpen}
-          startAt={(stage === "preparing" ? "progress" : stage === "review" ? "review" : "choose") as ApplyStep}
+          startAt={(preferExisting ? "choose" : stage === "preparing" ? "progress" : stage === "review" ? "review" : "choose") as ApplyStep}
+          preferExisting={preferExisting}
           job={{ slug: job.slug, title: job.title, company: job.company }}
           detail={detail}
           t={ac}

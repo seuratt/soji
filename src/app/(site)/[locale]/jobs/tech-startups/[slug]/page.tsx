@@ -10,7 +10,8 @@ import { formatDate } from "@/lib/utils";
 import { absoluteUrl } from "@/lib/site";
 import { jobValidThrough, jsonLdString, localizedPath } from "@/lib/seo";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
-import { countryList, countryNames, descriptionHtml, getTechJob, MIN_INDEX_WORDS, summaryOf } from "@/lib/tech-jobs/queries";
+import { countryNames, descriptionHtml, getTechJob, MIN_INDEX_WORDS, summaryOf } from "@/lib/tech-jobs/queries";
+import { techDetailScope } from "@/lib/job-extras/apply-scope";
 import { placeOnly, toBlocks } from "@/lib/tech-jobs/text";
 import { worldCopy } from "@/lib/world/copy";
 import { roleMetaDescription } from "@/lib/job-meta";
@@ -80,8 +81,9 @@ export default async function TechJobPage({ params, searchParams }: Props) {
     );
   }
 
-  const codes = countryList(job.countries);
-  const worldwide = codes.includes("worldwide");
+  const scope = techDetailScope(job.countries, job.description);
+  const codes = scope.kind === "list" ? scope.codes : [];
+  const worldwide = scope.kind === "worldwide";
   const names = countryNames(codes, locale);
   const shown = names.length > 8 ? `${names.slice(0, 8).join(", ")} ${c.andMore(names.length - 8)}` : names.join(", ");
   const where = worldwide ? c.worldwide : names.length ? c.countriesSaid(shown) : c.unknownPlace;
@@ -98,7 +100,7 @@ export default async function TechJobPage({ params, searchParams }: Props) {
   };
 
   // Who posted it and the job FAQ (SEO-12/13); the visitor's own country is answered in the browser (SEO-11).
-  const extras = await careersJobExtras({ ...job, ats }, locale);
+  const extras = await careersJobExtras({ ...job, countries: worldwide ? ["worldwide"] : codes, ats }, locale);
 
   const jsonLd = {
     "@context": "https://schema.org/",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { canApply } from "./eligibility";
+import { techDetailScope, visitorVerdict } from "@/lib/job-extras/apply-scope";
+import { canApply, explicitAdEligibility, readAdRequirements } from "./eligibility";
 
 /** One rule for every App screen (audit 2026-11-25 C1, Pedro: "misto"). */
 const ptProfile = { country: "PT", workAuth: [], languages: [{ code: "pt" }, { code: "en" }] };
@@ -51,5 +52,42 @@ describe("canApply", () => {
     const e = canApply({ location: "Portugal, Spain", remote: true, languages: [], meta: null }, ptProfile, { platform: false });
     expect(e.status).toBe("ok");
     expect(e.notes).toEqual([]);
+  });
+});
+
+describe("explicit requirements in the listing", () => {
+  const ad = "What you’ll bring\n• Current residence in Japan\n• Registered status as a physician with a current medical license";
+  const adRequirements = readAdRequirements(ad);
+  const remote = { location: "Worldwide", remote: true, languages: [], meta: null };
+
+  it("uses the listed residence over the remote label or a work permit", () => {
+    const profile = { ...ptProfile, workAuth: [{ country: "JP" }] };
+    const result = canApply({ ...remote, adRequirements }, profile, { platform: false });
+    expect(result).toMatchObject({ status: "no", excerpt: "Current residence in Japan", reasons: [{ kind: "country_no", allowed: ["JP"] }] });
+    expect(explicitAdEligibility(adRequirements, "PT")).toMatchObject({ status: result.status, excerpt: result.excerpt });
+    expect(visitorVerdict(techDetailScope(["worldwide"], ad), "PT")).toBe("no");
+  });
+
+  it("asks the person to verify the licence if the residence is a match", () => {
+    expect(canApply({ ...remote, adRequirements }, { ...ptProfile, country: "JP" })).toMatchObject({
+      status: "check",
+      excerpt: "Registered status as a physician with a current medical license",
+      reasons: [{ kind: "country_ok", country: "JP" }, { kind: "credential_check" }],
+    });
+  });
+
+  it("accepts either explicitly listed country and checks an incomplete applicant profile", () => {
+    const job = { ...remote, adRequirements: readAdRequirements("Applicants must reside in Portugal or Brazil.") };
+    expect(canApply(job, ptProfile).status).toBe("ok");
+    expect(canApply(job, { ...ptProfile, country: "BR" }).status).toBe("ok");
+    expect(canApply(job, { ...ptProfile, country: null }).status).toBe("check");
+    expect(canApply({ ...remote, adRequirements: readAdRequirements("Residência atual no Japão.") }, ptProfile).status).toBe("no");
+  });
+
+  it("keeps ambiguous alternatives open and ignores office locations or preferences", () => {
+    const job = { ...remote, adRequirements: readAdRequirements("Must live in Japan or another approved country.") };
+    expect(canApply(job, ptProfile).status).toBe("check");
+    expect(readAdRequirements("Our company is based in Japan.\nResidence in Japan is preferred.")).toBeUndefined();
+    expect(readAdRequirements("Our company is based in Japan.\nBased in Japan preferred.")).toBeUndefined();
   });
 });

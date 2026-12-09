@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { readAdRequirements } from "./eligibility";
 import { classifyTitle } from "@/lib/job-taxonomy";
 import { countryList } from "@/lib/tech-jobs/queries";
 
@@ -50,6 +51,7 @@ export async function loadTechRows(opts: { regions: string[] | null; take: numbe
       createdAt: (r.postedAt ?? r.firstSeenAt).toISOString(),
       // MatchJob shape for matchJobs / canApply.
       location: techLocation(countries),
+      countryScopeKnown: countries.length > 0,
       remote: true,
       contractType: "full_time",
       salaryMin: null,
@@ -59,6 +61,7 @@ export async function loadTechRows(opts: { regions: string[] | null; take: numbe
       translation: { title: r.title, description: r.description.slice(0, 4000) },
       enTitle: r.title,
       meta: null,
+      adRequirements: readAdRequirements(r.description),
       /** APP-547 structured facts (read with readFacts). */
       facts: r.facts as unknown,
       /** APP-553 · stored countries (["worldwide"], ISO codes or []) for the filters and the visa state. */

@@ -6,7 +6,7 @@ import { classifyTitle } from "@/lib/job-taxonomy";
 import { memoizeAsync } from "@/lib/memo";
 import { regionsOf, type TechArea } from "@/lib/tech-jobs/classify";
 import { wdb, worldEnabled } from "@/lib/world/db";
-import { aiScope, codesScope, visitorVerdict, type ApplyScope } from "./apply-scope";
+import { aiScope, codesScope, techDetailScope, visitorVerdict, type ApplyScope } from "./apply-scope";
 import { AREA_TO_FIELDS, pickSimilar, sectionPath, type JobSection, type SimilarCandidate } from "./similar";
 
 /**
@@ -96,9 +96,9 @@ export async function jobFit(section: JobSection, slug: string, locale: string, 
     areas = self.areas;
     aiFields = self.areas;
   } else if (section === "tech") {
-    const row = await prisma.techJob.findUnique({ where: { slug }, select: { countries: true, area: true, closedAt: true } });
+    const row = await prisma.techJob.findUnique({ where: { slug }, select: { countries: true, area: true, closedAt: true, description: true } });
     if (!row || row.closedAt) return null;
-    scope = codesScope(row.countries);
+    scope = techDetailScope(row.countries, row.description);
     areas = [row.area];
     aiFields = AREA_TO_FIELDS[row.area as TechArea] ?? [];
   } else {

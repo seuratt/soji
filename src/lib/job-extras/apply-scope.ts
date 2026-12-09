@@ -1,4 +1,5 @@
 import { canonicalCode, countryCode, describeLocation, placeCountryCodes } from "@/lib/location";
+import { readAdRequirements } from "@/lib/app/eligibility";
 
 /**
  * "Can I apply?" on a job page (SEO-11): who a role is open to, as ISO country codes, from the job's own data only.
@@ -29,6 +30,16 @@ export function codesScope(raw: unknown): ApplyScope {
   // Old codes stored by earlier crawls ("FX" for France) count as the current one (QA FINAL_2 F-1).
   const codes = uniq(list.map((c) => canonicalCode(c)));
   return codes.length ? { kind: "list", codes } : { kind: "unknown" };
+}
+
+/** The public Tech detail shows the same explicit residence clause as the demo and the App. */
+export function techDetailScope(countries: unknown, description: string): ApplyScope {
+  const residence = readAdRequirements(description)?.residence;
+  if (!residence) return codesScope(countries);
+  const scope = codesScope(countries);
+  if (!residence.countries.length) return { kind: "unknown" };
+  const allowed = scope.kind === "list" ? residence.countries.filter((country) => scope.codes.includes(country)) : residence.countries;
+  return allowed.length ? { kind: "list", codes: allowed } : { kind: "unknown" };
 }
 
 /** "yes" / "no" for a visitor's country; null when the role does not say or the country is unknown. */

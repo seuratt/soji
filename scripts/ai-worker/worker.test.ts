@@ -370,6 +370,11 @@ describe("AI worker (APP-556) with a fake client", () => {
     expect(systemPrompt("JOB_PREP", [])).toMatch(/before = the exact original text copied from the CV/);
   });
 
+  it("limits the optional gap questions in both worker paths without rewriting CV fields", () => {
+    const gaps = Array.from({ length: 10 }, (_, i) => ({ requirement: `Requirement ${i}`, why: "Missing", question: "Can you confirm?" }));
+    expect(toContract("JOB_PREP", { ...answer, gaps }, prep())).toEqual({ ...answer, changes: answer.changes.map(({ field, before, after, why }) => ({ field, before, after, why })), gaps: gaps.slice(0, 8) });
+  });
+
   it("M2: MESSAGE/LETTER ask only for the text; the contract's CV fields come from the item, unchanged", () => {
     const text = { message: "Olá", notes: [], gaps: [], injectionSuspected: false };
     expect(toContract("MESSAGE", text, prep({ mode: "message" }))).toEqual({ headline: cv.headline, summary: cv.summary, skills: cv.skills, bullets: [cv.experience[0]!.bullets], ...text });

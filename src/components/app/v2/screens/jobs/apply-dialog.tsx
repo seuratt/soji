@@ -43,6 +43,7 @@ export type ApplyDialogProps = {
   onOpenChange: (o: boolean) => void;
   /** Where the dialog opens: the choice, the progress of a running preparation, or the review of a ready one. */
   startAt: ApplyStep;
+  preferExisting?: boolean;
   job: { slug: string; title: string; company: string };
   detail: JobDetail | null;
   t: T;
@@ -88,8 +89,8 @@ export function ApplyDialog(props: ApplyDialogProps) {
   const { open, onOpenChange, startAt, t, prep, ai } = props;
   const prepRow = prep?.prep ?? null;
   const [step, setStep] = React.useState<ApplyStep>(startAt);
-  const [choice, setChoice] = React.useState<"ai" | "existing">(aiUsable(ai) && prep?.hasCv !== false ? "ai" : "existing");
-  const [cvKey, setCvKey] = React.useState<string>(props.cvs[0]?.key ?? "");
+  const [choice, setChoice] = React.useState<"ai" | "existing">(!props.preferExisting && aiUsable(ai) && prep?.hasCv !== false ? "ai" : "existing");
+  const [cvKey, setCvKey] = React.useState<string>(() => (prepRow?.status === "FAILED" ? props.cvs.find((cv) => cv.id === prepRow.sourceVersionId)?.key : undefined) ?? props.cvs[0]?.key ?? "");
   const [withMessage, setWithMessage] = React.useState(false);
   // The review shows the AI's work, or the CV picked in the list ("Escolher outro CV" from a ready preparation, QA M12).
   const [source, setSource] = React.useState<"prep" | "picked">(startAt === "review" ? "prep" : "picked");
@@ -363,10 +364,11 @@ function ChooseStep(
           {ui.cost.paused}
         </p>
       )}
-      {choice === "ai" && ai === "retry" && !ready && (
-        <p className="v2-meta" role="status">
-          {t.choose.retry}
-        </p>
+      {prepRow?.status === "FAILED" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="v2-meta" role="status">{t.choose.retry}</p>
+          {(choice === "ai" || p.withMessage) && <Button variant="secondary" size="sm" onClick={() => { p.setWithMessage(false); p.setChoice("existing"); }}>{t.choose.recover}</Button>}
+        </div>
       )}
       {choice === "ai" && ai === "check" && !ready && <p className="v2-meta">{t.choose.check}</p>}
 

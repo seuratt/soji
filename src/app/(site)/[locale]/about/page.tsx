@@ -5,6 +5,9 @@ import { pageAlternates } from "@/lib/seo";
 import { Link } from "@/i18n/navigation";
 import { AlertCapture } from "@/components/alert-capture";
 import { getSiteStats } from "@/lib/site-stats";
+import { getSiteNumbers, updatedStamp } from "@/lib/site-numbers";
+import { numbersCopy } from "@/lib/site-numbers-copy";
+import { roughFigure } from "@/lib/pro/site-stats";
 
 export async function generateMetadata({
   params,
@@ -30,8 +33,12 @@ export default async function AboutPage({
   const t = await getTranslations("about");
   const tHome = await getTranslations("home");
   const stats = await getSiteStats();
+  // Onda 2: the open roles come from the one daily summary (site-numbers.ts), like the home and /pro.
+  const daily = await getSiteNumbers().catch(() => null);
+  const nc = numbersCopy(locale);
+  const openFigure = daily ? roughFigure(daily.total, locale) : null;
   const numbers = [
-    { value: String(stats.open), label: t("numOpen") },
+    { value: openFigure ?? String(stats.open), label: t("numOpen") },
     ...(stats.verifiedToday > 0 ? [{ value: String(stats.verifiedToday), label: t("numVerified") }] : []),
     ...(stats.median ? [{ value: `${stats.median.value}/h`, label: t("numMedian", { n: stats.median.n }) }] : []),
     ...(stats.subscribers ? [{ value: String(stats.subscribers), label: t("numSubscribers") }] : []),
@@ -70,6 +77,11 @@ export default async function AboutPage({
             </div>
           ))}
         </div>
+        {daily && openFigure && (
+          <p className="mt-4 text-xs text-text-muted">
+            {nc.updated.replace("{date}", updatedStamp(daily.at))} · {nc.figureBasis}
+          </p>
+        )}
 
         <div className="mt-10">
           <AlertCapture context="home" source="about" locale={locale} />

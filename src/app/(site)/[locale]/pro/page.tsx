@@ -7,6 +7,9 @@ import { Container } from "@/components/container";
 import { PricingCards, Points, SeatBar, WaitlistForm } from "@/components/pro/pro-parts";
 import { fill, proCopy, type ProCopy } from "@/lib/pro/copy";
 import { MIN_COMPANIES, proSiteStats, roughFigure } from "@/lib/pro/site-stats";
+import { getSiteNumbers, updatedStamp } from "@/lib/site-numbers";
+import { numbersCopy } from "@/lib/site-numbers-copy";
+import { ProMatchExplainer } from "@/components/pro/pro-match-explainer";
 import { PRO_EXAMPLE } from "@/lib/pro/example";
 import { waitlistState } from "@/lib/pro/waitlist";
 import { getAppSettings, publicLaunchLive } from "@/lib/app/settings";
@@ -209,8 +212,9 @@ export default async function ProPage({ params, searchParams }: { params: Params
   // Public launch (Pedro 2026-12-07): no waitlist, App buttons instead. Only while the App is reachable; otherwise the waitlist stays.
   const launched = publicLaunchLive(settings);
   const base = proCopy(locale, settings.earlyDays);
-  // Whole-site figures (AI jobs + Tech & Startups + Worldwide), cached; see site-stats.ts for what each one counts.
-  const site = await proSiteStats().catch(() => ({ jobs: 0, companies: 0, recent: 0 }));
+  // Open roles from the one daily summary (site-numbers.ts, Onda 2); companies and new roles from site-stats.ts.
+  const [site, numbers] = await Promise.all([proSiteStats().catch(() => ({ companies: 0, recent: 0 })), getSiteNumbers().catch(() => null)]);
+  const nc = numbersCopy(locale);
   // After both founder groups are full the counter shows the last group as full (spec §2: "Avisa-me no lançamento").
   const total = open.wave ? open.total : PRO_WAVES[PRO_WAVES.length - 1].size;
   const takenInWave = open.wave ? open.taken : total;
@@ -243,7 +247,7 @@ export default async function ProPage({ params, searchParams }: { params: Params
   const badge = few ? fill(c.pricing.badgeFew, { total }) : stage === "1" ? c.pricing.badge : stage === "2" ? c.pricing.badge2 : c.pricing.badgeFull;
   // Rounded down and written short ("7,8 M+"). Companies and new jobs leave Worldwide out, so they are lower bounds ("+");
   // a figure of 0, or fewer than MIN_COMPANIES companies, is left out rather than shown.
-  const figureOf = { jobs: roughFigure(site.jobs, locale), companies: site.companies >= MIN_COMPANIES ? roughFigure(site.companies, locale, true) : null, recent: roughFigure(site.recent, locale, true) };
+  const figureOf = { jobs: numbers ? roughFigure(numbers.total, locale) : null, companies: site.companies >= MIN_COMPANIES ? roughFigure(site.companies, locale, true) : null, recent: roughFigure(site.recent, locale, true) };
   const figures = c.why.stats
     .map((s) => ({ label: s.label, value: figureOf[(s.value.match(/\{(\w+)\}/)?.[1] ?? "") as keyof typeof figureOf] }))
     .filter((s): s is { label: string; value: string } => !!s.value);
@@ -384,6 +388,11 @@ export default async function ProPage({ params, searchParams }: { params: Params
                   </div>
                 ))}
               </dl>
+              {numbers && figureOf.jobs && (
+                <p className="mt-4 max-w-xl text-[13px] leading-relaxed text-text-muted">
+                  {fill(nc.updated, { date: updatedStamp(numbers.at) })} · {nc.figureBasis}
+                </p>
+              )}
             </div>
             <ul className="flex flex-col gap-3 self-center">
               {c.why.pains.map((p) => (
@@ -429,6 +438,9 @@ export default async function ProPage({ params, searchParams }: { params: Params
           </div>
         </Container>
       </section>
+
+      {/* Onda 2: how the compatibility is calculated, and a demo without an account (3 questions, 3 real roles) */}
+      <ProMatchExplainer locale={locale} signupHref={launched ? appLinks(locale, "pro_demo").signup : "#join-form"} />
 
       {/* Example (labelled: invented person, real ad) */}
       <section className="py-24 sm:py-32" id="example">

@@ -205,6 +205,24 @@ export async function openWorldCountCached(): Promise<number | null> {
   return row.cursor;
 }
 
+/**
+ * Onda 2 · Open Worldwide roles of the section's own, without the Tech & Startups mirrors (techSlug set, world/mirror.ts), so
+ * the site's grand total never counts a Tech role twice (site-numbers.ts). On the VPS store this is only the `snap:ownOpen` row
+ * written by scripts/world-snapshots.ts (a page never counts there); off the VPS it is counted here and kept 10 minutes.
+ */
+export type WorldOwnOpen = { n: number; at: string };
+export async function computeWorldOwnOpen(): Promise<WorldOwnOpen> {
+  return { n: await wdb().worldJob.count({ where: { closedAt: null, techSlug: null } }), at: new Date().toISOString() };
+}
+let ownOpenLocal: { at: number; v: WorldOwnOpen } | null = null;
+export async function worldOwnOpenCached(): Promise<WorldOwnOpen | null> {
+  if (worldOnVps()) return readSnapshot<WorldOwnOpen | null>("ownOpen", null);
+  if (ownOpenLocal && Date.now() - ownOpenLocal.at < 600_000) return ownOpenLocal.v;
+  const v = await computeWorldOwnOpen();
+  ownOpenLocal = { at: Date.now(), v };
+  return v;
+}
+
 export async function listWorldJobs(f: WorldFilters, page: number) {
   const words = f.q.trim() && worldOnVps() ? ftWords(f.q.trim().slice(0, 80)) : null;
   const ids = words ? await searchIds(words) : undefined;

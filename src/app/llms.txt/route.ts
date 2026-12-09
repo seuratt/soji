@@ -5,9 +5,8 @@ import { getCvSettings } from "@/lib/cv/settings";
 import { formatEur, parsePricing } from "@/lib/cv/pricing";
 import { countFeedRequest } from "@/lib/feed-hit";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
-import { openTechCount } from "@/lib/tech-jobs/queries";
 import { worldEnabled } from "@/lib/world/db";
-import { openWorldCount } from "@/lib/world/queries";
+import { getSiteNumbers } from "@/lib/site-numbers";
 import { PAY_COUNTRIES, payByCountry, usd } from "@/lib/pay-index";
 import { GLOSSARY } from "@/lib/glossary";
 import { listPayReports } from "@/lib/pay-report";
@@ -37,11 +36,11 @@ export async function GET(request: Request) {
   const worldwide = jobs.filter((j) => j.location.trim().toLowerCase().startsWith("worldwide")).length;
 
   // Complementary sections (SEO-07): counted like their list pages; a section that is off or down is left out.
-  const [techOn, techCount, worldCount] = await Promise.all([
-    getTechSettings().then((s) => s.publicOn).catch(() => false),
-    openTechCount().catch(() => null),
-    worldEnabled() ? openWorldCount().catch(() => null) : Promise.resolve(null),
-  ]);
+  // Onda 2: the section counts come from the one daily summary (site-numbers.ts), like every page; Worldwide without the
+  // Tech & Startups mirrors and never counted here.
+  const [techOn, daily] = await Promise.all([getTechSettings().then((s) => s.publicOn).catch(() => false), getSiteNumbers().catch(() => null)]);
+  const techCount = daily?.tech ?? null;
+  const worldCount = daily?.world ?? null;
 
   const cv = await getCvSettings();
   const fromPrice = formatEur(parsePricing(cv.pricingRaw).tier1.standard, "en");
@@ -57,6 +56,7 @@ export async function GET(request: Request) {
   lines.push("");
   lines.push("## Current numbers (updated daily)");
   lines.push(`- Open roles: ${jobs.length}`);
+  if (daily && daily.total > jobs.length) lines.push(`- Open roles across AI jobs, Tech & Startups and Worldwide: ${daily.total} (summary of ${daily.at.slice(0, 16).replace("T", " ")} UTC)`);
   lines.push(`- Fully remote: ${remote}`);
   lines.push(`- Open to applicants from any country: ${worldwide}`);
   lines.push(`- Roles with pay shown: ${priced.length}${maxPay ? `; highest listed pay: $${maxPay}/hour` : ""}`);

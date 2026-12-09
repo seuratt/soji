@@ -16,7 +16,7 @@ import { cvAlternates, cvSocial } from "@/lib/cv/seo";
 import { COUNTRY_CODES } from "@/lib/cv/countries";
 import type { CvStructure } from "@/lib/cv/structure";
 import { prisma } from "@/lib/prisma";
-import { getJobStats } from "@/lib/jobs";
+import { getSiteNumbers } from "@/lib/site-numbers";
 import { isTargetField } from "@/lib/cv/constants";
 import { breadcrumbJsonLd, jsonLdString, localizedUrl } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -58,7 +58,8 @@ export default async function CvReviewPage({ params, searchParams }: { params: P
   const names = new Intl.DisplayNames([locale], { type: "region" });
   const countries = COUNTRY_CODES.map((code) => ({ code, name: names.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, locale));
   const cleanSrc = src.toLowerCase().replace(/[^a-z0-9._:/-]/g, "").slice(0, 80);
-  const openJobs = (await getJobStats().catch(() => ({ activeJobs: 0 }))).activeJobs;
+  // Onda 2: the AI roles of the one daily summary (site-numbers.ts), the same figure as the home's "AI jobs" door.
+  const openJobs = (await getSiteNumbers().catch(() => null))?.ai ?? 0;
   const allQa = (l.raw("faq") as [string, string][]).map(([q, a], i) => [q, flowV2 && i === 0 ? l("paidNoticeV2") : flowV2 && i === 3 ? l("deliveryV2") : a]);
   const how = l.raw(flowV2 ? "howV2" : "how") as [string, string][];
   const pageUrl = localizedUrl(locale, "cv-review");

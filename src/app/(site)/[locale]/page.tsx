@@ -16,6 +16,9 @@ import { CompanyLogo } from "@/components/company-logo";
 import { Link } from "@/i18n/navigation";
 import { getShowcaseJobs, getJobStats } from "@/lib/jobs";
 import { getSiteStats } from "@/lib/site-stats";
+import { getSiteNumbers } from "@/lib/site-numbers";
+import { roughFigure } from "@/lib/pro/site-stats";
+import { SiteNumbersDoors } from "@/components/site-numbers-doors";
 import { getCollections } from "@/lib/job-collections";
 import { pick } from "@/lib/job-taxonomy";
 import { getPublishedArticles } from "@/lib/articles";
@@ -33,9 +36,9 @@ export async function generateMetadata({
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "seo" });
   const social = socialImages();
-  // The meta description carries the live number of open roles (same figure as the hero stat); never "0 open roles" (QA D1 F-7):
-  // with no count (an import in progress or a database hiccup during an ISR render) the sentence without a number is used.
-  const count = await getJobStats().then((s) => s.activeJobs).catch(() => 0);
+  // The meta description carries the AI roles of the daily summary (the "AI jobs" door, site-numbers.ts); never "0 open roles"
+  // (QA D1 F-7): with no count (an import in progress or a database hiccup during an ISR render) the sentence without a number is used.
+  const count = await getSiteNumbers().then((n) => n?.ai ?? 0).catch(() => 0);
   const description = count > 0 ? t("homeDescription", { count }) : t("homeDescriptionNoCount");
   return {
     title: { absolute: t("homeTitle") },
@@ -67,6 +70,9 @@ export default async function HomePage({
     .map(({ category }) => ({ href: `/jobs/category/${category.slug}`, label: pick(category.name, locale) }));
   const stats = await getJobStats();
   const real = await getSiteStats();
+  // Onda 2: one daily summary for every count on the site (site-numbers.ts); the hero shows its grand total.
+  const numbers = await getSiteNumbers().catch(() => null);
+  const totalFigure = numbers ? roughFigure(numbers.total, locale) : null;
   const tf = await getTranslations("homeFaq");
   const faq = tf.raw("items") as { q: string; a: string }[];
 
@@ -108,7 +114,7 @@ export default async function HomePage({
         searchPlaceholder={t("searchPlaceholder")}
         searchButton={t("searchButton")}
         stats={[
-          { value: String(stats.activeJobs) + "+", label: t("statsJobs") },
+          { value: totalFigure ?? String(stats.activeJobs) + "+", label: t("statsJobs") },
           real.verifiedToday > 0
             ? { value: String(real.verifiedToday), label: t("statsVerified") }
             : { value: String(stats.companies), label: t("statsCompanies") },
@@ -120,6 +126,8 @@ export default async function HomePage({
         words={t.raw("orbitWords") as string[]}
         exitTitle={t("orbitExitTitle")}
       />
+
+      <SiteNumbersDoors numbers={numbers} locale={locale} />
 
       <ProHomeBand locale={locale} />
 

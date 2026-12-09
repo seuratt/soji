@@ -72,8 +72,8 @@
     "how1Body": "Wir beobachten Mercor, Micro1 und andere Plattformen auf offene Remote-Stellen.",
     "how2Title": "Wir übernehmen die Auswahl",
     "how2Body": "Jedes Angebot wird vor der Veröffentlichung auf Vergütung, Seriosität und Remote-Eignung geprüft.",
-    "how3Title": "Sie bewerben sich direkt",
-    "how3Body": "Ein Klick führt Sie direkt zur Bewerbung – ohne Zwischenhändler, ohne zusätzliche Schritte.",
+    "how3Title": "Sie bewerben sich auf einem von zwei Wegen",
+    "how3Body": "Bei den meisten Stellen öffnet ein Klick die Bewerbung des Arbeitgebers. Bei KI-Stellen mit Empfehlung füllen Sie ein kurzes Formular aus und erhalten den nächsten Schritt innerhalb von 48 Stunden an Werktagen per E-Mail.",
     "guidesTitle": "Ratgeber & Einblicke",
     "guidesSubtitle": "Alles, was Sie für einen Remote-Freelance-Job wissen müssen.",
     "readMore": "Weiterlesen",
@@ -161,7 +161,7 @@
   "applyForm": {
     "backToOpportunity": "Zurück zum Angebot",
     "title": "Bewerbung für {title}",
-    "subtitle": "Füllen Sie das untenstehende Formular aus, um sich zu bewerben. Wir prüfen Ihre Bewerbung und melden uns bei Ihnen.",
+    "subtitle": "Füllen Sie das Formular unten aus. Den nächsten Schritt zur Bewerbung erhalten Sie innerhalb von 48 Stunden an Werktagen per E-Mail.",
     "firstName": "Vorname",
     "lastName": "Nachname",
     "email": "E-Mail",
@@ -172,7 +172,7 @@
     "submit": "Bewerbung absenden",
     "submitting": "Wird gesendet…",
     "successTitle": "Geschafft!",
-    "successBody": "Ihre Bewerbung wurde gesendet. Unser Team prüft sie und meldet sich per E-Mail bei Ihnen.",
+    "successBody": "Ihre Bewerbung ist eingegangen. Den nächsten Schritt erhalten Sie innerhalb von 48 Stunden an Werktagen per E-Mail.",
     "backToJobs": "Weitere Jobs ansehen",
     "errorMissingFields": "Bitte füllen Sie alle Pflichtfelder aus.",
     "errorInvalidEmail": "Bitte geben Sie eine gültige E-Mail-Adresse ein.",
@@ -243,6 +243,8 @@
     "subtitle": "Was wir sind, wie wir arbeiten und wie wir Geld verdienen.",
     "whatTitle": "Was SOJI ist",
     "whatBody": "SOJI ist eine unabhängige Jobbörse mit einem einzigen Schwerpunkt: Remote-Rollen im KI-Training, RLHF und in der Modellbewertung. Wir beobachten Plattformen wie Mercor und Micro1, damit Sie nicht jeden Tag ein Dutzend Websites prüfen müssen.",
+    "applyTitle": "So funktioniert die Bewerbung",
+    "applyBody": "Es gibt zwei Wege. Die meisten Stellen führen Sie direkt zur Bewerbung des Arbeitgebers. KI-Trainingsstellen mit Empfehlung laufen über ein kurzes Formular bei SOJI: Wir speichern Ihren Namen, Ihre E-Mail, Ihr LinkedIn und Ihren Lebenslauf, um Ihnen den nächsten Schritt innerhalb von 48 Stunden an Werktagen per E-Mail zu senden, dazu höchstens zwei Erinnerungen, und löschen sie nach 12 Monaten.",
     "howTitle": "So funktioniert das Empfehlungsmodell",
     "howBody": "Einige Angebote auf SOJI verlinken auf Empfehlungs- oder Affiliate-Programme der einstellenden Plattformen. Wenn Sie sich über einen dieser Links bewerben und eingestellt werden, kann SOJI eine Provision erhalten. Für Sie entstehen dadurch keine zusätzlichen Kosten, und es ändert nie, welche Jobs wir aufnehmen, wie wir sie beschreiben oder wie wir sie einstufen.",
     "whyTitle": "Warum wir es so machen",
@@ -742,7 +744,7 @@
       },
       {
         "q": "Wie bewerbe ich mich?",
-        "a": "Öffnen Sie eine Stelle, lesen Sie Anforderungen und Ortszeile und nutzen Sie den Bewerben-Button auf der Seite. Wir führen Sie durch eine kurze Bewerbung und leiten Sie zur Plattform weiter, auf der die Arbeit stattfindet."
+        "a": "Es gibt zwei Wege, und jede Stellenseite sagt, welcher gilt. Die meisten Stellen öffnen die Originalanzeige auf der Karriereseite des Arbeitgebers, wo Sie sich bewerben. KI-Trainingsstellen mit Empfehlung (Mercor, Micro1 und ähnliche) nutzen ein kurzes SOJI-Formular: Name, E-Mail, LinkedIn und Lebenslauf. Danach erhalten Sie den nächsten Schritt innerhalb von 48 Stunden an Werktagen per E-Mail. Die Bewerbung kostet Sie nie etwas."
       },
       {
         "q": "Sind die Jobs seriös?",
@@ -1056,7 +1058,7 @@
     "faqListQ": "Aus welchen Ländern kann man sich auf diese Stelle bewerben?",
     "faqListA": "Sie ist offen für Bewerber in: {places} (geprüft am {date}).",
     "faqApplyQ": "Wie bewerbe ich mich?",
-    "faqApplyAi": "Nutzen Sie den Bewerbungsbutton auf dieser Seite und füllen Sie das kurze Formular aus (Name, E-Mail, LinkedIn und Lebenslauf als PDF). Das SOJI-Team prüft es und antwortet per E-Mail mit dem nächsten Schritt für {company}. Die Bewerbung über SOJI ist kostenlos.",
+    "faqApplyAi": "Nutzen Sie den Bewerbungsbutton auf dieser Seite und füllen Sie das kurze Formular aus (Name, E-Mail, LinkedIn und Lebenslauf als PDF). Sie erhalten den nächsten Schritt für {company} innerhalb von 48 Stunden an Werktagen per E-Mail. Die Bewerbung über SOJI ist kostenlos.",
     "faqApplyCareers": "Nutzen Sie den Bewerbungsbutton: Die Originalanzeige öffnet sich auf der Karriereseite von {company} ({ats}), dort bewerben Sie sich. SOJI verlangt nie Geld für eine Bewerbung.",
     "jobInList": "Arbeitsort: {countries}."
   },

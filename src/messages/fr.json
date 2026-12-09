@@ -72,8 +72,8 @@
     "how1Body": "Nous surveillons Mercor, Micro1 et d'autres plateformes pour repérer les offres à distance ouvertes.",
     "how2Title": "Nous faisons le tri",
     "how2Body": "Chaque offre est vérifiée (rémunération, fiabilité, éligibilité à distance) avant d'être publiée.",
-    "how3Title": "Vous postulez directement",
-    "how3Body": "Un clic vous mène directement à la candidature — sans intermédiaire, sans étape superflue.",
+    "how3Title": "Vous postulez de deux façons",
+    "how3Body": "La plupart des offres ouvrent la candidature de l'employeur en un clic. Pour les offres IA avec parrainage, vous remplissez un court formulaire et recevez l'étape suivante par e-mail sous 48 heures ouvrées.",
     "guidesTitle": "Guides et analyses",
     "guidesSubtitle": "Tout ce qu'il faut savoir pour décrocher une mission freelance à distance.",
     "readMore": "Lire la suite",
@@ -161,7 +161,7 @@
   "applyForm": {
     "backToOpportunity": "Retour à l'offre",
     "title": "Postuler : {title}",
-    "subtitle": "Remplissez le formulaire ci-dessous pour postuler. Nous examinerons votre candidature et reviendrons vers vous.",
+    "subtitle": "Remplissez le formulaire ci-dessous. Vous recevez l'étape suivante pour postuler par e-mail sous 48 heures ouvrées.",
     "firstName": "Prénom",
     "lastName": "Nom",
     "email": "E-mail",
@@ -172,7 +172,7 @@
     "submit": "Envoyer la candidature",
     "submitting": "Envoi en cours…",
     "successTitle": "C'est envoyé !",
-    "successBody": "Votre candidature a bien été envoyée. Notre équipe l'examinera et reviendra vers vous par e-mail.",
+    "successBody": "Votre candidature a bien été reçue. Vous recevez l'étape suivante par e-mail sous 48 heures ouvrées.",
     "backToJobs": "Voir d'autres offres",
     "errorMissingFields": "Veuillez remplir tous les champs obligatoires.",
     "errorInvalidEmail": "Veuillez saisir une adresse e-mail valide.",
@@ -243,6 +243,8 @@
     "subtitle": "Ce que nous sommes, comment nous travaillons et comment nous nous finançons.",
     "whatTitle": "Ce qu'est SOJI",
     "whatBody": "SOJI est un site d'offres d'emploi indépendant, centré sur un seul sujet : les postes à distance en entraînement d'IA, RLHF et évaluation de modèles. Nous suivons des plateformes comme Mercor et Micro1 pour que vous n'ayez pas à consulter une dizaine de sites chaque jour.",
+    "applyTitle": "Comment se passe la candidature",
+    "applyBody": "Il y a deux façons. La plupart des offres vous mènent directement à la candidature de l'employeur. Les offres d'entraînement d'IA avec parrainage passent par un court formulaire sur SOJI : nous conservons votre nom, votre e-mail, votre LinkedIn et votre CV pour vous envoyer l'étape suivante par e-mail sous 48 heures ouvrées, plus deux rappels au maximum, et nous les supprimons au bout de 12 mois.",
     "howTitle": "Comment fonctionne le modèle de parrainage",
     "howBody": "Certaines offres sur SOJI renvoient vers des programmes de parrainage ou d'affiliation gérés par les plateformes qui recrutent. Si vous postulez et êtes recruté via l'un de ces liens, SOJI peut percevoir une commission. Cela ne vous coûte rien de plus et ne modifie jamais les offres que nous publions, la façon dont nous les décrivons ni leur classement.",
     "whyTitle": "Pourquoi ce choix",
@@ -742,7 +744,7 @@
       },
       {
         "q": "Comment postuler ?",
-        "a": "Ouvrez une offre, lisez les exigences et la ligne de localisation, puis utilisez le bouton de candidature de la page. Nous vous guidons dans une courte candidature et vous envoyons vers la plateforme où le travail a lieu."
+        "a": "Il y a deux façons, et la page de chaque offre indique laquelle s'applique. La plupart des offres ouvrent l'annonce d'origine sur le site carrières de l'employeur, où vous postulez. Les offres d'entraînement d'IA avec parrainage (Mercor, Micro1 et similaires) passent par un court formulaire SOJI : nom, e-mail, LinkedIn et CV. Vous recevez ensuite l'étape suivante par e-mail sous 48 heures ouvrées. Postuler ne vous coûte jamais rien."
       },
       {
         "q": "Les offres sont-elles légitimes ?",
@@ -1056,7 +1058,7 @@
     "faqListQ": "Quels pays peuvent postuler à ce poste ?",
     "faqListA": "Il est ouvert aux candidats des pays suivants : {places} (vérifié le {date}).",
     "faqApplyQ": "Comment postuler ?",
-    "faqApplyAi": "Utilisez le bouton de candidature sur cette page et remplissez le court formulaire (nom, e-mail, LinkedIn et CV en PDF). L'équipe SOJI l'examine et vous répond par e-mail avec l'étape suivante pour {company}. Postuler via SOJI est gratuit.",
+    "faqApplyAi": "Utilisez le bouton de candidature sur cette page et remplissez le court formulaire (nom, e-mail, LinkedIn et CV en PDF). Vous recevez l'étape suivante pour {company} par e-mail sous 48 heures ouvrées. Postuler via SOJI est gratuit.",
     "faqApplyCareers": "Utilisez le bouton de candidature : l'annonce d'origine s'ouvre sur le site carrières de {company} ({ats}) et vous postulez là-bas. SOJI ne fait jamais payer la candidature.",
     "jobInList": "Lieu du poste : {countries}."
   },

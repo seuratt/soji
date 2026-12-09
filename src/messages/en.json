@@ -72,8 +72,8 @@
     "how1Body": "We monitor Mercor, Micro1 and other platforms for open remote roles.",
     "how2Title": "We do the filtering",
     "how2Body": "Every listing is checked for pay, legitimacy, and remote eligibility before it's published.",
-    "how3Title": "You apply directly",
-    "how3Body": "One click takes you straight to the application — no middleman, no extra steps.",
+    "how3Title": "You apply in one of two ways",
+    "how3Body": "Most roles open the employer's own application in one click. AI roles with a referral take a short form, and you get the next step by email within 48 business hours.",
     "guidesTitle": "Guides & insights",
     "guidesSubtitle": "Everything you need to know about landing a remote freelance job.",
     "readMore": "Read more",
@@ -161,7 +161,7 @@
   "applyForm": {
     "backToOpportunity": "Back to opportunity",
     "title": "Apply for {title}",
-    "subtitle": "Fill out the form below to apply. We'll review your application and get back to you.",
+    "subtitle": "Fill in the form below. You get the next step to apply by email within 48 business hours.",
     "firstName": "First name",
     "lastName": "Last name",
     "email": "Email",
@@ -172,7 +172,7 @@
     "submit": "Submit application",
     "submitting": "Submitting…",
     "successTitle": "You're in!",
-    "successBody": "Your application was submitted. Our team will review it and get back to you by email.",
+    "successBody": "Your application was received. You get the next step by email within 48 business hours.",
     "backToJobs": "Browse more jobs",
     "errorMissingFields": "Please fill in all required fields.",
     "errorInvalidEmail": "Please enter a valid email address.",
@@ -243,6 +243,8 @@
     "subtitle": "What we are, how we work, and how we make money.",
     "whatTitle": "What SOJI is",
     "whatBody": "SOJI is an independent job board focused on one thing: remote AI training, RLHF, and model evaluation roles. We track platforms like Mercor and Micro1 so you don't have to check a dozen sites every day.",
+    "applyTitle": "How applying works",
+    "applyBody": "There are two ways. Most roles take you straight to the employer's own application. AI training roles with a referral go through a short form on SOJI: we keep your name, email, LinkedIn and CV to send you the next step by email within 48 business hours, plus up to two reminders, and delete them after 12 months.",
     "howTitle": "How the referral model works",
     "howBody": "Some listings on SOJI link to referral or affiliate programs run by the hiring platforms. If you apply and get hired through one of these links, SOJI may receive a commission. This comes at no extra cost to you, and it never changes which jobs we list, how we describe them, or how we rank them.",
     "whyTitle": "Why we do it this way",
@@ -742,7 +744,7 @@
       },
       {
         "q": "How do I apply?",
-        "a": "Open a role, read the requirements and location line, and use the apply button on the role's page. We take you through a short application and send you to the platform where the work happens."
+        "a": "There are two ways, and each role page says which one applies. Most roles open the original listing on the employer's careers site, and you apply there. AI training roles with a referral (Mercor, Micro1 and similar) use a short SOJI form: name, email, LinkedIn and CV. You then get the next step by email within 48 business hours. Applying never costs you anything."
       },
       {
         "q": "Are the jobs legitimate?",
@@ -1056,7 +1058,7 @@
     "faqListQ": "Which countries can apply to this role?",
     "faqListA": "It is open to applicants in: {places} (checked {date}).",
     "faqApplyQ": "How do I apply?",
-    "faqApplyAi": "Use the apply button on this page and fill in the short form (name, email, LinkedIn and your CV as a PDF). The SOJI team reviews it and replies by email with the next step for {company}. Applying through SOJI is free.",
+    "faqApplyAi": "Use the apply button on this page and fill in the short form (name, email, LinkedIn and your CV as a PDF). You get the next step for {company} by email within 48 business hours. Applying through SOJI is free.",
     "faqApplyCareers": "Use the apply button: it opens the original posting on {company}'s careers site ({ats}) and you apply there. SOJI never charges to apply.",
     "jobInList": "Where the job is: {countries}."
   },

@@ -72,8 +72,8 @@
     "how1Body": "Monitoriamo Mercor, Micro1 e altre piattaforme per trovare offerte da remoto aperte.",
     "how2Title": "Facciamo noi la selezione",
     "how2Body": "Ogni annuncio viene verificato per compenso, affidabilità e idoneità al lavoro da remoto prima di essere pubblicato.",
-    "how3Title": "Ti candidi direttamente",
-    "how3Body": "Un clic ti porta direttamente alla candidatura: nessun intermediario, nessun passaggio in più.",
+    "how3Title": "Ti candidi in uno di due modi",
+    "how3Body": "La maggior parte delle offerte apre in un clic la candidatura dell'azienda. Per le offerte IA con referral compili un breve modulo e ricevi via email il passo successivo entro 48 ore lavorative.",
     "guidesTitle": "Guide e approfondimenti",
     "guidesSubtitle": "Tutto quello che serve per ottenere un lavoro freelance da remoto.",
     "readMore": "Leggi di più",
@@ -161,7 +161,7 @@
   "applyForm": {
     "backToOpportunity": "Torna all'opportunità",
     "title": "Candidati per {title}",
-    "subtitle": "Compila il modulo qui sotto per candidarti. Esamineremo la tua candidatura e ti risponderemo.",
+    "subtitle": "Compila il modulo qui sotto. Ricevi via email il passo successivo per candidarti entro 48 ore lavorative.",
     "firstName": "Nome",
     "lastName": "Cognome",
     "email": "Email",
@@ -172,7 +172,7 @@
     "submit": "Invia candidatura",
     "submitting": "Invio in corso…",
     "successTitle": "Ci sei!",
-    "successBody": "La tua candidatura è stata inviata. Il nostro team la esaminerà e ti risponderà via email.",
+    "successBody": "Abbiamo ricevuto la tua candidatura. Ricevi via email il passo successivo entro 48 ore lavorative.",
     "backToJobs": "Sfoglia altri lavori",
     "errorMissingFields": "Compila tutti i campi obbligatori.",
     "errorInvalidEmail": "Inserisci un indirizzo email valido.",
@@ -243,6 +243,8 @@
     "subtitle": "Cosa siamo, come lavoriamo e come guadagniamo.",
     "whatTitle": "Cos'è SOJI",
     "whatBody": "SOJI è una bacheca di lavoro indipendente che si concentra su una cosa sola: ruoli da remoto di addestramento dell'IA, RLHF e valutazione dei modelli. Monitoriamo piattaforme come Mercor e Micro1 così non devi controllare una dozzina di siti ogni giorno.",
+    "applyTitle": "Come funziona la candidatura",
+    "applyBody": "Ci sono due modi. La maggior parte delle offerte ti porta direttamente alla candidatura dell'azienda. Le offerte di addestramento IA con referral passano da un breve modulo su SOJI: conserviamo nome, email, LinkedIn e CV per inviarti via email il passo successivo entro 48 ore lavorative, più al massimo due promemoria, e li cancelliamo dopo 12 mesi.",
     "howTitle": "Come funziona il modello di referral",
     "howBody": "Alcuni annunci su SOJI rimandano a programmi di referral o di affiliazione gestiti dalle piattaforme che assumono. Se ti candidi e vieni assunto tramite uno di questi link, SOJI può ricevere una commissione. Questo non comporta alcun costo aggiuntivo per te e non cambia mai quali lavori pubblichiamo, come li descriviamo o come li ordiniamo.",
     "whyTitle": "Perché lo facciamo così",
@@ -742,7 +744,7 @@
       },
       {
         "q": "Come mi candido?",
-        "a": "Apri un'offerta, leggi i requisiti e la riga del luogo e usa il pulsante di candidatura nella pagina. Ti guidiamo in una breve candidatura e ti inviamo alla piattaforma dove si svolge il lavoro."
+        "a": "Ci sono due modi, e la pagina di ogni offerta dice quale vale. La maggior parte delle offerte apre l'annuncio originale sul sito carriere dell'azienda, dove ti candidi. Le offerte di addestramento IA con referral (Mercor, Micro1 e simili) usano un breve modulo SOJI: nome, email, LinkedIn e CV. Poi ricevi via email il passo successivo entro 48 ore lavorative. Candidarti non ti costa mai nulla."
       },
       {
         "q": "Le offerte sono legittime?",
@@ -1056,7 +1058,7 @@
     "faqListQ": "Da quali paesi ci si può candidare a questa posizione?",
     "faqListA": "È aperta ai candidati in: {places} (controllato il {date}).",
     "faqApplyQ": "Come mi candido?",
-    "faqApplyAi": "Usa il pulsante di candidatura in questa pagina e compila il breve modulo (nome, email, LinkedIn e CV in PDF). Il team SOJI lo esamina e ti risponde via email con il passo successivo per {company}. Candidarsi tramite SOJI è gratuito.",
+    "faqApplyAi": "Usa il pulsante di candidatura in questa pagina e compila il breve modulo (nome, email, LinkedIn e CV in PDF). Ricevi via email il passo successivo per {company} entro 48 ore lavorative. Candidarsi tramite SOJI è gratuito.",
     "faqApplyCareers": "Usa il pulsante di candidatura: si apre l'annuncio originale sul sito carriere di {company} ({ats}) e ti candidi lì. SOJI non fa mai pagare la candidatura.",
     "jobInList": "Sede del lavoro: {countries}."
   },

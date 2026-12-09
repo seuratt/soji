@@ -8,6 +8,9 @@ import { getLearner } from "@/lib/academy/session";
 import { AUTH_V2_COPY } from "@/lib/app/copy-auth-v2";
 import { AuthHeading } from "@/components/app/v2/screens/auth/auth-shell";
 import { RegisterFormV2 } from "@/components/app/v2/screens/auth/auth-forms";
+import { RegisterPlanSummary } from "@/components/app/v2/screens/auth/plan-summary";
+import { PRO_NORMAL } from "@/lib/pro/waves";
+import { planPriceText } from "@/lib/pro/account-price";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
@@ -34,6 +37,7 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
   return (
     <>
       <AuthHeading title={c.register.title} intro={intakeOpen ? v.registerIntro : undefined} />
+      {intakeOpen ? <RegisterPlanSummary v={v} price={planPriceText(PRO_NORMAL.month, l, "perMonth")} /> : null}
       {intakeOpen ? (
         <RegisterFormV2 c={c} v={v} locale={l} legalHref={legalHref} job={job} refCode={refCode} />
       ) : (

@@ -84,7 +84,9 @@ export async function getActiveJobs(locale: string, opts: { early?: boolean; sou
 export function dedupeJobs<J extends { referralUrl: string; company: string; enTitle: string; location: string }>(jobs: J[]): J[] {
   const seen = new Set<string>();
   return jobs.filter((j) => {
-    const keys = [`u:${j.referralUrl.trim()}`, `t:${j.company.trim().toLowerCase()}|${j.enTitle.trim().toLowerCase()}|${j.location.trim().toLowerCase()}`];
+    const norm = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
+    const url = (j.referralUrl ?? "").trim();
+    const keys = [...(url ? [`u:${url}`] : []), ...(norm(j.enTitle) ? [`t:${norm(j.company)}|${norm(j.enTitle)}|${norm(j.location)}`] : [])];
     if (keys.some((k) => seen.has(k))) return false;
     keys.forEach((k) => seen.add(k));
     return true;

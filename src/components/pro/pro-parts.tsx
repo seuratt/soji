@@ -113,7 +113,7 @@ const eur = (cents: number, locale: string) => new Intl.NumberFormat(locale === 
  * `fixedNote`: "Fixed price while you stay subscribed" is a founder promise (Pedro 2026-12-07); the public launch, which shows the
  * normal price, turns it off.
  */
-export function PricingCards({ c, locale, wave, normal, left, badge, regionalNote, freeHref = "#join", proHref = "#join", fixedNote = true }: { c: ProCopy; locale: string; wave: { month: number; year: number }; normal: { month: number; year: number }; left: number; badge: string; regionalNote?: string | null; freeHref?: string; proHref?: string; fixedNote?: boolean }) {
+export function PricingCards({ c, locale, wave, normal, left, badge, regionalNote, freeHref = "#join", proHref = "#join", fixedNote = true, priceNote }: { c: ProCopy; locale: string; wave: { month: number; year: number }; normal: { month: number; year: number }; left: number; badge: string; regionalNote?: string | null; freeHref?: string; proHref?: string; fixedNote?: boolean; priceNote?: string }) {
   const [yearly, setYearly] = useState(false);
   const p = c.pricing;
   return (
@@ -159,6 +159,7 @@ export function PricingCards({ c, locale, wave, normal, left, badge, regionalNot
             <span className="text-sm text-text-muted">{yearly ? p.year : p.month}</span>
           </p>
           {fixedNote && <p className="mt-1.5 text-[13px] text-accent-strong">{p.fixed}</p>}
+          {priceNote && <p className="mt-1.5 text-[13px] text-text-muted">{priceNote}</p>}
           {regionalNote && (
             <p className="mt-1 text-[13px] text-text-muted">
               <b className="font-semibold text-text">{p.regionalLabel}.</b> {regionalNote}

@@ -73,9 +73,14 @@ describe("launch copy", () => {
   it("founder copy states the real rule (window.ts): same e-mail and a subscription within the 3 days after the free week", () => {
     for (const l of routing.locales) {
       const c = LAUNCH_COPY[l];
-      for (const s of [c.founders, c.pricingLead, c.faqFounders.a]) expect(s, l).toMatch(/\b3\b/);
+      // Onda 1 (Pedro 2026-12-08): the page keeps one short founder note; the full rule lives in the FAQ answer.
+      expect(c.faqFounders.a, l).toMatch(/\b3\b/);
+      expect(c.founders.length, l).toBeLessThan(160);
+      expect(c.trial, l).toHaveLength(3);
+      expect(c.priceTerms, l).toMatch(/14/);
     }
-    expect(LAUNCH_COPY.en.founders).toBe("Saved a founder seat? Sign up with the same e-mail and subscribe within 3 days of your free week ending to keep your group's price.");
+    expect(LAUNCH_COPY.en.founders).toBe("Saved a founder seat? Your price is in the e-mail we sent you: sign up with the same address.");
+    expect(LAUNCH_COPY.pt.priceTerms).toBe("IVA incluído onde aplicável · 14 dias para pedir reembolso");
     expect(LAUNCH_COPY.pt.faqFounders.a).toContain("tens mais 3 dias para subscrever ao preço do teu grupo");
     expect(JSON.stringify(LAUNCH_COPY.en)).not.toMatch(/for life|forever|stays yours/);
     expect(LAUNCH_COPY.de.pill.startsWith("SOJI Pro ist jetzt verfügbar")).toBe(true);

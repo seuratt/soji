@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isStaleUnverified, openJobWhere, staleUnverifiedWhere } from "./jobs";
+import { dedupeJobs, isStaleUnverified, openJobWhere, staleUnverifiedWhere } from "./jobs";
 import { verifiedOn } from "./verified";
 
 const now = new Date("2026-12-09T12:00:00Z");
@@ -28,5 +28,14 @@ describe("verifiedOn", () => {
     expect(verifiedOn(new Date("2026-12-05T10:00:00Z"), "en")).toBe("05/12");
     expect(verifiedOn("2026-12-05T10:00:00Z", "de")).toMatch(/^05\.12\.?$/);
     expect(verifiedOn(null, "pt")).toBeNull();
+  });
+});
+
+describe("dedupeJobs", () => {
+  const j = (id: string, referralUrl: string, enTitle = "Expert", location = "Worldwide", company = "Mercor") => ({ id, referralUrl, enTitle, location, company });
+  it("keeps the first of two rows with the same link, or the same company, title and location", () => {
+    const rows = [j("a", "u1"), j("b", "u1", "Other"), j("c", "u2"), j("d", "u3", "Expert", "Brazil"), j("e", "u4", "Expert", "Brazil", "Micro1")];
+    // b: same link as a; c: same company, title and location as a. d and e are different roles.
+    expect(dedupeJobs(rows).map((x) => x.id)).toEqual(["a", "d", "e"]);
   });
 });

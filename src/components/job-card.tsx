@@ -73,7 +73,7 @@ export function JobCard({ job }: { job: JobCardData }) {
 
       <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-surface-border pt-4 text-[13px] text-text-muted">
         <span>
-          {job.remote ? `${t("remote")} · ${place.shortLabel}` : place.label}
+          {job.remote ? [t("remote"), place.shortLabel].filter(Boolean).join(" · ") : place.label}
         </span>
         {job.contractType && (
           <>

@@ -73,7 +73,22 @@ export async function getActiveJobs(locale: string, opts: { early?: boolean; sou
     orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
   });
 
-  return jobs.map((job) => ({ ...withMeta(job, locale), createdAt: job.publicAt && job.publicAt <= now ? job.publicAt : job.createdAt, addedAt: job.createdAt, earlyUntil: earlyUntil(job, now) }));
+  return dedupeJobs(jobs.map((job) => ({ ...withMeta(job, locale), createdAt: job.publicAt && job.publicAt <= now ? job.publicAt : job.createdAt, addedAt: job.createdAt, earlyUntil: earlyUntil(job, now) })));
+}
+
+/**
+ * One card per role (Onda 1, 2026-12-08: the same role showed twice). Two rows are the same role when they share the
+ * application link, or the company, English title and location. The first one wins, so the query order decides
+ * (featured, then newest).
+ */
+export function dedupeJobs<J extends { referralUrl: string; company: string; enTitle: string; location: string }>(jobs: J[]): J[] {
+  const seen = new Set<string>();
+  return jobs.filter((j) => {
+    const keys = [`u:${j.referralUrl.trim()}`, `t:${j.company.trim().toLowerCase()}|${j.enTitle.trim().toLowerCase()}|${j.location.trim().toLowerCase()}`];
+    if (keys.some((k) => seen.has(k))) return false;
+    keys.forEach((k) => seen.add(k));
+    return true;
+  });
 }
 
 /**
@@ -89,7 +104,7 @@ async function appReaderJobs(locale: string, source: Pick<typeof prisma.job, "fi
   });
   type Full = Awaited<ReturnType<typeof prisma.job.findMany<{ include: { translations: true } }>>>[number];
   const jobs = rows.map((r) => ({ ...r, translations: r.translations.map((t) => ({ ...t, description: t.summary ?? "" })) })) as unknown as Full[];
-  return jobs.map((job) => ({ ...withMeta(job, locale), createdAt: job.publicAt && job.publicAt <= now ? job.publicAt : job.createdAt, addedAt: job.createdAt, earlyUntil: earlyUntil(job, now) }));
+  return dedupeJobs(jobs.map((job) => ({ ...withMeta(job, locale), createdAt: job.publicAt && job.publicAt <= now ? job.publicAt : job.createdAt, addedAt: job.createdAt, earlyUntil: earlyUntil(job, now) })));
 }
 
 type SlimJobs = Awaited<ReturnType<typeof appReaderJobs>>;

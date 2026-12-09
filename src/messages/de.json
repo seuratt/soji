@@ -483,6 +483,7 @@
     "statTypical": "Typische Spanne (mittlere 50 %)",
     "statTop": "Die obersten 10 % beginnen bei",
     "statMax": "Höchster Wert",
+    "rangeNote": "Die angegebene Vergütung reicht von {low}/h bis {high}/h. Der Median zählt alle Stellen mit sichtbarer Vergütung, auch die am schlechtesten bezahlten. Niedrige Sätze wie {low}/h bleiben sichtbar, weil die Plattform sie so angibt: Vergleichen Sie sie mit Lebenshaltungskosten und Steuern in Ihrem Land.",
     "byFieldTitle": "Vergütung nach Bereich",
     "byFieldIntro": "Eine Stelle kann zu mehreren Bereichen gehören. Bereiche mit weniger als {min} Stellen mit sichtbarer Vergütung werden nicht angezeigt.",
     "byPlatformTitle": "Vergütung nach Plattform",

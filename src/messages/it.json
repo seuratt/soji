@@ -483,6 +483,7 @@
     "statTypical": "Fascia tipica (50% centrale)",
     "statTop": "Il 10% superiore parte da",
     "statMax": "Massimo annunciato",
+    "rangeNote": "La paga annunciata va da {low}/h a {high}/h. La mediana conta tutte le offerte con paga visibile, anche quelle pagate meno. Teniamo valori bassi come {low}/h perché è ciò che la piattaforma annuncia: confrontali con il costo della vita e le tasse del tuo paese.",
     "byFieldTitle": "Paga per area",
     "byFieldIntro": "Un ruolo può appartenere a più aree. Le aree con meno di {min} ruoli con paga visibile non vengono mostrate.",
     "byPlatformTitle": "Paga per piattaforma",

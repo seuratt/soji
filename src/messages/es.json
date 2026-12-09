@@ -483,6 +483,7 @@
     "statTypical": "Rango típico (50% central)",
     "statTop": "El 10% superior empieza en",
     "statMax": "Máximo anunciado",
+    "rangeNote": "El pago anunciado va de {low}/h a {high}/h. La mediana cuenta todas las vacantes con pago visible, también las peor pagadas. Mantenemos valores bajos como {low}/h porque es lo que anuncia la plataforma: compáralos con el coste de vida y los impuestos de tu país.",
     "byFieldTitle": "Pago por área",
     "byFieldIntro": "Un empleo puede pertenecer a más de un área. Las áreas con menos de {min} empleos con pago visible no se muestran.",
     "byPlatformTitle": "Pago por plataforma",

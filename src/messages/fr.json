@@ -483,6 +483,7 @@
     "statTypical": "Fourchette typique (50 % centraux)",
     "statTop": "Les 10 % supérieurs commencent à",
     "statMax": "Maximum annoncé",
+    "rangeNote": "La rémunération annoncée va de {low}/h à {high}/h. La médiane compte toutes les offres avec une rémunération visible, y compris les moins payées. Nous gardons les taux bas comme {low}/h parce que la plateforme les annonce : comparez-les au coût de la vie et aux impôts de votre pays.",
     "byFieldTitle": "Rémunération par domaine",
     "byFieldIntro": "Une offre peut appartenir à plusieurs domaines. Les domaines comptant moins de {min} offres avec rémunération affichée ne sont pas montrés.",
     "byPlatformTitle": "Rémunération par plateforme",

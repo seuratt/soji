@@ -483,6 +483,7 @@
     "statTypical": "Typical range (middle 50%)",
     "statTop": "Top 10% start at",
     "statMax": "Highest listed",
+    "rangeNote": "Advertised pay runs from {low}/h to {high}/h. The median counts every role with visible pay, the lowest-paid included. We keep low rates such as {low}/h on the page because the platform advertises them: compare them with the cost of living and taxes where you live.",
     "byFieldTitle": "Pay by field",
     "byFieldIntro": "A role can belong to more than one field. Fields with fewer than {min} roles with pay shown are left out.",
     "byPlatformTitle": "Pay by platform",

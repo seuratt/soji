@@ -318,6 +318,7 @@ export default async function ProPage({ params, searchParams }: { params: Params
                 <Check className="size-3.5 text-accent-strong" aria-hidden />
                 {lc.assure}
               </p>
+              <p className="mt-2 text-[13px] text-text-muted">{lc.browser}</p>
               <p className="mt-2 text-[13px] text-text-muted">{lc.founders}</p>
             </div>
           ) : (
@@ -534,12 +535,29 @@ export default async function ProPage({ params, searchParams }: { params: Params
           <H2 center title={c.pricing.title} serif={c.pricing.titleSerif} />
           <p className="mx-auto mt-5 max-w-xl text-center leading-relaxed text-text-muted">{c.pricing.lead}</p>
           {lc ? (
-            <PricingCards c={c} locale={locale} wave={normalPrice} normal={normalPrice} left={left} badge={lc.badge} regionalNote={regionalNote} freeHref={links.signup} proHref={links.signup} fixedNote={false} />
+            <PricingCards c={c} locale={locale} wave={normalPrice} normal={normalPrice} left={left} badge={lc.badge} regionalNote={regionalNote} freeHref={links.signup} proHref={links.signup} fixedNote={false} priceNote={lc.priceTerms} />
           ) : (
             <PricingCards c={c} locale={locale} wave={wave} normal={normalPrice} left={left} badge={badge} regionalNote={regionalNote} />
           )}
+          {lc && (
+            <section aria-labelledby="pro-trial" className="mx-auto mt-8 max-w-4xl rounded-2xl border border-white/10 bg-white/[0.03] p-6 sm:p-7">
+              <h3 id="pro-trial" className="text-[15px] font-semibold">
+                {lc.trialTitle}
+              </h3>
+              <ol className="mt-3 flex flex-col gap-2 text-sm leading-relaxed text-text-muted">
+                {lc.trial.map((line, i) => (
+                  <li key={line} className="flex gap-3">
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent-strong" aria-hidden>
+                      {i + 1}
+                    </span>
+                    {line}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
           <ul className="mt-7 flex flex-wrap justify-center gap-x-7 gap-y-2 text-[13px] text-text-muted">
-            {c.pricing.assure.map((a) => (
+            {(lc ? [...c.pricing.assure, lc.browser] : c.pricing.assure).map((a) => (
               <li key={a} className="flex items-center gap-1.5">
                 <Check className="size-3.5 text-accent-strong" aria-hidden />
                 {a}

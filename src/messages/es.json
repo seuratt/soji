@@ -72,8 +72,8 @@
     "how1Body": "Seguimos Mercor, Micro1 y otras plataformas en busca de ofertas remotas abiertas.",
     "how2Title": "Hacemos el filtrado",
     "how2Body": "Cada oferta se verifica en cuanto a salario, legitimidad y elegibilidad remota antes de publicarse.",
-    "how3Title": "Aplicas directamente",
-    "how3Body": "Un clic te lleva directo a la solicitud — sin intermediarios, sin pasos extra.",
+    "how3Title": "Te postulas por una de dos vías",
+    "how3Body": "La mayoría de las vacantes abren la solicitud de la propia empresa en un clic. En las vacantes de IA con referral, rellenas un formulario corto y recibes por email el siguiente paso en un plazo de 48 horas hábiles.",
     "guidesTitle": "Guías y artículos",
     "guidesSubtitle": "Todo lo que necesitas saber para conseguir un trabajo freelance remoto.",
     "readMore": "Leer más",
@@ -161,7 +161,7 @@
   "applyForm": {
     "backToOpportunity": "Volver a la oferta",
     "title": "Postulación — {title}",
-    "subtitle": "Completa el formulario para postularte. Revisaremos tu postulación y te contactaremos.",
+    "subtitle": "Rellena el formulario. Recibes por email el siguiente paso para postularte en un plazo de 48 horas hábiles.",
     "firstName": "Nombre",
     "lastName": "Apellido",
     "email": "Correo electrónico",
@@ -172,7 +172,7 @@
     "submit": "Enviar postulación",
     "submitting": "Enviando…",
     "successTitle": "¡Listo!",
-    "successBody": "Tu postulación fue enviada. Nuestro equipo la revisará y te contactará por correo.",
+    "successBody": "Hemos recibido tu postulación. Recibes por email el siguiente paso en un plazo de 48 horas hábiles.",
     "backToJobs": "Ver más empleos",
     "errorMissingFields": "Completa todos los campos obligatorios.",
     "errorInvalidEmail": "Introduce un correo electrónico válido.",
@@ -243,6 +243,8 @@
     "subtitle": "Qué somos, cómo trabajamos y cómo generamos ingresos.",
     "whatTitle": "Qué es SOJI",
     "whatBody": "SOJI es un portal de empleo independiente enfocado en una cosa: empleos remotos de entrenamiento de IA, RLHF y evaluación de modelos. Seguimos plataformas como Mercor y Micro1 para que no tengas que revisar docenas de sitios cada día.",
+    "applyTitle": "Cómo funciona la postulación",
+    "applyBody": "Hay dos vías. La mayoría de las vacantes te llevan directamente a la solicitud de la propia empresa. Las vacantes de entrenamiento de IA con referral pasan por un formulario corto en SOJI: guardamos tu nombre, email, LinkedIn y CV para enviarte por email el siguiente paso en un plazo de 48 horas hábiles, más hasta dos recordatorios, y los borramos a los 12 meses.",
     "howTitle": "Cómo funciona el modelo de referidos",
     "howBody": "Algunas ofertas en SOJI enlazan a programas de referidos o afiliados gestionados por las plataformas contratantes. Si aplicas y eres contratado a través de uno de estos enlaces, SOJI puede recibir una comisión. Esto no tiene costo adicional para ti, y nunca cambia qué empleos publicamos, cómo los describimos o cómo los clasificamos.",
     "whyTitle": "Por qué lo hacemos así",
@@ -303,7 +305,7 @@
       "**SOJI Academy.** Si abres una cuenta en la Academy, tratamos tu nombre, correo, progreso, respuestas de examen y datos del certificado para gestionar el curso. Los detalles, incluida la seguridad, el pago, la conservación y el borrado, están en la página de términos y privacidad de la Academy en /academy/legal."
     ],
     "termsTitle": "Términos de uso",
-    "termsUpdated": "Última actualización: octubre de 2026",
+    "termsUpdated": "Última actualización: diciembre de 2026",
     "termsBody": [
       "Al usar hiring.sojistudio.com, aceptas estos términos.",
       "SOJI es un sitio independiente de listado de empleos y contenido. Agregamos y describimos empleos remotos de entrenamiento y evaluación de IA disponibles públicamente. No empleamos candidatos y no somos parte de ninguna relación laboral o de contrato formada con una empresa listada.",
@@ -311,6 +313,13 @@
       "Algunos enlaces en este sitio son enlaces de referido; consulta nuestra página Acerca de y la Política de Privacidad para más detalles. Esto no genera ninguna obligación o costo adicional para ti.",
       "La revisión gratuita de CV es una lista de buenas prácticas de CV. No simula el sistema de ningún empleador ni plataforma, no influye en ninguna decisión de contratación y no puede prometer ningún resultado. No subas CV que no sean tuyos o que contengan datos de otras personas.",
       "El CV Rebuild es un servicio digital de pago: un CV reescrito en inglés en PDF, a partir de los hechos de tu CV, con el informe completo y las ofertas abiertas de SOJI que encajan contigo. El precio final se muestra antes de pagar. Entregamos en un máximo de 24 horas tras el pago, en una página privada y por email. Al pedir la entrega inmediata aceptas que el trabajo empiece enseguida; aun así puedes pedir el reembolso en 14 días, según la política de reembolso. Nunca inventamos cifras, empleadores ni fechas: debes leer el CV una vez antes de enviarlo, porque solo tú sabes si es correcto. No prometemos entrevistas ni la decisión de ninguna empresa.",
+      "## Suscripción a la SOJI App (SOJI Pro)",
+      "La SOJI App es el área con cuenta de este sitio, en hiring.sojistudio.com/app. Funciona en el navegador, en el ordenador y en el móvil, sin instalar nada. La cuenta es gratis; SOJI Pro es la suscripción de pago que desbloquea las funciones descritas en la página /pro.",
+      "Semana gratis: puedes probar SOJI Pro una vez por cuenta, durante 7 días, sin tarjeta. Al terminar, la cuenta vuelve al plan gratis y no se cobra nada, salvo que te suscribas.",
+      "Precio y pago: SOJI Pro es mensual o anual y se paga al inicio de cada periodo a través de Stripe. El precio aparece antes de pagar e incluye el IVA donde corresponda. La suscripción se renueva automáticamente al final de cada periodo, al mismo precio, hasta que la canceles. Si el precio cambia, te avisamos por email antes de la siguiente renovación, a tiempo para cancelar. Quien tiene un precio de fundador lo mantiene mientras la suscripción siga activa.",
+      "Cancelación: cancelas cuando quieras en la página Plan de la App. La cancelación impide la siguiente renovación; mantienes SOJI Pro hasta el final del periodo ya pagado y después la cuenta pasa al plan gratis.",
+      "Reembolso (derecho de desistimiento): tienes 14 días desde el primer pago de la suscripción para pedir el reembolso total, sin indicar el motivo, escribiendo a info@sojistudio.com desde el email de la cuenta. Devolvemos el importe por el mismo medio de pago en un plazo de 14 días, y la cuenta pasa al plan gratis.",
+      "Uso de la cuenta: la cuenta es personal y no se debe compartir. Las funciones de IA tienen el límite semanal indicado en la App. Los materiales preparados con IA (CV, mensajes y cartas) parten solo de lo que dice tu CV: léelos antes de enviarlos. No prometemos entrevistas ni la decisión de ninguna empresa. Puedes exportar tus datos y borrar la cuenta cuando quieras; el tratamiento de los datos se describe en la Política de privacidad.",
       "Las guías y artículos de SOJI reflejan nuestro entendimiento al momento de escribirlos y no son asesoría profesional legal, financiera o de carrera.",
       "Podemos actualizar estos términos periódicamente. El uso continuado del sitio tras los cambios implica que aceptas los términos actualizados.",
       "SOJI Academy (curso, examen, certificado y código de revisión de CV) tiene sus propios términos, incluidos los reembolsos, en /academy/legal. El certificado no es una certificación de ninguna plataforma y no garantiza trabajo."
@@ -474,6 +483,7 @@
     "statTypical": "Rango típico (50% central)",
     "statTop": "El 10% superior empieza en",
     "statMax": "Máximo anunciado",
+    "rangeNote": "El pago anunciado va de {low}/h a {high}/h. La mediana cuenta todas las vacantes con pago visible, también las peor pagadas. Mantenemos valores bajos como {low}/h porque es lo que anuncia la plataforma: compáralos con el coste de vida y los impuestos de tu país.",
     "byFieldTitle": "Pago por área",
     "byFieldIntro": "Un empleo puede pertenecer a más de un área. Las áreas con menos de {min} empleos con pago visible no se muestran.",
     "byPlatformTitle": "Pago por plataforma",
@@ -549,6 +559,7 @@
   },
   "verified": {
     "label": "Verificada {when}",
+    "labelOn": "Verificada el {date}",
     "tooltip": "Confirmada en el listado de la propia plataforma.",
     "humanLabel": "Revisada por una persona {when}",
     "humanTooltip": "Alguien de SOJI abrió este anuncio en la plataforma y lo leyó."
@@ -742,7 +753,7 @@
       },
       {
         "q": "¿Cómo me postulo?",
-        "a": "Abre una oferta, lee los requisitos y la línea de ubicación y usa el botón de postulación de la página. Te guiamos por una postulación corta y te enviamos a la plataforma donde se hace el trabajo."
+        "a": "Hay dos vías, y la página de cada vacante indica cuál se aplica. La mayoría de las vacantes abren el anuncio original en la web de empleo de la empresa y te postulas allí. Las vacantes de entrenamiento de IA con referral (Mercor, Micro1 y similares) usan un formulario corto de SOJI: nombre, email, LinkedIn y CV. Después recibes por email el siguiente paso en un plazo de 48 horas hábiles. Postularte nunca te cuesta nada."
       },
       {
         "q": "¿Las ofertas son legítimas?",
@@ -1002,6 +1013,8 @@
     "openTo": "Abierta a {places} · confirmado el {date}",
     "notStated": "Ubicación no indicada: confirma en la plataforma antes de postularte",
     "verifiedBody": "Verificamos esta vacante en la plataforma {when} y la revisamos cada día.",
+    "verifiedOnBody": "Verificamos esta vacante en la plataforma el {date}.",
+    "verifyAgain": "Confírmala en la plataforma antes de postularte.",
     "notVerified": "No verificada en las últimas 48 horas: confirma en la plataforma antes de postularte.",
     "hours": "Horas",
     "hoursValue": "{hours} horas por semana",
@@ -1056,7 +1069,7 @@
     "faqListQ": "¿Qué países pueden postularse a esta oferta?",
     "faqListA": "Está abierta a candidatos en: {places} (revisado el {date}).",
     "faqApplyQ": "¿Cómo me postulo?",
-    "faqApplyAi": "Usa el botón para postularte en esta página y rellena el formulario corto (nombre, email, LinkedIn y CV en PDF). El equipo de SOJI lo revisa y te responde por email con el siguiente paso para {company}. Postularte a través de SOJI es gratis.",
+    "faqApplyAi": "Usa el botón para postularte en esta página y rellena el formulario corto (nombre, email, LinkedIn y CV en PDF). Recibes por email el siguiente paso para {company} en un plazo de 48 horas hábiles. Postularte a través de SOJI es gratis.",
     "faqApplyCareers": "Usa el botón para postularte: se abre la oferta original en la web de empleo de {company} ({ats}) y te postulas allí. SOJI nunca cobra por postularte.",
     "jobInList": "Dónde es el trabajo: {countries}."
   },

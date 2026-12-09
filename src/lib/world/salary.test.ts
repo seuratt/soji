@@ -191,7 +191,9 @@ describe("office days (SEO-23)", () => {
 describe("pay line on Worldwide cards", () => {
   it("writes the range with its period in the page language", async () => {
     const { formatWorldSalary } = await import("./filter-copy");
-    expect(formatWorldSalary(120000, 150000, "USD", "year", "en")).toBe("$120,000–$150,000 / year");
+    expect(formatWorldSalary(120000, 150000, "USD", "year", "en")).toBe("$120,000 – $150,000 / year");
+    // Onda 1: one currency sign per range in languages that write it after the number ("160 000 - 200 000 US$").
+    expect(formatWorldSalary(160000, 200000, "USD", "year", "pt")).toMatch(/^160\s000\s?[-–]\s?200\s000\sUS\$ \/ ano$/u);
     expect(formatWorldSalary(19, 19, "GBP", "hour", "en")).toBe("£19 / hour");
     expect(formatWorldSalary(40.34, 40.34, "USD", "hour", "en")).toBe("$40.34 / hour");
     expect(formatWorldSalary(1900, 1900, "EUR", "month", "pt")).toMatch(/^1\D?900\s€ \/ mês$/u);

@@ -3297,6 +3297,12 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   background: var(--v2-success-soft); color: var(--v2-success); font-size: 14px; line-height: 20px;
 }
 .soji-app[data-ui="v2"] .v2-auth-notice svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; }
+/* Register: plan summary (Onda 1, 2026-12-08) */
+.soji-app[data-ui="v2"] .v2-auth-plan { display: grid; gap: 10px; padding: 14px; border-radius: var(--v2-r-lg); border: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-auth-plan-title { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-auth-plan-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-auth-plan-list li { display: flex; align-items: flex-start; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-auth-plan-list svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--v2-brand-text); }
 .soji-app[data-ui="v2"] .v2-auth-eye { position: relative; }
 .soji-app[data-ui="v2"] .v2-auth-terms { display: grid; gap: 8px; }
 .soji-app[data-ui="v2"] .v2-auth-foot { display: grid; gap: 4px; justify-items: start; padding-top: 4px; border-top: 1px solid var(--v2-border); }

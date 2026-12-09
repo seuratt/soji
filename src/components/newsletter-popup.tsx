@@ -17,7 +17,9 @@ const ACADEMY_STORAGE_KEY = "soji-academy-popup";
 const ACADEMY_SNOOZE_DAYS = 7;
 const SESSION_KEY = "soji-newsletter-popup-seen";
 const APPLIED_KEY = "soji-apply-clicked";
-const SHOW_AFTER_MS = 10_000;
+/** Onda 1 (Pedro 2026-12-08): only after 45 seconds or 60% of the page, never on /pro or the sign-up page. */
+const SHOW_AFTER_MS = 45_000;
+const SHOW_AT_DEPTH = 0.6;
 const SNOOZE_DAYS = 14;
 const initialState: SubscribeState = { status: "idle" };
 
@@ -42,6 +44,11 @@ function writeStored(state: Stored["state"], key = STORAGE_KEY) {
 
 /** Never interrupt the application flow or the unsubscribe pages. */
 const HIDDEN_ON = ["/apply", "/done", "/stop", "/cv-review"];
+
+/** No popup here: the application flow, unsubscribe pages, /pro (and its sub-pages) and any sign-up page. */
+export function isPopupBlocked(pathname: string) {
+  return HIDDEN_ON.some((p) => pathname.includes(p)) || /^(?:\/[a-z]{2})?\/pro(?:\/|$)/.test(pathname) || /\/(register|signup)(?:\/|$)/.test(pathname);
+}
 
 /** Pages where the CV check fits better than the newsletter: an open role, a "legit / pay / alternatives" article, a platform page. */
 function isCvContext(pathname: string) {
@@ -70,7 +77,7 @@ export function NewsletterPopup({ cvEnabled = false, academyEnabled = false }: {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(subscribeToNewsletter, initialState);
   // /pro has its own e-mail form (founder waitlist): no second e-mail popup on top of it.
-  const blocked = HIDDEN_ON.some((p) => pathname.includes(p)) || /^(?:\/[a-z]{2})?\/pro\/?$/.test(pathname);
+  const blocked = isPopupBlocked(pathname);
   // Experiment: on CV-friendly pages, "cv" (control) or "newsletter". One popup slot, never both.
   const variant = useVariant("e7-popup-kind", ["cv", "newsletter"]);
   const applied = useSyncExternalStore(
@@ -135,8 +142,7 @@ export function NewsletterPopup({ cvEnabled = false, academyEnabled = false }: {
     };
     schedule(SHOW_AFTER_MS);
 
-    // Earlier triggers for visitors who are clearly reading: deep scroll, desktop exit intent, fast scroll-up on mobile.
-    let lastY = window.scrollY;
+    // The only earlier trigger: the visitor has read 60% of the page (no exit intent, no scroll-up trigger since Onda 1).
     let shown = false;
     const fire = () => {
       if (shown) return;
@@ -147,19 +153,12 @@ export function NewsletterPopup({ cvEnabled = false, academyEnabled = false }: {
     };
     const depth = () => (window.scrollY + window.innerHeight) / Math.max(1, document.documentElement.scrollHeight);
     const onScroll = () => {
-      const y = window.scrollY;
-      if (depth() >= 0.6 || (lastY - y > 140 && depth() >= 0.4)) fire();
-      lastY = Math.max(y, lastY - 20);
-    };
-    const onLeave = (e: MouseEvent) => {
-      if (e.clientY <= 0 && depth() >= 0.2) fire();
+      if (depth() >= SHOW_AT_DEPTH) fire();
     };
     window.addEventListener("scroll", onScroll, { passive: true });
-    document.addEventListener("mouseleave", onLeave);
     return () => {
       clearTimeout(timer);
       window.removeEventListener("scroll", onScroll);
-      document.removeEventListener("mouseleave", onLeave);
     };
   }, [blocked, kind, storageKey, cvSrc, snoozeDays]);
 

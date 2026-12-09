@@ -53,6 +53,7 @@ export const placeOnly = (location: string) => {
   let s = location.trim();
   const paren = /^(fully\s+)?remote\s*\(([^)]*)\)$/i.exec(s);
   if (paren) s = paren[2];
-  s = s.replace(/^(fully\s+)?remote\b\s*[-–—,:/|]*\s*/i, "").replace(/\s*[-–—,/|]\s*remote$/i, "").trim();
+  // "·" and "•" too: "Remote · Argentina" read "Remoto · · Argentina" on the cards (Onda 1).
+  s = s.replace(/^(fully\s+)?remote\b\s*[-–—,:/|·•]*\s*/i, "").replace(/\s*[-–—,/|·•]\s*remote$/i, "").replace(/^[\s·•,|/-]+|[\s·•,|/-]+$/g, "").trim();
   return s || "Global";
 };

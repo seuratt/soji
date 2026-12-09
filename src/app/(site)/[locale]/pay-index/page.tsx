@@ -221,6 +221,8 @@ export default async function PayIndexPage({ params }: { params: Params }) {
             </div>
           ))}
         </dl>
+        {/* Onda 1 (2026-12-08): low rates stay, with the range and what the median counts. */}
+        <p className="mt-4 max-w-3xl text-sm leading-relaxed text-text-muted">{t("rangeNote", { low: usd(overall.lowest), high: usd(overall.highest) })}</p>
 
         <p className="mt-6 text-sm">
           <span className="text-text-muted">{t("calcPromo")}</span>{" "}

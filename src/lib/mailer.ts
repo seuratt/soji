@@ -68,6 +68,21 @@ export const isAuthFailure = (err: unknown) =>
 /** True when sending is blocked at the provider (limit reached or login refused): the caller should stop and wait, not keep trying. */
 export const isMailBlocked = (err: unknown) => isRateLimit(err) || isAuthFailure(err);
 
+/**
+ * The server refused this recipient for good: malformed or unknown address ("504 5.5.2 <x@gmailcom>: Recipient address rejected",
+ * 550 5.1.1 user unknown, 553 bad syntax, 501 5.1.3). Retrying never helps, so the caller should stop sending to it.
+ * Limits and refused logins are not recipient errors and never count here.
+ */
+export const isPermanentRecipientError = (err: unknown) => {
+  if (isMailBlocked(err) || isTransientMailError(err)) return false;
+  const msg = err instanceof Error ? err.message : String(err);
+  const responseCode = Number((err as { responseCode?: number } | null)?.responseCode ?? 0);
+  const recipientish = /recipient|address|mailbox|user unknown|no such user|does not exist|5\.1\.\d|5\.5\.2|EENVELOPE/i.test(msg) ||
+    (err as { code?: string } | null)?.code === "EENVELOPE";
+  if (!recipientish) return false;
+  return (responseCode >= 500 && responseCode < 600) || /\b5\d\d[ -]5\.\d\.\d/.test(msg) || /\b(550|501|504|553)\b/.test(msg);
+};
+
 /** These two always come first, in this order, when configured. Every other mailbox follows in a random order (fixed per process start). */
 export const MAILBOX_PRIORITY = ["pedro.serra@sojistudio.com", "info@sojistudio.com"];
 /** SMTP_USER/SMTP_PASS, then SMTP_USER_2/SMTP_PASS_2 ... SMTP_USER_12/SMTP_PASS_12. */

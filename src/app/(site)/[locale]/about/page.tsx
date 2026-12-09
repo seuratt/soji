@@ -49,6 +49,9 @@ export default async function AboutPage({
           <h2>{t("whatTitle")}</h2>
           <p>{t("whatBody")}</p>
 
+          <h2 id="apply" className="scroll-mt-24">{t("applyTitle")}</h2>
+          <p>{t("applyBody")}</p>
+
           <h2>{t("howTitle")}</h2>
           <p>{t("howBody")}</p>
 

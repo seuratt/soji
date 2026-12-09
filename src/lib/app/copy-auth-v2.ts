@@ -3,7 +3,8 @@ import type { AppLocale } from "./copy";
 /**
  * Sign-in pages v2 (APP-534). Only the words the v2 forms add; titles, labels and server errors stay in copy-auth.ts
  * (shared with v1 and the e-mails). No upsell on these pages: the register intro says what the account is for, not
- * what Pro costs.
+ * what Pro costs. The plan summary below it (Onda 1, Pedro 2026-12-08) states the facts of the plan being signed up for:
+ * price ({price}, the normal monthly price), the free week and what happens on day 8.
  */
 const copy = {
   en: {
@@ -15,6 +16,11 @@ const copy = {
     show: "Show password",
     hide: "Hide password",
     registerIntro: "Your remote job search in one place: jobs, applications, CVs and what you earn.",
+    planTitle: "What you are signing up for",
+    plan1: "A free account: jobs, the rate calculator and 3 CV checks a month.",
+    plan2: "7 days of SOJI Pro whenever you want, no card, with 1 tailored CV included.",
+    plan3: "On day 8 you go back to the free plan and nothing is charged. To keep Pro: {price}, VAT included where applicable, 14 days to ask for a refund.",
+    planFounder: "Saved a founder seat? Use the e-mail from the list and you keep your group's price.",
     or: "or",
     sending: "Sending…",
     verifyOkTitle: "E-mail confirmed",
@@ -34,6 +40,11 @@ const copy = {
     show: "Mostrar password",
     hide: "Esconder password",
     registerIntro: "A tua procura de trabalho remoto num só sítio: vagas, candidaturas, CVs e o que ganhas.",
+    planTitle: "O que estás a criar",
+    plan1: "Uma conta grátis: vagas, calculadora de tarifa e 3 CV checks por mês.",
+    plan2: "7 dias de SOJI Pro quando quiseres, sem cartão, com 1 CV adaptado incluído.",
+    plan3: "No dia 8 voltas ao plano grátis e nada é cobrado. Para continuar no Pro: {price}, IVA incluído onde aplicável, 14 dias para pedir reembolso.",
+    planFounder: "Guardaste um lugar de fundador? Usa o email da lista e manténs o preço do teu grupo.",
     or: "ou",
     sending: "A enviar…",
     verifyOkTitle: "E-mail confirmado",
@@ -53,6 +64,11 @@ const copy = {
     show: "Mostrar contraseña",
     hide: "Ocultar contraseña",
     registerIntro: "Tu búsqueda de trabajo remoto en un solo lugar: ofertas, candidaturas, CVs y lo que ganas.",
+    planTitle: "Lo que estás creando",
+    plan1: "Una cuenta gratis: ofertas, calculadora de tarifa y 3 CV checks al mes.",
+    plan2: "7 días de SOJI Pro cuando quieras, sin tarjeta, con 1 CV adaptado incluido.",
+    plan3: "El día 8 vuelves al plan gratis y no se cobra nada. Para seguir en Pro: {price}, IVA incluido donde corresponda, 14 días para pedir el reembolso.",
+    planFounder: "¿Guardaste una plaza de fundador? Usa el email de la lista y mantienes el precio de tu grupo.",
     or: "o",
     sending: "Enviando…",
     verifyOkTitle: "Correo confirmado",

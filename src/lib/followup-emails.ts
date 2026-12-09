@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
-import { isMailBlocked, mailboxCount, sendMailStrict } from "./mailer";
+import { isMailBlocked, isPermanentRecipientError, mailboxCount, sendMailStrict } from "./mailer";
 import { describeLocation } from "./location";
 import { localizedPath } from "./seo";
 import { EMAIL_TEMPLATES } from "./followup-templates";
@@ -17,6 +17,8 @@ import { GREY, appleDoc, footLink, innerCard as card, link as aLink } from "./ma
 export const BATCH_MINUTES = 15; // wait so several applications by one person go in one email
 export const REMINDER_GAP_DAYS = 3; // first reminder 3 days after the email, second 3 days after that
 export const MAX_REMINDERS = 2;
+/** emailSkipReason for an address the mail server refuses for good: never retried. */
+export const INVALID_ADDRESS = "invalid_address";
 export const MAX_EMAILS_PER_RUN = 20; // protects the SMTP hourly quota
 const FAILED_RETRY_MINUTES = 30;
 // Hostinger SMTP refuses after ~90 mails per rolling day. Confirmations may use the whole cap,
@@ -484,6 +486,10 @@ export async function runFollowups(opts: { force?: boolean; sendReal?: boolean; 
       });
       summary.failed++;
       if (isRateLimit(err)) await pauseForRateLimit();
+      // The address itself is refused (e.g. "504 5.5.2" for "name@gmailcom"): stop, or every cron run retries it.
+      else if (isPermanentRecipientError(err)) {
+        await prisma.jobApplication.updateMany({ where: { id: { in: ids } }, data: { emailSkipReason: INVALID_ADDRESS } });
+      }
     }
     budget--;
     await sleep(process.env.MAIL_TRANSPORT === "json" ? 0 : SEND_SPACING_MS);
@@ -574,6 +580,9 @@ export async function runFollowups(opts: { force?: boolean; sendReal?: boolean; 
         });
         summary.failed++;
         if (isRateLimit(err)) await pauseForRateLimit();
+        else if (isPermanentRecipientError(err)) {
+          await prisma.jobApplication.updateMany({ where: { id: { in: ids } }, data: { reminderCount: MAX_REMINDERS } });
+        }
       }
       budget--;
       await sleep(process.env.MAIL_TRANSPORT === "json" ? 0 : SEND_SPACING_MS);

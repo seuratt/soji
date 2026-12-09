@@ -53,13 +53,22 @@ export type OfficeDayBucket = (typeof OFFICE_DAY_BUCKETS)[number];
 export function formatWorldSalary(min: number | null, max: number | null, currency: string | null, period: string | null, locale: string): string | null {
   if (min === null || !currency || !period) return null;
   const c = worldFilterCopy(locale);
+  const nf = (n: number) => new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency, maximumFractionDigits: n % 1 ? 2 : 0 });
   const fmt = (n: number) => {
     try {
-      return new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n);
+      return nf(n).format(n);
     } catch {
       return `${currency} ${n}`;
     }
   };
-  const range = max !== null && max !== min ? `${fmt(min)}–${fmt(max)}` : fmt(min);
+  // One currency sign per range ("160 000 - 200 000 US$", "$160,000 – $200,000"), as each language writes it (Onda 1).
+  const fmtRange = (a: number, b: number) => {
+    try {
+      return nf(a % 1 || b % 1 ? 0.5 : 0).formatRange(a, b);
+    } catch {
+      return `${fmt(a)}–${fmt(b)}`;
+    }
+  };
+  const range = max !== null && max !== min ? fmtRange(min, max) : fmt(min);
   return `${range} / ${c.per[period] ?? period}`;
 }

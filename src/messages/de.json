@@ -72,8 +72,8 @@
     "how1Body": "Wir beobachten Mercor, Micro1 und andere Plattformen auf offene Remote-Stellen.",
     "how2Title": "Wir übernehmen die Auswahl",
     "how2Body": "Jedes Angebot wird vor der Veröffentlichung auf Vergütung, Seriosität und Remote-Eignung geprüft.",
-    "how3Title": "Sie bewerben sich direkt",
-    "how3Body": "Ein Klick führt Sie direkt zur Bewerbung – ohne Zwischenhändler, ohne zusätzliche Schritte.",
+    "how3Title": "Sie bewerben sich auf einem von zwei Wegen",
+    "how3Body": "Bei den meisten Stellen öffnet ein Klick die Bewerbung des Arbeitgebers. Bei KI-Stellen mit Empfehlung füllen Sie ein kurzes Formular aus und erhalten den nächsten Schritt innerhalb von 48 Stunden an Werktagen per E-Mail.",
     "guidesTitle": "Ratgeber & Einblicke",
     "guidesSubtitle": "Alles, was Sie für einen Remote-Freelance-Job wissen müssen.",
     "readMore": "Weiterlesen",
@@ -161,7 +161,7 @@
   "applyForm": {
     "backToOpportunity": "Zurück zum Angebot",
     "title": "Bewerbung für {title}",
-    "subtitle": "Füllen Sie das untenstehende Formular aus, um sich zu bewerben. Wir prüfen Ihre Bewerbung und melden uns bei Ihnen.",
+    "subtitle": "Füllen Sie das Formular unten aus. Den nächsten Schritt zur Bewerbung erhalten Sie innerhalb von 48 Stunden an Werktagen per E-Mail.",
     "firstName": "Vorname",
     "lastName": "Nachname",
     "email": "E-Mail",
@@ -172,7 +172,7 @@
     "submit": "Bewerbung absenden",
     "submitting": "Wird gesendet…",
     "successTitle": "Geschafft!",
-    "successBody": "Ihre Bewerbung wurde gesendet. Unser Team prüft sie und meldet sich per E-Mail bei Ihnen.",
+    "successBody": "Ihre Bewerbung ist eingegangen. Den nächsten Schritt erhalten Sie innerhalb von 48 Stunden an Werktagen per E-Mail.",
     "backToJobs": "Weitere Jobs ansehen",
     "errorMissingFields": "Bitte füllen Sie alle Pflichtfelder aus.",
     "errorInvalidEmail": "Bitte geben Sie eine gültige E-Mail-Adresse ein.",
@@ -243,6 +243,8 @@
     "subtitle": "Was wir sind, wie wir arbeiten und wie wir Geld verdienen.",
     "whatTitle": "Was SOJI ist",
     "whatBody": "SOJI ist eine unabhängige Jobbörse mit einem einzigen Schwerpunkt: Remote-Rollen im KI-Training, RLHF und in der Modellbewertung. Wir beobachten Plattformen wie Mercor und Micro1, damit Sie nicht jeden Tag ein Dutzend Websites prüfen müssen.",
+    "applyTitle": "So funktioniert die Bewerbung",
+    "applyBody": "Es gibt zwei Wege. Die meisten Stellen führen Sie direkt zur Bewerbung des Arbeitgebers. KI-Trainingsstellen mit Empfehlung laufen über ein kurzes Formular bei SOJI: Wir speichern Ihren Namen, Ihre E-Mail, Ihr LinkedIn und Ihren Lebenslauf, um Ihnen den nächsten Schritt innerhalb von 48 Stunden an Werktagen per E-Mail zu senden, dazu höchstens zwei Erinnerungen, und löschen sie nach 12 Monaten.",
     "howTitle": "So funktioniert das Empfehlungsmodell",
     "howBody": "Einige Angebote auf SOJI verlinken auf Empfehlungs- oder Affiliate-Programme der einstellenden Plattformen. Wenn Sie sich über einen dieser Links bewerben und eingestellt werden, kann SOJI eine Provision erhalten. Für Sie entstehen dadurch keine zusätzlichen Kosten, und es ändert nie, welche Jobs wir aufnehmen, wie wir sie beschreiben oder wie wir sie einstufen.",
     "whyTitle": "Warum wir es so machen",
@@ -303,7 +305,7 @@
       "**SOJI Academy.** If you open an Academy account we process your name, e-mail, progress, exam answers and certificate data to run the course. The details, including security, payment, retention and deletion, are in the Academy terms and privacy page at /academy/legal."
     ],
     "termsTitle": "Nutzungsbedingungen",
-    "termsUpdated": "Zuletzt aktualisiert: Oktober 2026",
+    "termsUpdated": "Zuletzt aktualisiert: Dezember 2026",
     "termsBody": [
       "Mit der Nutzung von hiring.sojistudio.com erklären Sie sich mit diesen Bedingungen einverstanden.",
       "SOJI ist eine unabhängige Website für Stellenangebote und Inhalte. Wir bündeln und beschreiben öffentlich verfügbare Remote-Rollen im KI-Training und in der Bewertung. Wir beschäftigen keine Kandidaten und sind nicht Partei eines Arbeits- oder Auftragsverhältnisses, das mit einem gelisteten Unternehmen zustande kommt.",
@@ -311,6 +313,13 @@
       "Einige Links auf dieser Website sind Empfehlungslinks; Einzelheiten finden Sie auf der Seite „Über uns“ und in der Datenschutzerklärung. Daraus entstehen für Sie keine zusätzlichen Verpflichtungen oder Kosten.",
       "Der kostenlose CV-Check ist eine Checkliste mit bewährten Lebenslauf-Praktiken. Er simuliert kein System eines Arbeitgebers oder einer Plattform, beeinflusst keine Einstellungsentscheidung und kann kein Ergebnis versprechen. Laden Sie keine Lebensläufe hoch, die nicht Ihre eigenen sind oder Daten anderer Personen enthalten.",
       "Der CV Rebuild ist ein kostenpflichtiger digitaler Dienst: ein auf Englisch neu geschriebener Lebenslauf als PDF, aus den Fakten Ihres Lebenslaufs, mit dem vollständigen Bericht und den offenen SOJI-Stellen, die zu Ihnen passen. Der Endpreis wird vor der Zahlung angezeigt. Wir liefern innerhalb von 24 Stunden nach der Zahlung, auf einer privaten Seite und per E-Mail. Wenn Sie die sofortige Lieferung verlangen, stimmen Sie zu, dass die Arbeit sofort beginnt; Sie können dennoch innerhalb von 14 Tagen eine Erstattung verlangen, gemäß der Erstattungsrichtlinie. Wir erfinden nie Zahlen, Arbeitgeber oder Daten: Lesen Sie den Lebenslauf einmal durch, bevor Sie ihn senden, denn nur Sie wissen, ob er stimmt. Wir können weder Vorstellungsgespräche noch die Entscheidung eines Unternehmens versprechen.",
+      "## Abonnement der SOJI App (SOJI Pro)",
+      "Die SOJI App ist der Kontobereich dieser Website unter hiring.sojistudio.com/app. Sie läuft im Browser, auf Computer und Smartphone, ohne Installation. Das Konto ist kostenlos; SOJI Pro ist das kostenpflichtige Abonnement, das die auf der Seite /pro beschriebenen Funktionen freischaltet.",
+      "Gratiswoche: Sie können SOJI Pro einmal pro Konto 7 Tage lang ohne Karte testen. Danach wird das Konto wieder kostenlos und es wird nichts berechnet, außer Sie schließen ein Abo ab.",
+      "Preis und Zahlung: SOJI Pro gibt es monatlich oder jährlich; bezahlt wird zu Beginn jedes Zeitraums über Stripe. Der Preis wird vor der Zahlung angezeigt und enthält die MwSt., soweit anwendbar. Das Abonnement verlängert sich am Ende jedes Zeitraums automatisch zum selben Preis, bis Sie kündigen. Ändert sich der Preis, informieren wir Sie vor der nächsten Verlängerung per E-Mail, rechtzeitig zum Kündigen. Gründerpreise gelten, solange das Abonnement aktiv bleibt.",
+      "Kündigung: Sie können jederzeit auf der Seite Plan in der App kündigen. Die Kündigung verhindert die nächste Verlängerung; SOJI Pro bleibt bis zum Ende des bereits bezahlten Zeitraums aktiv, danach wechselt das Konto in den kostenlosen Tarif.",
+      "Erstattung (Widerrufsrecht): Sie haben ab der ersten Zahlung des Abonnements 14 Tage Zeit, ohne Angabe von Gründen eine volle Erstattung zu verlangen, per E-Mail an info@sojistudio.com von der E-Mail-Adresse des Kontos. Wir erstatten über dasselbe Zahlungsmittel innerhalb von 14 Tagen, und das Konto wechselt in den kostenlosen Tarif.",
+      "Nutzung des Kontos: Das Konto ist persönlich und darf nicht geteilt werden. Die KI-Funktionen haben das in der App angezeigte Wochenlimit. Mit KI erstellte Unterlagen (Lebenslauf, Nachrichten und Anschreiben) beruhen nur auf den Angaben in Ihrem Lebenslauf: Lesen Sie sie, bevor Sie sie versenden. Wir versprechen weder Vorstellungsgespräche noch die Entscheidung eines Unternehmens. Sie können Ihre Daten jederzeit exportieren und das Konto löschen; die Datenverarbeitung ist in der Datenschutzerklärung beschrieben.",
       "Ratgeber und Artikel auf SOJI geben unseren Kenntnisstand zum Zeitpunkt der Erstellung wieder und stellen keine professionelle Rechts-, Finanz- oder Karriereberatung dar.",
       "Wir können diese Bedingungen von Zeit zu Zeit aktualisieren. Die weitere Nutzung der Website nach Änderungen gilt als Zustimmung zu den aktualisierten Bedingungen.",
       "The SOJI Academy (course, exam, certificate and CV review code) has its own terms, including refunds, in /academy/legal. The certificate is not a certification from any platform and does not guarantee work."
@@ -474,6 +483,7 @@
     "statTypical": "Typische Spanne (mittlere 50 %)",
     "statTop": "Die obersten 10 % beginnen bei",
     "statMax": "Höchster Wert",
+    "rangeNote": "Die angegebene Vergütung reicht von {low}/h bis {high}/h. Der Median zählt alle Stellen mit sichtbarer Vergütung, auch die am schlechtesten bezahlten. Niedrige Sätze wie {low}/h bleiben sichtbar, weil die Plattform sie so angibt: Vergleichen Sie sie mit Lebenshaltungskosten und Steuern in Ihrem Land.",
     "byFieldTitle": "Vergütung nach Bereich",
     "byFieldIntro": "Eine Stelle kann zu mehreren Bereichen gehören. Bereiche mit weniger als {min} Stellen mit sichtbarer Vergütung werden nicht angezeigt.",
     "byPlatformTitle": "Vergütung nach Plattform",
@@ -549,6 +559,7 @@
   },
   "verified": {
     "label": "Geprüft {when}",
+    "labelOn": "Geprüft am {date}",
     "tooltip": "Auf der Plattform selbst geprüft.",
     "humanLabel": "Von einer Person geprüft {when}",
     "humanTooltip": "Jemand von SOJI hat diese Anzeige auf der Plattform geöffnet und gelesen."
@@ -742,7 +753,7 @@
       },
       {
         "q": "Wie bewerbe ich mich?",
-        "a": "Öffnen Sie eine Stelle, lesen Sie Anforderungen und Ortszeile und nutzen Sie den Bewerben-Button auf der Seite. Wir führen Sie durch eine kurze Bewerbung und leiten Sie zur Plattform weiter, auf der die Arbeit stattfindet."
+        "a": "Es gibt zwei Wege, und jede Stellenseite sagt, welcher gilt. Die meisten Stellen öffnen die Originalanzeige auf der Karriereseite des Arbeitgebers, wo Sie sich bewerben. KI-Trainingsstellen mit Empfehlung (Mercor, Micro1 und ähnliche) nutzen ein kurzes SOJI-Formular: Name, E-Mail, LinkedIn und Lebenslauf. Danach erhalten Sie den nächsten Schritt innerhalb von 48 Stunden an Werktagen per E-Mail. Die Bewerbung kostet Sie nie etwas."
       },
       {
         "q": "Sind die Jobs seriös?",
@@ -1002,6 +1013,8 @@
     "openTo": "Offen für {places} · bestätigt am {date}",
     "notStated": "Standort nicht angegeben: Prüfe die Plattform vor der Bewerbung",
     "verifiedBody": "Wir haben diese Stelle {when} auf der Plattform geprüft und prüfen täglich erneut.",
+    "verifiedOnBody": "Wir haben diese Stelle am {date} auf der Plattform geprüft.",
+    "verifyAgain": "Prüfen Sie sie auf der Plattform, bevor Sie sich bewerben.",
     "notVerified": "In den letzten 48 Stunden nicht geprüft: Bestätige sie vor der Bewerbung auf der Plattform.",
     "hours": "Stunden",
     "hoursValue": "{hours} Stunden pro Woche",
@@ -1056,7 +1069,7 @@
     "faqListQ": "Aus welchen Ländern kann man sich auf diese Stelle bewerben?",
     "faqListA": "Sie ist offen für Bewerber in: {places} (geprüft am {date}).",
     "faqApplyQ": "Wie bewerbe ich mich?",
-    "faqApplyAi": "Nutzen Sie den Bewerbungsbutton auf dieser Seite und füllen Sie das kurze Formular aus (Name, E-Mail, LinkedIn und Lebenslauf als PDF). Das SOJI-Team prüft es und antwortet per E-Mail mit dem nächsten Schritt für {company}. Die Bewerbung über SOJI ist kostenlos.",
+    "faqApplyAi": "Nutzen Sie den Bewerbungsbutton auf dieser Seite und füllen Sie das kurze Formular aus (Name, E-Mail, LinkedIn und Lebenslauf als PDF). Sie erhalten den nächsten Schritt für {company} innerhalb von 48 Stunden an Werktagen per E-Mail. Die Bewerbung über SOJI ist kostenlos.",
     "faqApplyCareers": "Nutzen Sie den Bewerbungsbutton: Die Originalanzeige öffnet sich auf der Karriereseite von {company} ({ats}), dort bewerben Sie sich. SOJI verlangt nie Geld für eine Bewerbung.",
     "jobInList": "Arbeitsort: {countries}."
   },

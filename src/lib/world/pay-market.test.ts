@@ -45,7 +45,7 @@ describe("pay against the market for Worldwide roles (QA D2 F-3)", () => {
     const { careersJobExtras } = await import("@/lib/job-extras/extras");
     const base = { title: "Backend Engineer", company: "Acme", countries: ["DE"], salary: null, ats: "Greenhouse", lastSeenAt: new Date("2026-11-28T00:00:00Z"), workMode: "hybrid" };
     const x = await careersJobExtras({ ...base, world: row({ salaryMin: 120000, salaryMax: 150000 }) }, "en");
-    expect(x.pay?.pay).toBe("€120,000–€150,000 / year");
+    expect(x.pay?.pay).toBe("€120,000 – €150,000 / year");
     expect(x.pay?.context).toBe("The median for Engineering roles in Germany on SOJI is €80,000 / year (n=6, November 29, 2026).");
     expect(x.pay?.scale).toEqual({ currency: "EUR", period: "year" });
     const { payBar } = await import("@/lib/job-extras/pay-compare");

@@ -72,8 +72,8 @@
     "how1Body": "We monitor Mercor, Micro1 and other platforms for open remote roles.",
     "how2Title": "We do the filtering",
     "how2Body": "Every listing is checked for pay, legitimacy, and remote eligibility before it's published.",
-    "how3Title": "You apply directly",
-    "how3Body": "One click takes you straight to the application — no middleman, no extra steps.",
+    "how3Title": "You apply in one of two ways",
+    "how3Body": "Most roles open the employer's own application in one click. AI roles with a referral take a short form, and you get the next step by email within 48 business hours.",
     "guidesTitle": "Guides & insights",
     "guidesSubtitle": "Everything you need to know about landing a remote freelance job.",
     "readMore": "Read more",
@@ -161,7 +161,7 @@
   "applyForm": {
     "backToOpportunity": "Back to opportunity",
     "title": "Apply for {title}",
-    "subtitle": "Fill out the form below to apply. We'll review your application and get back to you.",
+    "subtitle": "Fill in the form below. You get the next step to apply by email within 48 business hours.",
     "firstName": "First name",
     "lastName": "Last name",
     "email": "Email",
@@ -172,7 +172,7 @@
     "submit": "Submit application",
     "submitting": "Submitting…",
     "successTitle": "You're in!",
-    "successBody": "Your application was submitted. Our team will review it and get back to you by email.",
+    "successBody": "Your application was received. You get the next step by email within 48 business hours.",
     "backToJobs": "Browse more jobs",
     "errorMissingFields": "Please fill in all required fields.",
     "errorInvalidEmail": "Please enter a valid email address.",
@@ -243,6 +243,8 @@
     "subtitle": "What we are, how we work, and how we make money.",
     "whatTitle": "What SOJI is",
     "whatBody": "SOJI is an independent job board focused on one thing: remote AI training, RLHF, and model evaluation roles. We track platforms like Mercor and Micro1 so you don't have to check a dozen sites every day.",
+    "applyTitle": "How applying works",
+    "applyBody": "There are two ways. Most roles take you straight to the employer's own application. AI training roles with a referral go through a short form on SOJI: we keep your name, email, LinkedIn and CV to send you the next step by email within 48 business hours, plus up to two reminders, and delete them after 12 months.",
     "howTitle": "How the referral model works",
     "howBody": "Some listings on SOJI link to referral or affiliate programs run by the hiring platforms. If you apply and get hired through one of these links, SOJI may receive a commission. This comes at no extra cost to you, and it never changes which jobs we list, how we describe them, or how we rank them.",
     "whyTitle": "Why we do it this way",
@@ -303,7 +305,7 @@
       "**SOJI Academy.** If you open an Academy account we process your name, e-mail, progress, exam answers and certificate data to run the course. The details, including security, payment, retention and deletion, are in the Academy terms and privacy page at /academy/legal."
     ],
     "termsTitle": "Terms of use",
-    "termsUpdated": "Last updated: October 2026",
+    "termsUpdated": "Last updated: December 2026",
     "termsBody": [
       "By using hiring.sojistudio.com, you agree to these terms.",
       "SOJI is an independent job listing and content site. We aggregate and describe publicly available remote AI training and evaluation roles. We do not employ candidates and are not a party to any employment or contractor relationship formed with a listed company.",
@@ -311,6 +313,13 @@
       "Some links on this site are referral links; see our About page and Privacy Policy for details. This does not create any additional obligation or cost for you.",
       "The free CV check is a checklist of CV best practices. It does not simulate any employer's or platform's system, does not influence any hiring decision and cannot promise any outcome. Do not upload CVs that are not yours or that contain other people's data.",
       "The CV Rebuild is a paid digital service: a CV rewritten in English as a PDF, from the facts in your CV, with the full report and the open SOJI roles that match you. The final price is shown before you pay. We deliver within 24 hours of payment, on a private page and by email. By asking for immediate delivery you agree that the work starts at once; you can still ask for a refund within 14 days under the refund policy. We never invent numbers, employers or dates: you should read the CV once before you send it, because only you know whether it is correct. We cannot promise interviews or any company's decision.",
+      "## SOJI App subscription (SOJI Pro)",
+      "The SOJI App is the account area of this site, at hiring.sojistudio.com/app. It works in your browser, on computer and phone, with nothing to install. The account is free; SOJI Pro is the paid subscription that unlocks the features described on the /pro page.",
+      "Free week: you can try SOJI Pro once per account, for 7 days, without a card. At the end, the account goes back to the free plan and nothing is charged unless you subscribe.",
+      "Price and payment: SOJI Pro is monthly or yearly and is paid at the start of each period through Stripe. The price is shown before you pay and includes VAT where applicable. The subscription renews automatically at the end of each period, at the same price, until you cancel. If the price changes, we e-mail you before the next renewal, in time to cancel. Founder prices stay for as long as the subscription stays active.",
+      "Cancelling: you can cancel at any time on the Plan page of the App. Cancelling stops the next renewal; you keep SOJI Pro until the end of the period already paid, and then the account moves to the free plan.",
+      "Refunds (right of withdrawal): you have 14 days from the first payment of the subscription to ask for a full refund, without giving a reason, by writing to info@sojistudio.com from the account's e-mail address. We refund through the same payment method within 14 days, and the account moves to the free plan.",
+      "Using the account: the account is personal and must not be shared. The AI features have the weekly limit shown in the App. Materials prepared with AI (CV, messages and letters) are based only on what your CV says: read them before you send them. We do not promise interviews or any company's decision. You can export your data and delete the account at any time; how we handle your data is described in the Privacy Policy.",
       "Guides and articles on SOJI reflect our understanding at the time of writing and are not professional legal, financial, or career advice.",
       "We may update these terms from time to time. Continued use of the site after changes means you accept the updated terms.",
       "The SOJI Academy (course, exam, certificate and CV review code) has its own terms, including refunds, in /academy/legal. The certificate is not a certification from any platform and does not guarantee work."
@@ -474,6 +483,7 @@
     "statTypical": "Typical range (middle 50%)",
     "statTop": "Top 10% start at",
     "statMax": "Highest listed",
+    "rangeNote": "Advertised pay runs from {low}/h to {high}/h. The median counts every role with visible pay, the lowest-paid included. We keep low rates such as {low}/h on the page because the platform advertises them: compare them with the cost of living and taxes where you live.",
     "byFieldTitle": "Pay by field",
     "byFieldIntro": "A role can belong to more than one field. Fields with fewer than {min} roles with pay shown are left out.",
     "byPlatformTitle": "Pay by platform",
@@ -549,6 +559,7 @@
   },
   "verified": {
     "label": "Verified {when}",
+    "labelOn": "Verified on {date}",
     "tooltip": "Checked against the platform's own listing.",
     "humanLabel": "Checked by a person {when}",
     "humanTooltip": "Someone at SOJI opened this ad on the platform and read it."
@@ -742,7 +753,7 @@
       },
       {
         "q": "How do I apply?",
-        "a": "Open a role, read the requirements and location line, and use the apply button on the role's page. We take you through a short application and send you to the platform where the work happens."
+        "a": "There are two ways, and each role page says which one applies. Most roles open the original listing on the employer's careers site, and you apply there. AI training roles with a referral (Mercor, Micro1 and similar) use a short SOJI form: name, email, LinkedIn and CV. You then get the next step by email within 48 business hours. Applying never costs you anything."
       },
       {
         "q": "Are the jobs legitimate?",
@@ -1002,6 +1013,8 @@
     "openTo": "Open to {places} · confirmed {date}",
     "notStated": "Location not stated: check the platform before applying",
     "verifiedBody": "We checked this role on the platform {when} and re-check every day.",
+    "verifiedOnBody": "We checked this role on the platform on {date}.",
+    "verifyAgain": "Confirm on the platform before you apply.",
     "notVerified": "Not checked in the last 48 hours: confirm on the platform before applying.",
     "hours": "Hours",
     "hoursValue": "{hours} hours a week",
@@ -1056,7 +1069,7 @@
     "faqListQ": "Which countries can apply to this role?",
     "faqListA": "It is open to applicants in: {places} (checked {date}).",
     "faqApplyQ": "How do I apply?",
-    "faqApplyAi": "Use the apply button on this page and fill in the short form (name, email, LinkedIn and your CV as a PDF). The SOJI team reviews it and replies by email with the next step for {company}. Applying through SOJI is free.",
+    "faqApplyAi": "Use the apply button on this page and fill in the short form (name, email, LinkedIn and your CV as a PDF). You get the next step for {company} by email within 48 business hours. Applying through SOJI is free.",
     "faqApplyCareers": "Use the apply button: it opens the original posting on {company}'s careers site ({ats}) and you apply there. SOJI never charges to apply.",
     "jobInList": "Where the job is: {countries}."
   },

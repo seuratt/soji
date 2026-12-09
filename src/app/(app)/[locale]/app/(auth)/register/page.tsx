@@ -8,6 +8,9 @@ import { getLearner } from "@/lib/academy/session";
 import { AUTH_V2_COPY } from "@/lib/app/copy-auth-v2";
 import { AuthHeading } from "@/components/app/v2/screens/auth/auth-shell";
 import { RegisterFormV2 } from "@/components/app/v2/screens/auth/auth-forms";
+import { RegisterPlanSummary } from "@/components/app/v2/screens/auth/plan-summary";
+import { PRO_NORMAL } from "@/lib/pro/waves";
+import { planPriceText } from "@/lib/pro/account-price";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
@@ -26,7 +29,7 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
   if (await getLearner()) redirect(next);
   const c = APP_AUTH_COPY[l];
   const intakeOpen = await isAppAdmissionsOpen();
-  // Subscription terms are pending (APP-003); the site terms + privacy apply until then.
+  // The site terms carry the SOJI App subscription section (Onda 1, 2026-12-08; draft pending Pedro's approval).
   const legalHref = `${l === "en" ? "" : `/${l}`}/terms`;
   const loginHref = job ? appPath(l, `/login?next=${encodeURIComponent(next)}`) : appPath(l, "/login");
   // APP-534: v2 card, no upsell (the intro says what the account is for). Same action and honeypot.
@@ -34,6 +37,7 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
   return (
     <>
       <AuthHeading title={c.register.title} intro={intakeOpen ? v.registerIntro : undefined} />
+      {intakeOpen ? <RegisterPlanSummary v={v} price={planPriceText(PRO_NORMAL.month, l, "perMonth")} /> : null}
       {intakeOpen ? (
         <RegisterFormV2 c={c} v={v} locale={l} legalHref={legalHref} job={job} refCode={refCode} />
       ) : (

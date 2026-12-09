@@ -25,6 +25,16 @@ export function skipProGate(mode: "open" | "seat" = "seat"): boolean {
   }
 }
 
+/** Called by the App shell on every load: "1" while the account has a paid plan, removed otherwise. */
+export function syncProMember(paid: boolean) {
+  try {
+    if (paid) window.localStorage.setItem(PRO_MEMBER_KEY, "1");
+    else window.localStorage.removeItem(PRO_MEMBER_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Leaving the founder list (link in the e-mail) gives the popup back to this browser. */
 export function forgetProSeat() {
   try {

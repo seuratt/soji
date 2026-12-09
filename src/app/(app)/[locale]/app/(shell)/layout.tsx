@@ -78,6 +78,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
       user={{ name: account.name, email: account.email }}
       planLabel={planLabel}
       note={note}
+      paid={ent.paid}
       upgrade={
         ent.paid
           ? null

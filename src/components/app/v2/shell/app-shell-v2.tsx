@@ -49,6 +49,7 @@ import { CelebrationHost } from "../celebrate/celebrations";
 import { Tip } from "../ui/tip";
 import { TIPS_COPY, cmdkLabel } from "@/lib/app/copy-tips-v2";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
+import { syncProMember } from "@/lib/pro/gate-storage";
 
 /**
  * v2 shell (PLANO_REDESIGN_UX_UI.md §5.1, APP-511). Docs: docs/design-system/SOJI_APP_UI.md §5 "Shell".
@@ -92,6 +93,11 @@ export type AppShellV2Props = {
   signOut: () => Promise<void>;
   /** APP-554: the game is on for this account and not hidden → flame + XP in the top bar, Progresso in the sidebar. */
   game?: GameBarData | null;
+  /**
+   * The account has a paid plan now (trial included). Marks this browser so the site's SOJI Pro popup on "Apply" skips it,
+   * and clears the mark otherwise (the v1 shell did this; v2 had dropped it, so old marks stayed for good — fixed 2026-12-09).
+   */
+  paid?: boolean;
   children: React.ReactNode;
 };
 
@@ -170,6 +176,10 @@ function useCollapsed(): [boolean, (v: boolean) => void] {
 
 export function AppShellV2(props: AppShellV2Props) {
   const c = SHELL_COPY[appLocale(props.locale)];
+  const paid = props.paid === true;
+  React.useEffect(() => {
+    syncProMember(paid);
+  }, [paid]);
   return (
     <UpgradeProvider config={props.upgrade ?? null}>
       <CaptureProvider labels={c.capture}>

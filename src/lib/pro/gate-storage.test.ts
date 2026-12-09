@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyGateMode, applyRegisterHref, dailyCents, eurFromCents, lisbonDay } from "./gate-storage";
+import { PRO_MEMBER_KEY, applyGateMode, applyRegisterHref, dailyCents, eurFromCents, lisbonDay, skipProGate, syncProMember } from "./gate-storage";
 
 describe("apply popup price", () => {
   it("shows each founder price per day on a 30-day month", () => {
@@ -47,4 +47,32 @@ describe("applyRegisterHref", () => {
   it("leaves Tech refs out (the sign-up only knows SOJI jobs)", () => {
     expect(applyRegisterHref("pt", "tech:acme-engineer")).toBe("/pt/app/register?src=apply");
   });
+});
+
+describe("syncProMember (App shell → site popup)", () => {
+  function withStorage(run: (store: Map<string, string>) => void) {
+    const store = new Map<string, string>();
+    const ls = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+    const g = globalThis as unknown as { window?: unknown };
+    const prev = g.window;
+    g.window = { localStorage: ls };
+    try {
+      run(store);
+    } finally {
+      g.window = prev;
+    }
+  }
+  it("marks a paid account and hides the popup", () =>
+    withStorage((store) => {
+      syncProMember(true);
+      expect(store.get(PRO_MEMBER_KEY)).toBe("1");
+      expect(skipProGate("open")).toBe(true);
+    }));
+  it("clears an old mark when the account is not paid, so the popup shows again", () =>
+    withStorage((store) => {
+      store.set(PRO_MEMBER_KEY, "1");
+      syncProMember(false);
+      expect(store.has(PRO_MEMBER_KEY)).toBe(false);
+      expect(skipProGate("open")).toBe(false);
+    }));
 });

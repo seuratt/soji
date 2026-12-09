@@ -11,13 +11,13 @@ const TZ = "Europe/Lisbon";
 const fmt = (d: Date | null) =>
   d ? d.toLocaleString("en-GB", { timeZone: TZ, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 
-type Reason = "pending" | "duplicate" | "job_unavailable" | "manual" | "legacy" | "other";
+type Reason = "pending" | "duplicate" | "job_unavailable" | "manual" | "invalid_address" | "legacy" | "other";
 
 function reasonOf(a: { autoEmail: boolean; emailSentAt: Date | null; emailSkipReason: string | null }): Reason | "sent" {
   if (a.emailSentAt) return "sent";
   if (!a.autoEmail) return "legacy";
   if (!a.emailSkipReason) return "pending";
-  if (a.emailSkipReason === "duplicate" || a.emailSkipReason === "job_unavailable" || a.emailSkipReason === "manual") return a.emailSkipReason;
+  if (a.emailSkipReason === "duplicate" || a.emailSkipReason === "job_unavailable" || a.emailSkipReason === "manual" || a.emailSkipReason === "invalid_address") return a.emailSkipReason;
   return "other";
 }
 
@@ -26,6 +26,7 @@ const REASON_LABEL: Record<Reason, string> = {
   duplicate: "Skipped: already emailed for this job",
   job_unavailable: "Skipped: job was closed when the email was due",
   manual: "Skipped by hand",
+  invalid_address: "Failed for good: the mail server refuses this address",
   legacy: "Before the automation (never emailed automatically)",
   other: "Skipped (other)",
 };
@@ -96,6 +97,7 @@ export default async function EmailCoveragePage() {
           ["Waiting to be sent", counts.pending ?? 0],
           ["Skipped: job closed", counts.job_unavailable ?? 0],
           ["Skipped: duplicate", counts.duplicate ?? 0],
+          ["Address refused", counts.invalid_address ?? 0],
           ["Before automation", counts.legacy ?? 0],
         ].map(([label, n]) => (
           <div key={String(label)} className="rounded-lg border p-3">

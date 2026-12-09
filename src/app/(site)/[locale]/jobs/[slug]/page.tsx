@@ -37,7 +37,7 @@ import { breadcrumbJsonLd, indexAlternates, jobValidThrough, jsonLdString, local
 import { companySlug, getCategory, pick } from "@/lib/job-taxonomy";
 import { describeLocation } from "@/lib/location";
 import { guidesForJob } from "@/lib/guides";
-import { verifiedWhen } from "@/lib/verified";
+import { verifiedOn, verifiedWhen } from "@/lib/verified";
 import { singleCountrySlug } from "@/lib/alerts";
 import { aiJobExtras } from "@/lib/job-extras/extras";
 import { PayVsMarket } from "@/components/job-extras/pay-vs-market";
@@ -186,6 +186,7 @@ export default async function JobDetailPage({
   // Match card on: it replaces the separate CV check link on this page (one CV offer, not two).
   const matchOn = await jobMatchEnabled();
   const verified = verifiedWhen(job.verifiedAt, locale);
+  const verifiedDate = verifiedOn(job.verifiedAt, locale);
   const tf = await getTranslations("jobFacts");
   const rawMeta = (job.meta ?? {}) as { hoursPerWeek?: unknown; payCadence?: unknown };
   const meta = {
@@ -312,7 +313,7 @@ export default async function JobDetailPage({
                 title={tv("tooltip")}
               >
                 <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                {tv("label", { when: verified })}
+                {verifiedDate ? tv("labelOn", { date: verifiedDate }) : tv("label", { when: verified })}
               </span>
             )}
             {job.humanVerifiedAt && (
@@ -412,7 +413,7 @@ export default async function JobDetailPage({
             )}
             <div className={salary ? "sm:col-span-2" : ""}>
               <p className="text-xs text-text-muted">{tf("checked")}</p>
-              <p className="mt-1 text-sm text-text">{verified ? tf("verifiedBody", { when: verified }) : tf("notVerified")}</p>
+              <p className="mt-1 text-sm text-text">{verifiedDate ? `${tf("verifiedOnBody", { date: verifiedDate })}${verified ? "" : ` ${tf("verifyAgain")}`}` : tf("notVerified")}</p>
             </div>
           </div>
 

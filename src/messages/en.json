@@ -558,6 +558,7 @@
   },
   "verified": {
     "label": "Verified {when}",
+    "labelOn": "Verified on {date}",
     "tooltip": "Checked against the platform's own listing.",
     "humanLabel": "Checked by a person {when}",
     "humanTooltip": "Someone at SOJI opened this ad on the platform and read it."
@@ -1011,6 +1012,8 @@
     "openTo": "Open to {places} · confirmed {date}",
     "notStated": "Location not stated: check the platform before applying",
     "verifiedBody": "We checked this role on the platform {when} and re-check every day.",
+    "verifiedOnBody": "We checked this role on the platform on {date}.",
+    "verifyAgain": "Confirm on the platform before you apply.",
     "notVerified": "Not checked in the last 48 hours: confirm on the platform before applying.",
     "hours": "Hours",
     "hoursValue": "{hours} hours a week",

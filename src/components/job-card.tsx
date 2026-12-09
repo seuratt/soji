@@ -3,7 +3,7 @@ import { Link } from "@/i18n/navigation";
 import { formatSalary } from "@/lib/utils";
 import { CompanyLogo } from "@/components/company-logo";
 import { describeLocation } from "@/lib/location";
-import { verifiedWhen } from "@/lib/verified";
+import { verifiedOn, verifiedWhen } from "@/lib/verified";
 import { SaveJobButton } from "@/components/save-job-button";
 
 export type JobCardData = {
@@ -35,7 +35,9 @@ export function JobCard({ job }: { job: JobCardData }) {
   const t = useTranslations("jobs");
   const tv = useTranslations("verified");
   const locale = useLocale();
-  const verified = verifiedWhen(job.verifiedAt, locale);
+  // Recent check (48 h) keeps the green dot; the date is always the one of the last check (Onda 1: "verificada a DD/MM").
+  const recent = verifiedWhen(job.verifiedAt, locale);
+  const verified = verifiedOn(job.verifiedAt, locale);
   const salary = job.salaryText ?? formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency);
   const place = describeLocation(job.location, job.remote, locale);
 
@@ -89,8 +91,8 @@ export function JobCard({ job }: { job: JobCardData }) {
           <>
             <span className="opacity-40">·</span>
             <span className="inline-flex items-center gap-1.5" title={tv("tooltip")}>
-              <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-              {tv("label", { when: verified })}
+              <span className={recent ? "size-1.5 rounded-full bg-emerald-400" : "size-1.5 rounded-full bg-text-muted"} aria-hidden="true" />
+              {tv("labelOn", { date: verified })}
             </span>
           </>
         )}

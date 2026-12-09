@@ -31,7 +31,28 @@ function pickTranslation<T extends { locale: string }>(
  * public (site, feeds, sitemap, MCP, newsletter, alerts, free app plan) uses `publicJobWhere`. Null publicAt = public.
  */
 export function openJobWhere(now = new Date()) {
-  return { active: true, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };
+  return { active: true, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }], NOT: staleUnverifiedWhere(now) };
+}
+
+/**
+ * Onda 1 (Pedro 2026-12-08): a Mercor role that no check has confirmed for STALE_AFTER_DAYS leaves every list and number.
+ * Mercor collection paused on 2026-12-05, so its roles would otherwise keep showing as open. A role never verified counts
+ * from the day it was added. `verifiedAt: { not: null }` keeps SQL NULL out of the NOT (NOT NULL would drop fresh rows).
+ */
+export const STALE_AFTER_DAYS = 7;
+export const STALE_CHECKED_COMPANIES = ["Mercor", "mercor", "MERCOR"];
+export function staleUnverifiedWhere(now = new Date()) {
+  const cutoff = new Date(now.getTime() - STALE_AFTER_DAYS * 86_400_000);
+  return {
+    company: { in: STALE_CHECKED_COMPANIES },
+    OR: [{ verifiedAt: null, createdAt: { lt: cutoff } }, { verifiedAt: { not: null, lt: cutoff } }],
+  };
+}
+/** The same rule in code, for a job already loaded. */
+export function isStaleUnverified(job: { company: string; verifiedAt?: Date | null; createdAt: Date }, now = new Date()) {
+  if (!STALE_CHECKED_COMPANIES.includes(job.company)) return false;
+  const last = job.verifiedAt ?? job.createdAt;
+  return now.getTime() - last.getTime() > STALE_AFTER_DAYS * 86_400_000;
 }
 export function publicJobWhere(now = new Date()) {
   return { ...openJobWhere(now), AND: [{ OR: [{ publicAt: null }, { publicAt: { lte: now } }] }] };

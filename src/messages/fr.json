@@ -558,6 +558,7 @@
   },
   "verified": {
     "label": "Vérifiée {when}",
+    "labelOn": "Vérifiée le {date}",
     "tooltip": "Confirmée sur l'annonce de la plateforme elle-même.",
     "humanLabel": "Vérifiée par une personne {when}",
     "humanTooltip": "Quelqu’un de SOJI a ouvert cette annonce sur la plateforme et l’a lue."
@@ -1011,6 +1012,8 @@
     "openTo": "Ouverte à {places} · confirmé le {date}",
     "notStated": "Localisation non indiquée : vérifiez sur la plateforme avant de postuler",
     "verifiedBody": "Nous avons vérifié cette offre sur la plateforme {when} et la revérifions chaque jour.",
+    "verifiedOnBody": "Nous avons vérifié cette offre sur la plateforme le {date}.",
+    "verifyAgain": "Confirmez sur la plateforme avant de postuler.",
     "notVerified": "Non vérifiée ces dernières 48 heures : confirmez sur la plateforme avant de postuler.",
     "hours": "Heures",
     "hoursValue": "{hours} heures par semaine",

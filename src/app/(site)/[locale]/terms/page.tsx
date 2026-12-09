@@ -31,9 +31,7 @@ export default async function TermsPage({
         </h1>
         <p className="mt-2 text-sm text-text-muted">{t("termsUpdated")}</p>
         <div className="prose-article mt-8">
-          {paragraphs.map((p, i) => (
-            <p key={i}>{p}</p>
-          ))}
+          {paragraphs.map((p, i) => (p.startsWith("## ") ? <h2 key={i}>{p.slice(3)}</h2> : <p key={i}>{p}</p>))}
         </div>
       </div>
     </Container>

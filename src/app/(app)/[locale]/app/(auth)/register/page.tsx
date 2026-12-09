@@ -29,7 +29,7 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
   if (await getLearner()) redirect(next);
   const c = APP_AUTH_COPY[l];
   const intakeOpen = await isAppAdmissionsOpen();
-  // Subscription terms are pending (APP-003); the site terms + privacy apply until then.
+  // The site terms carry the SOJI App subscription section (Onda 1, 2026-12-08; draft pending Pedro's approval).
   const legalHref = `${l === "en" ? "" : `/${l}`}/terms`;
   const loginHref = job ? appPath(l, `/login?next=${encodeURIComponent(next)}`) : appPath(l, "/login");
   // APP-534: v2 card, no upsell (the intro says what the account is for). Same action and honeypot.

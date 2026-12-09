@@ -56,7 +56,7 @@
     ],
     "orbitExitTitle": "Your next role starts here",
     "title": "Remote AI training jobs & expert work, paid hourly",
-    "subtitle": "Hand-picked remote and freelance jobs paid by the hour: AI training, medicine, law, finance, engineering, writing and more, from Mercor, Micro1 and other platforms.",
+    "subtitle": "Three offers in one place: remote AI training and expert roles picked by SOJI (Mercor, Micro1 and more), roles from startup career sites, and roles in every field from companies worldwide.",
     "searchPlaceholder": "Search by role, skill, or company",
     "searchButton": "Search jobs",
     "statsJobs": "Active roles",
@@ -67,11 +67,11 @@
     "viewAll": "View all jobs",
     "viewAllGuides": "View all guides",
     "howTitle": "How SOJI works",
-    "howSubtitle": "No accounts, no noise — just the roles worth applying to.",
+    "howSubtitle": "Browse and apply without an account. You only need one for SOJI Pro.",
     "how1Title": "We track the platforms",
-    "how1Body": "We monitor Mercor, Micro1 and other platforms for open remote roles.",
+    "how1Body": "We bring together AI roles picked by SOJI (Mercor, Micro1 and more), Tech & Startups roles and Worldwide roles from company career sites.",
     "how2Title": "We do the filtering",
-    "how2Body": "Every listing is checked for pay, legitimacy, and remote eligibility before it's published.",
+    "how2Body": "AI roles are checked one by one for pay, legitimacy and who can apply. Tech & Startups and Worldwide roles come straight from the companies' sites and leave when they close.",
     "how3Title": "You apply in one of two ways",
     "how3Body": "Most roles open the employer's own application in one click. AI roles with a referral take a short form, and you get the next step by email within 48 business hours.",
     "guidesTitle": "Guides & insights",
@@ -88,7 +88,7 @@
     "newsletterSuccess": "You're in — check your inbox to confirm.",
     "newsletterDisclosure": "No spam. Unsubscribe anytime.",
     "mock": {
-      "liveFeed": "Live feed",
+      "liveFeed": "Recent roles",
       "roles": [
         "AI Writing Evaluator",
         "RLHF Data Annotator",
@@ -745,7 +745,7 @@
     "items": [
       {
         "q": "What is SOJI?",
-        "a": "SOJI is an independent, free job board for remote and freelance expert work. We collect open roles from platforms such as Mercor and Micro1 (AI training and evaluation, medicine, law, finance, engineering, writing and more) and list them in one place, in 7 languages."
+        "a": "SOJI is an independent, free job board in 7 languages with three offers: remote AI training, evaluation and expert roles picked by SOJI (Mercor, Micro1 and more); Tech & Startups, read from the career sites of startups and tech companies; and Worldwide, roles in every field aggregated from company career sites around the world."
       },
       {
         "q": "Is SOJI free to use?",
@@ -769,7 +769,7 @@
       },
       {
         "q": "How often are the listings updated?",
-        "a": "Every day. New roles are added as they open, and roles that close are archived. The newest roles are on the New this week page."
+        "a": "Every day. AI roles are added when they open and archived when they close. Tech & Startups and Worldwide roles are read from the companies' career sites and leave when the company closes them. The numbers on the home page are a summary taken once a day, with its time shown."
       },
       {
         "q": "Do I need experience in AI?",

@@ -14,8 +14,13 @@ import { UniverseTagline } from "@/components/universe-tagline";
 import { OrbitRings } from "@/components/orbit-rings";
 import { CompanyLogo } from "@/components/company-logo";
 import { Link } from "@/i18n/navigation";
-import { getShowcaseJobs, getJobStats } from "@/lib/jobs";
-import { getSiteStats } from "@/lib/site-stats";
+import { getActiveJobs, getJobStats } from "@/lib/jobs";
+import { pickShowcase } from "@/lib/showcase";
+import { updatedStamp } from "@/lib/site-numbers";
+import { numbersCopy } from "@/lib/site-numbers-copy";
+import { getSiteNumbers } from "@/lib/site-numbers";
+import { roughFigure } from "@/lib/pro/site-stats";
+import { SiteNumbersDoors } from "@/components/site-numbers-doors";
 import { getCollections } from "@/lib/job-collections";
 import { pick } from "@/lib/job-taxonomy";
 import { getPublishedArticles } from "@/lib/articles";
@@ -33,9 +38,9 @@ export async function generateMetadata({
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "seo" });
   const social = socialImages();
-  // The meta description carries the live number of open roles (same figure as the hero stat); never "0 open roles" (QA D1 F-7):
-  // with no count (an import in progress or a database hiccup during an ISR render) the sentence without a number is used.
-  const count = await getJobStats().then((s) => s.activeJobs).catch(() => 0);
+  // The meta description carries the AI roles of the daily summary (the "AI jobs" door, site-numbers.ts); never "0 open roles"
+  // (QA D1 F-7): with no count (an import in progress or a database hiccup during an ISR render) the sentence without a number is used.
+  const count = await getSiteNumbers().then((n) => n?.ai ?? 0).catch(() => 0);
   const description = count > 0 ? t("homeDescription", { count }) : t("homeDescriptionNoCount");
   return {
     title: { absolute: t("homeTitle") },
@@ -56,19 +61,27 @@ export default async function HomePage({
 
   const t = await getTranslations("home");
   const mock = t.raw("mock") as Mock;
-  const jobs = await getShowcaseJobs(locale, 6);
-  // Guides that answer "is X legit?" come first: they are what people arrive with and already rank.
-  const allArticles = await getPublishedArticles(locale);
-  const articles = [...allArticles.filter((a) => /legit|scam/.test(a.slug)), ...allArticles.filter((a) => !/legit|scam/.test(a.slug))].slice(0, 3);
+  // One read of the open AI roles: the showcase and the "recent roles" card of How it works (real, newest first).
+  const active = await getActiveJobs(locale);
+  const jobs = pickShowcase(active.filter((j) => j.remote), locale, 6);
+  const recent = [...active].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 4);
+  // The newest guides (09/12: the "legit/scam first" order kept posts of 9 Nov here while /blog had 7 Dec ones).
+  const articles = (await getPublishedArticles(locale)).slice(0, 3);
   const { categories } = await getCollections(locale);
   const shortcuts = [...categories]
     .sort((a, b) => b.count - a.count)
     .slice(0, 5)
     .map(({ category }) => ({ href: `/jobs/category/${category.slug}`, label: pick(category.name, locale) }));
   const stats = await getJobStats();
-  const real = await getSiteStats();
+  // Onda 2: one daily summary for every count on the site (site-numbers.ts); the hero shows its grand total.
+  const numbers = await getSiteNumbers().catch(() => null);
+  const totalFigure = numbers ? roughFigure(numbers.total, locale) : null;
   const tf = await getTranslations("homeFaq");
-  const faq = tf.raw("items") as { q: string; a: string }[];
+  // Onda 2: "What is SOJI?" ends with the grand total of the daily summary (the same figure and time as the hero).
+  const nc = numbersCopy(locale);
+  const faq = (tf.raw("items") as { q: string; a: string }[]).map((f, i) =>
+    i === 0 && numbers && totalFigure ? { ...f, a: `${f.a} ${nc.faqTotal.replace("{n}", totalFigure).replace("{date}", updatedStamp(numbers.at))}` } : f,
+  );
 
   const siteJsonLd = {
     "@context": "https://schema.org",
@@ -108,18 +121,29 @@ export default async function HomePage({
         searchPlaceholder={t("searchPlaceholder")}
         searchButton={t("searchButton")}
         stats={[
-          { value: String(stats.activeJobs) + "+", label: t("statsJobs") },
-          real.verifiedToday > 0
-            ? { value: String(real.verifiedToday), label: t("statsVerified") }
-            : { value: String(stats.companies), label: t("statsCompanies") },
-          real.median
-            ? { value: `${real.median.value}/h`, label: t("statsMedian") }
-            : { value: String(stats.companies), label: t("statsCompanies") },
+          // Onda 2 (Pedro 09/12): the daily summary's total and its three offers; no company count, no median.
+          ...(numbers && totalFigure
+            ? [
+                { value: totalFigure, label: nc.totalLabel },
+                ...(
+                  [
+                    [numbers.ai, nc.doors.ai.name],
+                    [numbers.tech, nc.doors.tech.name],
+                    [numbers.world, nc.doors.world.name],
+                  ] as const
+                )
+                  .map(([n, label]) => ({ value: n ? roughFigure(n, locale) : null, label }))
+                  .filter((x): x is { value: string; label: string } => !!x.value),
+              ]
+            : [{ value: String(stats.activeJobs) + "+", label: t("statsJobs") }]),
         ]}
+        statsNote={numbers && totalFigure ? nc.updated.replace("{date}", updatedStamp(numbers.at)) : undefined}
         shortcuts={shortcuts}
         words={t.raw("orbitWords") as string[]}
         exitTitle={t("orbitExitTitle")}
       />
+
+      <SiteNumbersDoors numbers={numbers} locale={locale} />
 
       <ProHomeBand locale={locale} />
 
@@ -200,7 +224,7 @@ export default async function HomePage({
           <div className="mx-auto mt-14 max-w-6xl pl-5 sm:pl-6 lg:pl-8">
             <HowItWorksCarousel
               slides={[
-                { title: t("how1Title"), body: t("how1Body"), visual: <TrackVisual mock={mock} /> },
+                { title: t("how1Title"), body: t("how1Body"), visual: <TrackVisual mock={mock} rows={recent.map((j) => ({ co: j.company, role: j.translation?.title ?? j.enTitle }))} /> },
                 { title: t("how2Title"), body: t("how2Body"), visual: <FilterVisual mock={mock} /> },
                 { title: t("how3Title"), body: t("how3Body"), visual: <ApplyVisual mock={mock} /> },
               ]}
@@ -329,13 +353,16 @@ type Mock = {
   applyNow: string;
 };
 
-function TrackVisual({ mock }: { mock: Mock }) {
-  const rows = [
-    { co: "Mercor", role: mock.roles[0] },
-    { co: "Micro1", role: mock.roles[1] },
-    { co: "Mercor", role: mock.roles[2] },
-    { co: "Micro1", role: mock.roles[3] },
-  ];
+/** "Recent roles": the newest open AI roles (real, from the page's own read); the sample titles only if there are none. */
+function TrackVisual({ mock, rows: real }: { mock: Mock; rows: { co: string; role: string }[] }) {
+  const rows = real.length
+    ? real
+    : [
+        { co: "Mercor", role: mock.roles[0] },
+        { co: "Micro1", role: mock.roles[1] },
+        { co: "Mercor", role: mock.roles[2] },
+        { co: "Micro1", role: mock.roles[3] },
+      ];
   return (
     <div className="step-visual aspect-[4/3]">
       <ChromeHeader />
@@ -346,7 +373,7 @@ function TrackVisual({ mock }: { mock: Mock }) {
       <div className="mt-3 space-y-3 px-4 pb-4">
         {rows.map((r, i) => (
           <div
-            key={r.role}
+            key={`${i}-${r.role}`}
             className={`feed-row feed-row--${i + 1} flex items-center gap-3 rounded-lg border border-surface-border bg-white/[0.02] px-3 py-2`}
           >
             <CompanyLogo company={r.co} className="h-6 w-6 text-[9px]" />

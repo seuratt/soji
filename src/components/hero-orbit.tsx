@@ -41,6 +41,7 @@ export function HeroOrbit({
   searchPlaceholder,
   searchButton,
   stats,
+  statsNote,
   shortcuts = [],
   words,
   exitTitle,
@@ -52,6 +53,8 @@ export function HeroOrbit({
   searchPlaceholder: string;
   searchButton: string;
   stats: { value: string; label: string }[];
+  /** One line under the figures (Onda 2: "Updated DD/MM HH:MM" of the daily summary). */
+  statsNote?: string;
   /** Links to the biggest fields, under the search box. */
   shortcuts?: { href: string; label: string }[];
   words: string[];
@@ -334,7 +337,7 @@ export function HeroOrbit({
               </div>
             )}
 
-            <div className="mx-auto mt-12 grid max-w-lg grid-cols-3 gap-4 border-t border-line pt-8">
+            <div className={`mx-auto mt-12 grid gap-4 border-t border-line pt-8 ${stats.length === 4 ? "max-w-2xl grid-cols-2 sm:grid-cols-4" : "max-w-lg grid-cols-3"}`}>
               {stats.map((s) => (
                 <div key={s.label}>
                   <div className="font-display text-xl font-semibold text-text sm:text-2xl">
@@ -344,6 +347,7 @@ export function HeroOrbit({
                 </div>
               ))}
             </div>
+            {statsNote && <p className="mt-4 text-xs text-text-muted">{statsNote}</p>}
 
             {words.length > 0 && (
               <div className="mx-auto mt-10 grid max-w-lg grid-cols-2 gap-3 sm:hidden">

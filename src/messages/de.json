@@ -56,7 +56,7 @@
     ],
     "orbitExitTitle": "Hier beginnt Ihre nächste Rolle",
     "title": "Remote KI-Training-Jobs und Expertenarbeit, pro Stunde bezahlt",
-    "subtitle": "Handverlesene Remote- und Freelance-Jobs, stundenweise bezahlt: KI-Training, Medizin, Recht, Finanzen, Technik, Schreiben und mehr, von Mercor, Micro1 und anderen Plattformen.",
+    "subtitle": "Drei Angebote an einem Ort: Remote-Stellen für KI-Training und Fachleute, von SOJI ausgewählt (Mercor, Micro1 und mehr), Stellen von Karriereseiten von Startups und Stellen aller Bereiche von Firmen weltweit.",
     "searchPlaceholder": "Suche nach Rolle, Fähigkeit oder Unternehmen",
     "searchButton": "Jobs suchen",
     "statsJobs": "Aktive Rollen",
@@ -67,11 +67,11 @@
     "viewAll": "Alle Jobs ansehen",
     "viewAllGuides": "Alle Ratgeber ansehen",
     "howTitle": "So funktioniert SOJI",
-    "howSubtitle": "Keine Konten, kein Rauschen – nur die Rollen, für die sich eine Bewerbung lohnt.",
+    "howSubtitle": "Stöbern und bewerben ohne Konto. Ein Konto brauchst du nur für SOJI Pro.",
     "how1Title": "Wir beobachten die Plattformen",
-    "how1Body": "Wir beobachten Mercor, Micro1 und andere Plattformen auf offene Remote-Stellen.",
+    "how1Body": "Wir bringen die von SOJI ausgewählten KI-Stellen (Mercor, Micro1 und mehr), Tech-&-Startups-Stellen und Worldwide-Stellen von den Karriereseiten der Firmen zusammen.",
     "how2Title": "Wir übernehmen die Auswahl",
-    "how2Body": "Jedes Angebot wird vor der Veröffentlichung auf Vergütung, Seriosität und Remote-Eignung geprüft.",
+    "how2Body": "KI-Stellen werden einzeln geprüft: Vergütung, Seriosität und wer sich bewerben kann. Tech-&-Startups- und Worldwide-Stellen kommen direkt von den Firmenseiten und verschwinden, wenn sie schließen.",
     "how3Title": "Sie bewerben sich auf einem von zwei Wegen",
     "how3Body": "Bei den meisten Stellen öffnet ein Klick die Bewerbung des Arbeitgebers. Bei KI-Stellen mit Empfehlung füllen Sie ein kurzes Formular aus und erhalten den nächsten Schritt innerhalb von 48 Stunden an Werktagen per E-Mail.",
     "guidesTitle": "Ratgeber & Einblicke",
@@ -88,7 +88,7 @@
     "newsletterSuccess": "Geschafft – bitte bestätigen Sie in Ihrem Postfach.",
     "newsletterDisclosure": "Kein Spam. Jederzeit abbestellbar.",
     "mock": {
-      "liveFeed": "Live-Feed",
+      "liveFeed": "Neue Stellen",
       "roles": [
         "KI-Schreib-Evaluator",
         "RLHF-Datenannotator",
@@ -745,7 +745,7 @@
     "items": [
       {
         "q": "Was ist SOJI?",
-        "a": "SOJI ist eine unabhängige, kostenlose Jobbörse für Remote- und Freelance-Expertenarbeit. Wir sammeln offene Stellen von Plattformen wie Mercor und Micro1 (KI-Training und Bewertung, Medizin, Recht, Finanzen, Technik, Schreiben und mehr) und listen sie an einem Ort, in 7 Sprachen."
+        "a": "SOJI ist eine unabhängige, kostenlose Jobbörse in 7 Sprachen mit drei Angeboten: Remote-Stellen für KI-Training, -Bewertung und Fachleute, von SOJI ausgewählt (Mercor, Micro1 und mehr); Tech & Startups, von den Karriereseiten von Startups und Tech-Firmen gelesen; und Worldwide, Stellen aller Bereiche, gesammelt von Karriereseiten von Firmen auf der ganzen Welt."
       },
       {
         "q": "Ist SOJI kostenlos?",
@@ -769,7 +769,7 @@
       },
       {
         "q": "Wie oft werden die Anzeigen aktualisiert?",
-        "a": "Täglich. Neue Stellen werden hinzugefügt, sobald sie öffnen, und geschlossene archiviert. Die neuesten finden Sie auf der Seite „Neu diese Woche“."
+        "a": "Jeden Tag. KI-Stellen kommen hinzu, wenn sie öffnen, und werden archiviert, wenn sie schließen. Tech-&-Startups- und Worldwide-Stellen werden von den Karriereseiten der Firmen gelesen und verschwinden, wenn die Firma sie schließt. Die Zahlen auf der Startseite sind eine Zusammenfassung, einmal am Tag erstellt, mit Uhrzeit."
       },
       {
         "q": "Brauche ich KI-Erfahrung?",

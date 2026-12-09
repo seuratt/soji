@@ -56,7 +56,7 @@
     ],
     "orbitExitTitle": "A tua próxima vaga começa aqui",
     "title": "Vagas de treinador de IA e trabalho especializado, remoto e pago à hora",
-    "subtitle": "Vagas remotas e freelance escolhidas a dedo, pagas à hora: treino de IA, medicina, direito, finanças, engenharia, escrita e mais, da Mercor, Micro1 e outras plataformas.",
+    "subtitle": "Três ofertas num só lugar: vagas remotas de treino de IA e de especialista escolhidas pela SOJI (Mercor, Micro1 e outras), vagas de sites de carreiras de startups e vagas de todas as áreas de empresas de todo o mundo.",
     "searchPlaceholder": "Pesquisa por função, skill ou empresa",
     "searchButton": "Pesquisar vagas",
     "statsJobs": "Vagas ativas",
@@ -67,11 +67,11 @@
     "viewAll": "Ver todas as vagas",
     "viewAllGuides": "Ver todos os guias",
     "howTitle": "Como funciona a SOJI",
-    "howSubtitle": "Sem contas, sem ruído — só as vagas que vale a pena candidatares-te.",
+    "howSubtitle": "Navega e candidata-te sem criar conta. Só precisas de conta para a SOJI Pro.",
     "how1Title": "Nós acompanhamos as plataformas",
-    "how1Body": "Acompanhamos a Mercor, a Micro1 e outras plataformas à procura de vagas remotas abertas.",
+    "how1Body": "Juntamos as vagas de IA escolhidas pela SOJI (Mercor, Micro1 e outras), as vagas de Tech & Startups e as vagas Worldwide dos sites de carreiras das empresas.",
     "how2Title": "Nós fazemos a filtragem",
-    "how2Body": "Cada vaga é verificada quanto a salário, legitimidade e elegibilidade remota antes de ser publicada.",
+    "how2Body": "As vagas de IA são revistas uma a uma: pagamento, legitimidade e quem se pode candidatar. As de Tech & Startups e Worldwide vêm diretamente dos sites das empresas e saem quando fecham.",
     "how3Title": "Candidatas-te por uma de duas vias",
     "how3Body": "A maioria das vagas abre a candidatura da própria empresa num clique. Nas vagas de IA com referral, preenches um formulário curto e recebes por email o próximo passo em até 48 horas úteis.",
     "guidesTitle": "Guias & artigos",
@@ -88,7 +88,7 @@
     "newsletterSuccess": "Feito — confirma no teu email.",
     "newsletterDisclosure": "Sem spam. Cancela quando quiseres.",
     "mock": {
-      "liveFeed": "Feed em direto",
+      "liveFeed": "Vagas recentes",
       "roles": [
         "Avaliador de Escrita de IA",
         "Anotador de Dados RLHF",
@@ -745,7 +745,7 @@
     "items": [
       {
         "q": "O que é a SOJI?",
-        "a": "A SOJI é uma plataforma independente e gratuita de vagas de trabalho remoto e freelance de especialista. Recolhemos vagas abertas de plataformas como a Mercor e a Micro1 (treino e avaliação de IA, medicina, direito, finanças, engenharia, escrita e mais) e listamo-las num só lugar, em 7 línguas."
+        "a": "A SOJI é uma plataforma de vagas independente e gratuita, em 7 línguas, com três ofertas: vagas remotas de treino e avaliação de IA e de especialista escolhidas pela SOJI (Mercor, Micro1 e outras); Tech & Startups, lidas dos sites de carreiras de startups e empresas tecnológicas; e Worldwide, vagas de todas as áreas agregadas dos sites de carreiras de empresas de todo o mundo."
       },
       {
         "q": "A SOJI é gratuita?",
@@ -769,7 +769,7 @@
       },
       {
         "q": "Com que frequência as vagas são atualizadas?",
-        "a": "Todos os dias. As novas vagas são acrescentadas quando abrem e as que fecham são arquivadas. As mais recentes estão na página de novidades da semana."
+        "a": "Todos os dias. As vagas de IA são acrescentadas quando abrem e arquivadas quando fecham. As de Tech & Startups e Worldwide são lidas dos sites de carreiras das empresas e saem quando a empresa as fecha. Os números da página inicial são um resumo tirado uma vez por dia, com a hora indicada."
       },
       {
         "q": "Preciso de experiência em IA?",

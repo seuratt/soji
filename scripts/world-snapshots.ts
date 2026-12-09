@@ -3,7 +3,7 @@
  * Runs on the world VPS every 10 minutes (cron); pages on the VPS store only read the rows (queries.ts readSnapshot).
  *   WORLD_DATABASE_URL=... WORLD_DB_LIMIT_GB=150 APP_DB=mysql npx tsx scripts/world-snapshots.ts
  */
-import { computeFacets, computeLastChecked, computeSitemapStarts, computeVisaCountries, readSnapshot, warmWorldCounts, writeSnapshot, type SitemapStarts } from "@/lib/world/queries";
+import { computeFacets, computeLastChecked, computeWorldOwnOpen, computeSitemapStarts, computeVisaCountries, readSnapshot, warmWorldCounts, writeSnapshot, type SitemapStarts } from "@/lib/world/queries";
 import { computeWorldPayMarkets, marketsSnapshot } from "@/lib/world/pay-market";
 import { computeCitySummaries } from "@/lib/tech-jobs/cities";
 import { backfillCountryCodes } from "@/lib/country-backfill";
@@ -17,6 +17,8 @@ async function main() {
   await writeSnapshot("facets", facets);
   await writeSnapshot("visaCountries", await computeVisaCountries());
   await writeSnapshot("lastChecked", (await computeLastChecked())?.toISOString() ?? null);
+  // Onda 2 · the section's own open roles (Tech & Startups mirrors left out) for the site's daily numbers (site-numbers.ts).
+  await writeSnapshot("ownOpen", await computeWorldOwnOpen());
   // Pay-against-the-market medians and the common list counts, moved off the shared host (2026-12-01).
   await writeSnapshot("payMarkets", marketsSnapshot(await computeWorldPayMarkets()));
   await writeSnapshot("cities", await computeCitySummaries());

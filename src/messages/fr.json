@@ -56,7 +56,7 @@
     ],
     "orbitExitTitle": "Votre prochain poste commence ici",
     "title": "Emplois d'entraînement d'IA et d'expert à distance, payés à l'heure",
-    "subtitle": "Offres à distance et freelance sélectionnées à la main, payées à l'heure : entraînement d'IA, médecine, droit, finance, ingénierie, rédaction et plus, chez Mercor, Micro1 et d'autres plateformes.",
+    "subtitle": "Trois offres au même endroit : des emplois à distance d'entraînement d'IA et d'expert choisis par SOJI (Mercor, Micro1 et d'autres), des offres issues des pages carrières de startups et des offres de tous les domaines d'entreprises du monde entier.",
     "searchPlaceholder": "Rechercher par poste, compétence ou entreprise",
     "searchButton": "Rechercher",
     "statsJobs": "Postes ouverts",
@@ -67,11 +67,11 @@
     "viewAll": "Voir toutes les offres",
     "viewAllGuides": "Voir tous les guides",
     "howTitle": "Comment fonctionne SOJI",
-    "howSubtitle": "Sans compte, sans bruit — uniquement les postes qui valent la peine d'être visés.",
+    "howSubtitle": "Parcourez et postulez sans créer de compte. Il n'en faut un que pour SOJI Pro.",
     "how1Title": "Nous suivons les plateformes",
-    "how1Body": "Nous surveillons Mercor, Micro1 et d'autres plateformes pour repérer les offres à distance ouvertes.",
+    "how1Body": "Nous réunissons les emplois IA choisis par SOJI (Mercor, Micro1 et d'autres), les offres Tech & Startups et les offres Worldwide des pages carrières des entreprises.",
     "how2Title": "Nous faisons le tri",
-    "how2Body": "Chaque offre est vérifiée (rémunération, fiabilité, éligibilité à distance) avant d'être publiée.",
+    "how2Body": "Les emplois IA sont vérifiés un par un : rémunération, fiabilité et qui peut postuler. Les offres Tech & Startups et Worldwide viennent directement des sites des entreprises et disparaissent à leur fermeture.",
     "how3Title": "Vous postulez directement",
     "how3Body": "Un clic vous mène directement à la candidature — sans intermédiaire, sans étape superflue.",
     "guidesTitle": "Guides et analyses",
@@ -88,7 +88,7 @@
     "newsletterSuccess": "C'est fait — consultez votre boîte mail pour confirmer.",
     "newsletterDisclosure": "Pas de spam. Désabonnement possible à tout moment.",
     "mock": {
-      "liveFeed": "Flux en direct",
+      "liveFeed": "Offres récentes",
       "roles": [
         "Évaluateur de rédaction IA",
         "Annotateur de données RLHF",
@@ -734,7 +734,7 @@
     "items": [
       {
         "q": "Qu'est-ce que SOJI ?",
-        "a": "SOJI est un site d'emploi indépendant et gratuit pour le travail à distance et freelance d'expert. Nous collectons les offres ouvertes de plateformes comme Mercor et Micro1 (entraînement et évaluation d'IA, médecine, droit, finance, ingénierie, rédaction et plus) et les listons au même endroit, en 7 langues."
+        "a": "SOJI est une plateforme d'emploi indépendante et gratuite, en 7 langues, avec trois offres : des emplois à distance d'entraînement et d'évaluation d'IA et d'expert choisis par SOJI (Mercor, Micro1 et d'autres) ; Tech & Startups, lues sur les pages carrières de startups et d'entreprises tech ; et Worldwide, des offres de tous les domaines agrégées depuis les pages carrières d'entreprises du monde entier."
       },
       {
         "q": "SOJI est-il gratuit ?",
@@ -758,7 +758,7 @@
       },
       {
         "q": "À quelle fréquence les offres sont-elles mises à jour ?",
-        "a": "Chaque jour. Les nouvelles offres sont ajoutées à leur ouverture et celles qui ferment sont archivées. Les plus récentes sont sur la page des nouveautés de la semaine."
+        "a": "Tous les jours. Les emplois IA sont ajoutés à leur ouverture et archivés à leur fermeture. Les offres Tech & Startups et Worldwide sont lues sur les pages carrières des entreprises et disparaissent quand l'entreprise les ferme. Les chiffres de la page d'accueil sont un résumé pris une fois par jour, avec son heure."
       },
       {
         "q": "Faut-il de l'expérience en IA ?",

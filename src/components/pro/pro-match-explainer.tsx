@@ -1,22 +1,19 @@
-import { headers } from "next/headers";
 import { Container } from "@/components/container";
 import { COUNTRY_CODES } from "@/lib/cv/countries";
 import { DEMO_AREAS, DEMO_MODES } from "@/lib/pro/demo-match";
 import { explainerCopy } from "@/lib/pro/match-explainer-copy";
-import { countryFromHeaders } from "@/lib/pro/regions";
 import { ProDemo } from "./pro-demo";
 
 /**
  * Onda 2 · /pro: "How we calculate" (the inputs, one real scoring example, what an incomplete profile does) and the demo
  * without an account (3 questions, 3 real roles with their %, the rest blurred until sign-up). No AI anywhere.
  */
-export async function ProMatchExplainer({ locale, signupHref }: { locale: string; signupHref: string }) {
+export function ProMatchExplainer({ locale, signupHref, ipCountry }: { locale: string; signupHref: string; ipCountry: string | null }) {
   const c = explainerCopy(locale);
   const h = c.how;
   const names = new Intl.DisplayNames([locale === "pt" ? "pt-PT" : locale], { type: "region" });
   const countries = COUNTRY_CODES.map((code) => ({ value: code, label: names.of(code) ?? code })).sort((a, b) => a.label.localeCompare(b.label, locale));
-  const ip = countryFromHeaders(await headers());
-  const defaultCountry = ip && COUNTRY_CODES.includes(ip) ? ip : "";
+  const defaultCountry = ipCountry && COUNTRY_CODES.includes(ipCountry) ? ipCountry : "";
 
   return (
     <>

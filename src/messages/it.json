@@ -56,7 +56,7 @@
     ],
     "orbitExitTitle": "Il tuo prossimo ruolo parte da qui",
     "title": "Lavori di addestramento IA e per esperti, da remoto, pagati a ore",
-    "subtitle": "Offerte da remoto e freelance selezionate a mano, pagate a ore: addestramento di IA, medicina, diritto, finanza, ingegneria, scrittura e altro, da Mercor, Micro1 e altre piattaforme.",
+    "subtitle": "Tre offerte in un unico posto: lavori da remoto di addestramento dell'IA e per esperti scelti da SOJI (Mercor, Micro1 e altre), offerte dalle pagine lavoro delle startup e offerte di ogni settore da aziende di tutto il mondo.",
     "searchPlaceholder": "Cerca per ruolo, competenza o azienda",
     "searchButton": "Cerca lavori",
     "statsJobs": "Ruoli attivi",
@@ -67,11 +67,11 @@
     "viewAll": "Vedi tutti i lavori",
     "viewAllGuides": "Vedi tutte le guide",
     "howTitle": "Come funziona SOJI",
-    "howSubtitle": "Nessun account, nessun rumore: solo i ruoli per cui vale la pena candidarsi.",
+    "howSubtitle": "Sfoglia e candidati senza creare un account. Serve solo per SOJI Pro.",
     "how1Title": "Monitoriamo le piattaforme",
-    "how1Body": "Monitoriamo Mercor, Micro1 e altre piattaforme per trovare offerte da remoto aperte.",
+    "how1Body": "Riuniamo i lavori IA scelti da SOJI (Mercor, Micro1 e altre), le offerte Tech & Startups e le offerte Worldwide dalle pagine lavoro delle aziende.",
     "how2Title": "Facciamo noi la selezione",
-    "how2Body": "Ogni annuncio viene verificato per compenso, affidabilità e idoneità al lavoro da remoto prima di essere pubblicato.",
+    "how2Body": "I lavori IA sono verificati uno per uno: compenso, affidabilità e chi può candidarsi. Le offerte Tech & Startups e Worldwide arrivano direttamente dai siti delle aziende e spariscono quando chiudono.",
     "how3Title": "Ti candidi direttamente",
     "how3Body": "Un clic ti porta direttamente alla candidatura: nessun intermediario, nessun passaggio in più.",
     "guidesTitle": "Guide e approfondimenti",
@@ -88,7 +88,7 @@
     "newsletterSuccess": "Ci sei: controlla la tua casella di posta per confermare.",
     "newsletterDisclosure": "Niente spam. Puoi annullare l'iscrizione in qualsiasi momento.",
     "mock": {
-      "liveFeed": "Feed in diretta",
+      "liveFeed": "Offerte recenti",
       "roles": [
         "Valutatore di scrittura IA",
         "Annotatore di dati RLHF",
@@ -734,7 +734,7 @@
     "items": [
       {
         "q": "Che cos'è SOJI?",
-        "a": "SOJI è un sito di lavoro indipendente e gratuito per il lavoro da remoto e freelance da esperti. Raccogliamo le offerte aperte di piattaforme come Mercor e Micro1 (addestramento e valutazione di IA, medicina, diritto, finanza, ingegneria, scrittura e altro) e le elenchiamo in un unico posto, in 7 lingue."
+        "a": "SOJI è una piattaforma di lavoro indipendente e gratuita, in 7 lingue, con tre offerte: lavori da remoto di addestramento e valutazione dell'IA e per esperti scelti da SOJI (Mercor, Micro1 e altre); Tech & Startups, lette dalle pagine lavoro di startup e aziende tech; e Worldwide, offerte di ogni settore raccolte dalle pagine lavoro di aziende di tutto il mondo."
       },
       {
         "q": "SOJI è gratuito?",
@@ -758,7 +758,7 @@
       },
       {
         "q": "Con che frequenza vengono aggiornate le offerte?",
-        "a": "Ogni giorno. Le nuove offerte vengono aggiunte quando aprono e quelle che chiudono vengono archiviate. Le più recenti sono nella pagina delle novità della settimana."
+        "a": "Ogni giorno. I lavori IA vengono aggiunti quando aprono e archiviati quando chiudono. Le offerte Tech & Startups e Worldwide vengono lette dalle pagine lavoro delle aziende e spariscono quando l'azienda le chiude. I numeri della home sono un riepilogo preso una volta al giorno, con l'ora indicata."
       },
       {
         "q": "Serve esperienza in IA?",

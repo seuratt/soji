@@ -440,7 +440,7 @@ export default async function ProPage({ params, searchParams }: { params: Params
       </section>
 
       {/* Onda 2: how the compatibility is calculated, and a demo without an account (3 questions, 3 real roles) */}
-      <ProMatchExplainer locale={locale} signupHref={launched ? appLinks(locale, "pro_demo").signup : "#join-form"} />
+      <ProMatchExplainer locale={locale} signupHref={launched ? appLinks(locale, "pro_demo").signup : "#join-form"} ipCountry={ipCountry} />
 
       {/* Example (labelled: invented person, real ad) */}
       <section className="py-24 sm:py-32" id="example">

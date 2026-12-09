@@ -13,6 +13,8 @@ export type NumbersCopy = {
   doors: { ai: Door; tech: Door; world: Door };
   /** Under the /pro and /about figures: what the open-roles figure adds up. */
   figureBasis: string;
+  /** Appended to the home FAQ "What is SOJI?" answer. */
+  faqTotal: string;
 };
 
 const en: NumbersCopy = {
@@ -27,6 +29,7 @@ const en: NumbersCopy = {
     world: { name: "Worldwide", tag: "Aggregated from companies worldwide", basis: "Open roles in every field, collected from company career sites around the world.", cta: "See Worldwide" },
   },
   figureBasis: "AI jobs, Tech & Startups and Worldwide added up, each role once.",
+  faqTotal: "Today there are {n} open roles in all ({date}).",
 };
 
 const pt: NumbersCopy = {
@@ -41,6 +44,7 @@ const pt: NumbersCopy = {
     world: { name: "Worldwide", tag: "Agregadas de empresas de todo o mundo", basis: "Vagas abertas de todas as áreas, recolhidas dos sites de carreiras de empresas de todo o mundo.", cta: "Ver Worldwide" },
   },
   figureBasis: "Soma das vagas de IA, Tech & Startups e Worldwide, cada vaga uma vez.",
+  faqTotal: "Hoje são {n} vagas abertas no total (atualizado a {date}).",
 };
 
 const es: NumbersCopy = {
@@ -55,6 +59,7 @@ const es: NumbersCopy = {
     world: { name: "Worldwide", tag: "Reunidas de empresas de todo el mundo", basis: "Ofertas abiertas de todas las áreas, recogidas de las webs de empleo de empresas de todo el mundo.", cta: "Ver Worldwide" },
   },
   figureBasis: "Suma de los empleos de IA, Tech & Startups y Worldwide, cada oferta una vez.",
+  faqTotal: "Hoy hay {n} ofertas abiertas en total (actualizado el {date}).",
 };
 
 const fr: NumbersCopy = {
@@ -69,6 +74,7 @@ const fr: NumbersCopy = {
     world: { name: "Worldwide", tag: "Agrégées d'entreprises du monde entier", basis: "Offres ouvertes dans tous les domaines, collectées sur les pages carrières d'entreprises du monde entier.", cta: "Voir Worldwide" },
   },
   figureBasis: "Emplois IA, Tech & Startups et Worldwide additionnés, chaque offre une fois.",
+  faqTotal: "Aujourd'hui, {n} offres sont ouvertes au total (mis à jour le {date}).",
 };
 
 const de: NumbersCopy = {
@@ -83,6 +89,7 @@ const de: NumbersCopy = {
     world: { name: "Worldwide", tag: "Von Firmen weltweit gesammelt", basis: "Offene Stellen in allen Bereichen, von Karriereseiten von Firmen auf der ganzen Welt gesammelt.", cta: "Worldwide ansehen" },
   },
   figureBasis: "KI-Jobs, Tech & Startups und Worldwide zusammen, jede Stelle einmal.",
+  faqTotal: "Heute sind es insgesamt {n} offene Stellen (Stand {date}).",
 };
 
 const it: NumbersCopy = {
@@ -97,6 +104,7 @@ const it: NumbersCopy = {
     world: { name: "Worldwide", tag: "Raccolte da aziende di tutto il mondo", basis: "Offerte aperte in ogni settore, raccolte dalle pagine lavoro di aziende di tutto il mondo.", cta: "Vedi Worldwide" },
   },
   figureBasis: "Lavori IA, Tech & Startups e Worldwide sommati, ogni offerta una volta.",
+  faqTotal: "Oggi le offerte aperte sono {n} in totale (aggiornato il {date}).",
 };
 
 const hi: NumbersCopy = {
@@ -111,6 +119,7 @@ const hi: NumbersCopy = {
     world: { name: "Worldwide", tag: "दुनिया भर की कंपनियों से एकत्र", basis: "हर क्षेत्र की खुली नौकरियाँ, दुनिया भर की कंपनियों की करियर साइटों से एकत्र।", cta: "Worldwide देखें" },
   },
   figureBasis: "AI नौकरियाँ, Tech & Startups और Worldwide का जोड़, हर नौकरी एक बार।",
+  faqTotal: "आज कुल {n} खुली नौकरियाँ हैं ({date} को अपडेट)।",
 };
 
 export const NUMBERS_COPY: Record<string, NumbersCopy> = { en, pt, es, fr, de, it, hi };

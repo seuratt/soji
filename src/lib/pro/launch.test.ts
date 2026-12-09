@@ -19,6 +19,8 @@ vi.mock("next-intl/server", () => ({ setRequestLocale: () => {} }));
 vi.mock("@/i18n/navigation", () => ({ Link: (p: { href: string; children?: unknown; className?: string }) => h("a", { href: p.href, className: p.className }, p.children as never) }));
 vi.mock("@/app/actions/pro-waitlist", () => ({ joinProWaitlist: async () => ({ ok: true }) }));
 vi.mock("@/lib/jobs", () => ({ getJobStats: async () => ({ activeJobs: 1234, companies: 56 }), getNewJobCount: async () => 78 }));
+// Onda 2: the open roles come from the daily summary (site-numbers.ts).
+vi.mock("@/lib/site-numbers", async (orig) => ({ ...(await orig<typeof import("@/lib/site-numbers")>()), getSiteNumbers: async () => ({ at: "2026-12-09T08:00:00Z", ai: 1234, tech: 9000, world: 7_000_000, total: 7_010_234, partial: false }) }));
 // Group 2 open, 12 of 50 taken (the state of production after 30/11).
 vi.mock("@/lib/pro/waitlist", () => ({ waitlistState: async () => ({ wave: 2, total: 50, taken: 12, left: 38, price: { month: 2400, year: 24000 } }) }));
 vi.mock("@/lib/app/settings", async (orig) => {

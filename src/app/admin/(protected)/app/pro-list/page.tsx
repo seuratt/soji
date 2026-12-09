@@ -10,8 +10,8 @@ import { ResponsiveTable } from "@/components/admin/responsive-table";
 import { REMOVED_PREFIX, seatsGiven } from "@/lib/pro/waitlist";
 import { openWave, PRO_WAVES } from "@/lib/pro/waves";
 import { bfBonusMonth, group1Closed, shownGiven } from "@/lib/pro/black-friday";
-import { applyFounderMerge, previewFounderMerge, restoreFounderSeat, sendFounderLaunchBatch } from "@/app/admin/app-actions";
-import { launchMailProgress } from "@/lib/pro/launch-mail";
+import { applyFounderMerge, previewFounderMerge, restoreFounderSeat, sendFounderLaunchAll, sendFounderLaunchBatch } from "@/app/admin/app-actions";
+import { launchDrainOn, launchMailProgress } from "@/lib/pro/launch-mail";
 import { ADMIN_BF, readPreview, type MergeFlag, type MxState } from "@/lib/pro/merge-pending";
 import { Button } from "@/components/ui/button";
 
@@ -52,8 +52,8 @@ export default async function AdminProListPage({ searchParams }: { searchParams:
   const mergeFeedback = sp.merge === "applied"
     ? `Merged: ${Number(sp.g1) || 0} into group 1, ${Number(sp.g2) || 0} into group 2, ${Number(sp.list) || 0} on the launch list; ${Number(sp.skip) || 0} left out. Nothing was e-mailed.`
     : sp.merge ? (mergeMessages[sp.merge] ?? null) : null;
-  const launchFeedback = sp.launch === "sent" ? `Batch done: ${Number(sp.ls) || 0} sent, ${Number(sp.lf) || 0} failed.` : sp.launch === "confirm_required" ? "Tick the box to send." : null;
-  const launch = await launchMailProgress();
+  const launchFeedback = sp.launch === "all" ? `Started: ${Number(sp.ls) || 0} sent now, ${Number(sp.lf) || 0} failed. The rest go out every 5 minutes (40 per run); refresh to follow.` : sp.launch === "sent" ? `Batch done: ${Number(sp.ls) || 0} sent, ${Number(sp.lf) || 0} failed.` : sp.launch === "confirm_required" ? "Tick the box to send." : null;
+  const [launch, draining] = await Promise.all([launchMailProgress(), launchDrainOn()]);
   const feedback = result && Object.hasOwn(restoreMessages, result) ? restoreMessages[result as keyof typeof restoreMessages] : null;
   const [rows, given, bySource, notices] = await Promise.all([
     appDb().proWaitlist.findMany({ orderBy: [{ confirmedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], take: 300 }),
@@ -113,7 +113,15 @@ export default async function AdminProListPage({ searchParams }: { searchParams:
       >
         <div id="launch" className="flex flex-col gap-3 scroll-mt-24">
           {launchFeedback && <p role="status" className="text-sm">{launchFeedback}</p>}
-          <p className="text-sm">{launch.total} with a seat · {launch.sent} sent · {launch.failed} failed · {launch.left} left</p>
+          <p className="text-sm">{launch.total} with a seat · {launch.sent} sent · {launch.failed} failed · {launch.left} left{draining && launch.left > 0 ? " · sending to everyone left (every 5 min)" : ""}</p>
+          {canMerge && launch.left > 0 && !draining && (
+            <form action={sendFounderLaunchAll} className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="confirm" required /> Pedro said yes to sending to everyone (09/12)
+              </label>
+              <Button type="submit" size="sm">Send to everyone left ({launch.left})</Button>
+            </form>
+          )}
           {canMerge && launch.left > 0 && (
             <form action={sendFounderLaunchBatch} className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2 text-sm">

@@ -275,3 +275,28 @@ export async function sendLaunchBatch(size = 20, send: (m: MailMessage) => Promi
   }
   return { sent, failed: failed.length };
 }
+
+/**
+ * "Send to everyone left" (Pedro 2026-12-09: send to the whole list at once). The admin press turns this on and sends the
+ * first batch; the app-support cron (every 5 min) sends the next batches until nobody is left, then marks it done. Batches
+ * keep each request short, and the claim-before-send rule above still means nobody gets it twice.
+ */
+export const LAUNCH_DRAIN_KEY = "founder_launch_drain";
+
+export async function startLaunchDrain() {
+  await prisma.appSetting.upsert({ where: { key: LAUNCH_DRAIN_KEY }, create: { key: LAUNCH_DRAIN_KEY, value: "on" }, update: { value: "on" } });
+}
+
+export async function launchDrainOn(): Promise<boolean> {
+  const row = await prisma.appSetting.findUnique({ where: { key: LAUNCH_DRAIN_KEY } }).catch(() => null);
+  return row?.value === "on";
+}
+
+export async function drainLaunchMail(size = 40, send: (m: MailMessage) => Promise<MailResult> = sendTransactional) {
+  if (!(await launchDrainOn())) return { launchSent: 0, launchFailed: 0 };
+  const r = await sendLaunchBatch(size, send);
+  if (r.sent + r.failed === 0) {
+    await prisma.appSetting.update({ where: { key: LAUNCH_DRAIN_KEY }, data: { value: "done" } });
+  }
+  return { launchSent: r.sent, launchFailed: r.failed };
+}

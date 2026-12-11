@@ -124,7 +124,7 @@ describe.skipIf(!run)("APP-557/558 AI UI in local MySQL", () => {
     const withSql = { ...answer, skills: ["SQL", "Test plans", "Excel"], bullets: [["Wrote weekly SQL reports", "Tested workbooks for accuracy"]], gaps: [] };
     expect((await storeJobPrepResult(again.id, withSql)).ok).toBe(true);
     prep = await jobPrepFor(accountId, jobSlug);
-    expect(prep?.confirmed).toEqual([{ requirement: "SQL", where: "Weekly SQL reports at Acme" }]);
+    expect(prep?.confirmed).toEqual([{ requirement: "SQL", where: "Weekly SQL reports at Acme", kind: "experience" }]);
   });
 
   it("A6: improve with answers — a number from the person's answer passes; the same number without it is rejected", async () => {

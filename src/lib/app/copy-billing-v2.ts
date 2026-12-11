@@ -32,6 +32,8 @@ type Copy = {
   /** APP-555 r3: invite days added to the next renewal ({days}, {date}). */
   inviteDays: { title: string; body: string };
   started: string;
+  /** Quiet confirmation when the free week starts by itself on the first Pro action ({date}). */
+  startedAuto: string;
   waitlisted: string;
 };
 
@@ -60,6 +62,7 @@ const en: Copy = {
   founder: { title: "Founder seat" },
   inviteDays: { title: "Invite days (+{days})", body: "Your invites added {days} free days: your next renewal is on {date}." },
   started: "Your 7 free days have started.",
+  startedAuto: "Your 7 free days started. Ends {date}.",
   waitlisted: "You are on the waiting list.",
 };
 
@@ -88,6 +91,7 @@ const pt: Copy = {
   founder: { title: "Lugar de fundador" },
   inviteDays: { title: "Dias de convite (+{days})", body: "Os teus convites somaram {days} dias grátis: a próxima renovação é a {date}." },
   started: "Os teus 7 dias grátis começaram.",
+  startedAuto: "Os teus 7 dias grátis começaram. Terminam a {date}.",
   waitlisted: "Estás na lista de espera.",
 };
 
@@ -116,6 +120,7 @@ const es: Copy = {
   founder: { title: "Plaza de fundador" },
   inviteDays: { title: "Días de invitación (+{days})", body: "Tus invitaciones sumaron {days} días gratis: la próxima renovación es el {date}." },
   started: "Tus 7 días gratis han empezado.",
+  startedAuto: "Tus 7 días gratis han empezado. Terminan el {date}.",
   waitlisted: "Estás en la lista de espera.",
 };
 

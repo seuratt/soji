@@ -485,7 +485,7 @@ export function CalendarLocked({ c, v }: { c: CalendarCopy; v: SecondaryV2Copy["
   return (
     <>
       <PageHeader title={c.title} description={c.intro} />
-      <EmptyState title={c.locked.title} body={c.locked.body} primary={{ label: upgrade.trialAvailable ? v.lockedTrial : v.lockedPlan, onClick: () => upgrade.open() }} />
+      <EmptyState title={c.locked.title} body={c.locked.body} primary={{ label: upgrade.trialAvailable ? v.lockedTrial : v.lockedPlan, onClick: () => upgrade.gate() }} />
     </>
   );
 }

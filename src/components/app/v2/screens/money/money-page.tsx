@@ -114,7 +114,7 @@ export function MoneyPage({
           illustration="money"
           title={c.locked.title}
           body={c.locked.body}
-          primary={{ label: upgrade.trialAvailable ? c.locked.trial : c.locked.plan, onClick: () => upgrade.open() }}
+          primary={{ label: upgrade.trialAvailable ? c.locked.trial : c.locked.plan, onClick: () => upgrade.gate() }}
         />
       ) : (
         <TabContent tabKey={tab} className="v2-money-content" data-tab={tab} data-v2-pending-scope="">

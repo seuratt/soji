@@ -6,7 +6,7 @@ import { Sparkles } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
 import { Button } from "@/components/app/v2/ui/button";
 import { toast } from "@/components/app/v2/ui/toast";
-import { startTrial } from "@/app/actions/app-billing";
+import { startTrial, startTrialOnFirstAction } from "@/app/actions/app-billing";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 /** Copy of the trial dialog (JOBS_COPY[l].v2.panel.trial). Honest: what Pro shows, no card, cancel any time (R8). */
@@ -96,11 +96,21 @@ export type UpgradeConfig = {
   billingHref: string;
   t: TrialCopy;
   errors: Record<string, string>;
+  /** "Your 7 free days started. Ends {date}." for the quiet confirmation of an automatic start. */
+  startedAuto: string;
+  /** BCP 47 tag the end date is written in. */
+  dateLocale: string;
 };
 
 type UpgradeApi = {
   /** `returnFocus`: where focus goes when the dialog closes and the opener is gone (⌘K closes itself first). */
   open: (opts?: { returnFocus?: () => HTMLElement | null }) => void;
+  /**
+   * A real Pro-gated action (not a page view): for a free account with the free week unused the week starts now, the
+   * clock running from this first action, and `onStarted` continues what the click was for. When it cannot start (seats
+   * full, not verified, paused) the dialog opens as before; with the week used it goes to the plan page.
+   */
+  gate: (opts?: { returnFocus?: () => HTMLElement | null; onStarted?: () => void }) => void;
   trialAvailable: boolean;
 };
 const UpgradeContext = React.createContext<UpgradeApi | null>(null);
@@ -111,8 +121,10 @@ const UpgradeContext = React.createContext<UpgradeApi | null>(null);
  */
 export function UpgradeProvider({ config, children }: { config: UpgradeConfig | null; children: React.ReactNode }) {
   const nav = useNavigate();
+  const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const back = React.useRef<(() => HTMLElement | null) | undefined>(undefined);
+  const gating = React.useRef(false);
   const api = React.useMemo<UpgradeApi>(
     () => ({
       trialAvailable: !!config?.trialAvailable,
@@ -124,8 +136,46 @@ export function UpgradeProvider({ config, children }: { config: UpgradeConfig | 
           nav.push(config.billingHref);
         }
       },
+      gate: (opts) => {
+        if (!config) return;
+        back.current = opts?.returnFocus;
+        if (!config.trialAvailable) {
+          nav.push(config.billingHref);
+          return;
+        }
+        if (gating.current) return;
+        gating.current = true;
+        void (async () => {
+          try {
+            const r = await startTrialOnFirstAction();
+            if (r.status === "started" || r.status === "running") {
+              if (r.status === "started") {
+                let date = r.endsAt.slice(0, 10);
+                try {
+                  date = new Intl.DateTimeFormat(config.dateLocale, { day: "numeric", month: "long" }).format(new Date(r.endsAt));
+                } catch {
+                  /* unknown locale tag: ISO date */
+                }
+                toast.success(config.startedAuto.replace("{date}", date));
+              }
+              opts?.onStarted?.();
+              router.refresh();
+            } else if (r.status === "used") {
+              nav.push(config.billingHref);
+              router.refresh();
+            } else {
+              // Seats full or not startable (e-mail not verified, intake paused): today's dialog, unchanged.
+              setOpen(true);
+            }
+          } catch {
+            setOpen(true);
+          } finally {
+            gating.current = false;
+          }
+        })();
+      },
     }),
-    [config, nav],
+    [config, nav, router],
   );
   return (
     <UpgradeContext.Provider value={api}>
@@ -137,5 +187,5 @@ export function UpgradeProvider({ config, children }: { config: UpgradeConfig | 
 
 /** The upsell entry point; outside the provider (kit, tests) it does nothing. */
 export function useUpgrade(): UpgradeApi {
-  return React.useContext(UpgradeContext) ?? { open: () => {}, trialAvailable: false };
+  return React.useContext(UpgradeContext) ?? { open: () => {}, gate: () => {}, trialAvailable: false };
 }

@@ -123,7 +123,7 @@ export function CvCheckDialog({
                 variant="link"
                 onClick={() => {
                   change(false);
-                  upgrade.open();
+                  upgrade.gate();
                 }}
               >
                 {upgrade.trialAvailable ? c.cvCheck.trial : c.cvCheck.plan}

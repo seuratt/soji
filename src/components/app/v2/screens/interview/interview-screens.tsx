@@ -117,7 +117,7 @@ export function InterviewListScreen({
 
 function Locked({ v, body }: { v: V; body: string }) {
   const upgrade = useUpgrade();
-  return <EmptyState illustration="prep" title={v.lockedTitle} body={body} primary={{ label: upgrade.trialAvailable ? v.trial : v.plan, onClick: () => upgrade.open() }} />;
+  return <EmptyState illustration="prep" title={v.lockedTitle} body={body} primary={{ label: upgrade.trialAvailable ? v.trial : v.plan, onClick: () => upgrade.gate() }} />;
 }
 
 function NewForm({ c, v, apps, base, canStart, quota }: { c: C; v: V; apps: { id: string; label: string }[]; base: string; canStart: boolean; quota: string }) {

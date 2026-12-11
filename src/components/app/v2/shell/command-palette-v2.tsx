@@ -174,7 +174,7 @@ export function CommandPaletteV2({ locale, base, hidden = [], locked = [] }: { l
           // A paid tool on a plan that cannot open it: lock + "Pro", and the shared trial dialog (APP-523).
           icon: "locked" in e && e.locked ? <Lock /> : icon(e.icon),
           ...("locked" in e && e.locked ? { description: upgrade.trialAvailable ? c.palette.locked : c.palette.lockedPro } : {}),
-          onSelect: "capture" in e ? () => openCapture(e.capture) : "locked" in e && e.locked ? () => upgrade.open({ returnFocus: paletteTrigger }) : e.keepQuery ? goKeep(e.href) : go(e.href),
+          onSelect: "capture" in e ? () => openCapture(e.capture) : "locked" in e && e.locked ? () => upgrade.gate({ returnFocus: paletteTrigger }) : e.keepQuery ? goKeep(e.href) : go(e.href),
         }));
     const jobItems = searching
       ? (jobs ?? []).map((j) => ({ id: `j-${j.slug}`, label: j.title, description: j.company, icon: <Briefcase />, onSelect: go(`${base}/jobs?job=${encodeURIComponent(j.slug)}`) }))

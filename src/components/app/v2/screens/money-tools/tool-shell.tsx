@@ -28,5 +28,5 @@ export function ToolPage({
 
 function ToolLocked({ title, body, trial, plan }: { title: string; body: string; trial: string; plan: string }) {
   const upgrade = useUpgrade();
-  return <EmptyState illustration="money" title={title} body={body} primary={{ label: upgrade.trialAvailable ? trial : plan, onClick: () => upgrade.open() }} />;
+  return <EmptyState illustration="money" title={title} body={body} primary={{ label: upgrade.trialAvailable ? trial : plan, onClick: () => upgrade.gate() }} />;
 }

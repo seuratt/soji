@@ -633,7 +633,7 @@ export function ProfileEditorSheet({
                     className="mt-1"
                     onClick={() => {
                       onClose();
-                      upgrade.open();
+                      upgrade.gate();
                     }}
                   >
                     {upgrade.trialAvailable ? c.invite.trial : c.invite.plan}

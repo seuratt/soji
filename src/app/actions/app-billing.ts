@@ -11,14 +11,14 @@ import { queueTrialFirstMatch } from "@/lib/app/weekly/service";
 import { appVisible } from "@/lib/app/gate";
 import { providerFromEnv } from "@/lib/mail/transactional";
 
-const TRIAL_MS = 7 * 86_400_000;
+import { TRIAL_MS, mapFirstActionTrial, type FirstActionTrial, type StartTrialError } from "@/lib/app/trial-first-action";
 
 /**
  * Free week without a card (owner decision 2026-11-11, replaces "trial with card" D5).
  * One per account, ever. Counts against the seat cap; when sign-up is closed or the cap is full, the person joins the waiting list.
  * When it ends, effectivePlan() reads it as FREE and the data becomes read-only until the person subscribes.
  */
-export async function startTrial(): Promise<{ ok: true } | { ok: false; error: "signed_out" | "used" | "full" | "not_free" | "verify_email" | "pilot_intake_paused" }> {
+async function runStartTrial(): Promise<{ ok: true; endsAt: Date } | { ok: false; error: StartTrialError }> {
   if (!(await appVisible())) return { ok: false, error: "signed_out" };
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
@@ -50,7 +50,23 @@ export async function startTrial(): Promise<{ ok: true } | { ok: false; error: "
   const now = result;
   if (account.onboardingStep >= 4) await queueTrialFirstMatch(account.id, now).catch(() => {});
   revalidatePath("/[locale]/app", "layout");
-  return { ok: true };
+  return { ok: true, endsAt: new Date(now.getTime() + TRIAL_MS) };
+}
+
+export async function startTrial(): Promise<{ ok: true } | { ok: false; error: StartTrialError }> {
+  const r = await runStartTrial();
+  return r.ok ? { ok: true } : r;
+}
+
+/**
+ * The free week starting by itself on the first Pro-gated action (funnel audit 2026-12-11, F0.1): same eligibility, seat
+ * cap, waitlist and one-per-account rule as `startTrial` (it runs the same code), only with a result the gate can act on.
+ * Never called from page views, only from a click on something Pro.
+ */
+export async function startTrialOnFirstAction(): Promise<FirstActionTrial> {
+  const r = await runStartTrial();
+  const current = !r.ok && r.error === "used" ? await currentAccess().then((a) => (a.account ? { plan: a.ent.plan } : null)).catch(() => null) : null;
+  return mapFirstActionTrial(r, current);
 }
 
 export async function joinWaitlist(): Promise<{ ok: boolean }> {

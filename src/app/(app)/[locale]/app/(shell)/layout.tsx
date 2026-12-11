@@ -21,6 +21,7 @@ import { appSettingsCached, gameBar, gameView } from "@/lib/app/gamification/ser
 import { TOOL_FEATURE } from "@/components/app/v2/shell/palette-items";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { BILLING_COPY } from "@/lib/app/copy-billing";
+import { BILLING_V2_COPY } from "@/lib/app/copy-billing-v2";
 import { invitesModeNow } from "@/lib/app/invites/service";
 
 /** Whole days left until `end` (request time; a server component renders once per request). */
@@ -87,6 +88,8 @@ export default async function ShellLayout({ children, params }: { children: Reac
               billingHref: billing,
               t: JOBS_COPY[lc].v2.panel.trial,
               errors: BILLING_COPY[lc].errors,
+              startedAuto: BILLING_V2_COPY[lc].startedAuto,
+              dateLocale: lc,
               lockedTools: (Object.keys(TOOL_FEATURE) as (keyof typeof TOOL_FEATURE)[]).filter((k) => !ent.can(TOOL_FEATURE[k]!, "view")),
             }
       }

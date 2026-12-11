@@ -8,6 +8,7 @@ import { JobsClient } from "@/components/app/v2/screens/jobs/jobs-client";
 import { BILLING_COPY } from "@/lib/app/copy-billing";
 import { workRights } from "@/lib/app/visa-status";
 import { withListTexts } from "@/lib/app/job-list-texts";
+import { profileIsEmpty } from "@/lib/app/entry-setup";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
     // 02/12: only the first page of scored Worldwide rows; "Ver mais" pages the rest from the server's 5-minute set.
     allJobsForAccount(account.id, l, { scored, world: true, worldPage: true }),
     appDb().jobAlertPref.findUnique({ where: { accountId: account.id } }),
-    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true, workplaces: true, workCountries: true, workAuth: true, relocate: true, nationalities: true, country: true } }),
+    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true, workplaces: true, workCountries: true, workAuth: true, relocate: true, nationalities: true, country: true, targetTitles: true, profession: true } }),
     ent.paid ? preparedRefs(account.id) : {},
     worldTotalForAccount(account.id, scored),
   ]);
@@ -70,6 +71,8 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
         profileWhereHref={appPath(l, "/onboarding?step=workAuth")}
         // Round 3 (Lead): residence alone is not a right to work; the panel asks about it for roles in that country.
         residence={profile?.country ? profile.country.toUpperCase() : null}
+        // Funnel wave 0 (F1.1): signed up from this job and the profile is still empty → the panel asks 2 questions + the CV.
+        entrySlug={account.entryJobSlug && profileIsEmpty(profile) ? account.entryJobSlug : null}
         worldBusy={!!jobs.worldBusy}
         worldScored={jobs.worldScored}
       />

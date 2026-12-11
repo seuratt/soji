@@ -305,7 +305,8 @@ function ChooseStep(
               </span>
             ),
             description: <span className="num">{ready ? (prepRow?.kind === "MESSAGE" ? t.reviewCaptionMessage : t.reviewCaption) : aiDesc}</span>,
-            disabledReason: ready ? undefined : lockedReason,
+            // Free plan with the week unused: picking AI starts the week (funnel audit F0.1), so it is not locked.
+            disabledReason: ready || ai === "trial" ? undefined : lockedReason,
           },
         ]),
     { value: "existing", label: t.choose.existing, description: t.choose.existingDesc },
@@ -338,7 +339,7 @@ function ChooseStep(
       <p id={questionId} className="v2-label">
         {t.choose.question}
       </p>
-      <ChoiceList type="single" labelledBy={questionId} label={t.choose.question} options={options} value={choice} onChange={(v) => p.setChoice(v as "ai" | "existing")} />
+      <ChoiceList type="single" labelledBy={questionId} label={t.choose.question} options={options} value={choice} onChange={(v) => (v === "ai" && ai === "trial" ? p.onUpgrade() : p.setChoice(v as "ai" | "existing"))} />
       {(ai === "trial" || ai === "pro" || trialUsed) && (
         <Button variant="link" className="self-start" onClick={p.onUpgrade}>
           <Sparkles aria-hidden /> {ai === "trial" ? t.choose.trialCta : trialUsed ? ui.trial.cta : t.choose.proCta}

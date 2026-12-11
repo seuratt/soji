@@ -33,9 +33,14 @@ import { jobPrepCopyFor, type JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 import { useJobPrep, type JobPrepState } from "./use-job-prep";
-import { TrialDialog } from "./job-panel-dialogs";
+import { useUpgrade } from "@/components/app/v2/trial/trial-dialog";
 import { ApplyDialog, type ApplyStep, type OpenedApp } from "./apply-dialog";
 import { createReturnWatch } from "./return-watch";
+import { EntrySetup } from "./entry-setup";
+import { needsEntrySetup } from "@/lib/app/entry-setup";
+import { applyProfileDraft } from "@/app/actions/app-profile";
+import type { ProfileDraft } from "@/lib/app/profile";
+import { useRouter } from "next/navigation";
 import { startApply } from "@/app/actions/app-apply";
 import { aiOption, applyStage, shouldAskApplied, type ApplyStage } from "@/lib/app/apply-flow";
 import type { ApplyData } from "@/lib/app/apply-data";
@@ -88,6 +93,8 @@ export type JobPanelProps = {
   wizardHref?: string;
   /** Round 3: residence without a work authorisation there — a one-line question on roles in that country. */
   residenceHint?: { country: string; href: string };
+  /** Funnel wave 0 (F1.1): the job the account signed up from while its profile is empty; its panel shows `EntrySetup`. */
+  entrySlug?: string | null;
 };
 
 /** The last non-null value, so the panel keeps its content during the exit animation. */
@@ -141,7 +148,7 @@ export function JobPanel(props: JobPanelProps) {
   );
 }
 
-function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, trialErrors, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint }: JobPanelProps & { job: SojiJob }) {
+function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint, entrySlug = null }: JobPanelProps & { job: SojiJob }) {
   const nav = useNavigate();
   const t = c.v2.panel;
   const run = useUndoable();
@@ -214,7 +221,30 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
     setApplyKey((k) => k + 1);
     setApplyOpen(true);
   };
-  const [trialOpen, setTrialOpen] = React.useState(false);
+  // The free week starts on this first Pro action (AI preparation); once the plan flips, the apply dialog reopens by itself.
+  const upgrade = useUpgrade();
+  const [reopenApply, setReopenApply] = React.useState(false);
+  // Funnel wave 0 (F1.1): the job this account signed up from, with an empty profile: 2 questions + the CV inside the panel.
+  const router = useRouter();
+  const [entryOpen, setEntryOpen] = React.useState(() => needsEntrySetup({ entryJobSlug: entrySlug, jobSlug: job.slug, profile: null }));
+  // The CV the person added here; on the free plan only its basics were saved, the rest is saved when the free week starts.
+  const entryDraft = React.useRef<ProfileDraft | null>(null);
+  const flushEntryDraft = () => {
+    const d = entryDraft.current;
+    if (!d) return;
+    entryDraft.current = null;
+    void applyProfileDraft(d, { quiet: true })
+      .then(() => router.refresh())
+      .catch(() => undefined);
+  };
+  React.useEffect(() => {
+    if (reopenApply && paid && prep !== undefined) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot flag cleared as the dialog reopens
+      setReopenApply(false);
+      openApply();
+    }
+    // openApply only bumps local state
+  }, [reopenApply, paid, prep]);
   const l = appLocale(locale);
   // Codex provider · the admin switch "ai_codex_consent" (from the server, with the panel state): on → the consent texts
   // naming Anthropic and OpenAI; off → the production texts.
@@ -436,6 +466,21 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
 
       <SheetBody>
         <div className="flex flex-col gap-6">
+          {entryOpen && (
+            <EntrySetup
+              c={t.entry}
+              locale={locale}
+              names={names}
+              onLater={() => setEntryOpen(false)}
+              onDone={(draft) => {
+                entryDraft.current = paid ? null : draft;
+                setEntryOpen(false);
+                // Eligibility and the match are computed on the server from the new profile; then straight into "Candidatar".
+                router.refresh();
+                if (detail) openApply();
+              }}
+            />
+          )}
           {paid && elig ? (
             <section aria-label={c.elig.title} className="flex flex-col gap-2">
               <div className="flex items-start gap-3">
@@ -676,7 +721,13 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
           cvStartHref={{ upload: `${appPath(l, "/profile")}?cv-start=upload#cvs`, create: `${appPath(l, "/profile")}?cv-start=create#cvs` }}
           onUpgrade={() => {
             setApplyOpen(false);
-            if (trialAvailable) setTrialOpen(true);
+            if (trialAvailable)
+              upgrade.gate({
+                onStarted: () => {
+                  flushEntryDraft();
+                  setReopenApply(true);
+                },
+              });
             else nav.push(billingHref);
           }}
           onRequested={() => void reload()}
@@ -692,7 +743,6 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
           freeLimit={appsCopy.errors.free_limit}
         />
       )}
-      {trialAvailable && <TrialDialog open={trialOpen} onOpenChange={setTrialOpen} t={t.trial} errors={trialErrors} />}
     </>
   );
 }

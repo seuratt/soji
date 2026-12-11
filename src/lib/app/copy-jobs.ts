@@ -181,6 +181,8 @@ type C = {
       otherJobs: string;
       missing: string;
       newTab: string;
+      /** Funnel wave 0 (F1.1): the "prepare this application" step for accounts that came from a job page with an empty profile. */
+      entry: { title: string; body: string; countryLabel: string; titleLabel: string; titleHint: string; titlePlaceholder: string; cvTitle: string; cvBody: string; cvPrivacy: string; cvButton: string; saving: string; reading: string; retry: string; later: string; continue: string; needCountry: string; needTitle: string; saveError: string };
     };
     /** APP-518 · compare jobs: floating bar and dialog. "Verificar uma proposta" in the page ⋯. */
     scamCheck: string;
@@ -366,6 +368,26 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         otherJobs: "See other roles",
         missing: "This role no longer exists.",
         newTab: "(opens in a new tab)",
+        entry: {
+          title: "Prepare this application",
+          body: "Two questions and your CV, so we can check if you can apply and tailor the application to this role.",
+          countryLabel: "Where do you live?",
+          titleLabel: "What role do you want, or what is your current job title?",
+          titleHint: "One title is enough, for example Customer support agent.",
+          titlePlaceholder: "Your role or title",
+          cvTitle: "Add your CV",
+          cvBody: "PDF or Word, up to 5 MB.",
+          cvPrivacy: "We use your CV only to tailor the application to this role. Nothing is invented, and we do not promise any result with employers or their screening tools.",
+          cvButton: "Read my CV and continue",
+          saving: "Saving…",
+          reading: "Reading your CV…",
+          retry: "Try again",
+          later: "Later",
+          continue: "Continue to apply",
+          needCountry: "Choose your country from the list.",
+          needTitle: "Write a role or title (2 letters or more).",
+          saveError: "We could not save your answers. Try again.",
+        },
       },
       scamCheck: "Check an offer",
       compareUi: {
@@ -548,6 +570,26 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         otherJobs: "Ver outras vagas",
         missing: "Esta vaga já não existe.",
         newTab: "(abre noutro separador)",
+        entry: {
+          title: "Prepara esta candidatura",
+          body: "Duas perguntas e o teu CV, para vermos se podes candidatar-te e adaptarmos a candidatura a esta vaga.",
+          countryLabel: "Onde vives?",
+          titleLabel: "Que função queres, ou qual é o teu cargo atual?",
+          titleHint: "Basta um título, por exemplo Agente de apoio ao cliente.",
+          titlePlaceholder: "A tua função ou cargo",
+          cvTitle: "Junta o teu CV",
+          cvBody: "PDF ou Word, até 5 MB.",
+          cvPrivacy: "Usamos o teu CV só para adaptar a candidatura a esta vaga. Não inventamos nada e não prometemos nenhum resultado junto dos empregadores nem das ferramentas de triagem.",
+          cvButton: "Ler o meu CV e continuar",
+          saving: "A guardar…",
+          reading: "A ler o teu CV…",
+          retry: "Tentar outra vez",
+          later: "Mais tarde",
+          continue: "Continuar para candidatar",
+          needCountry: "Escolhe o teu país da lista.",
+          needTitle: "Escreve uma função ou cargo (2 letras ou mais).",
+          saveError: "Não conseguimos guardar as tuas respostas. Tenta outra vez.",
+        },
       },
       scamCheck: "Verificar uma proposta",
       compareUi: {
@@ -730,6 +772,26 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         otherJobs: "Ver otras ofertas",
         missing: "Esta oferta ya no existe.",
         newTab: "(se abre en otra pestaña)",
+        entry: {
+          title: "Prepara esta candidatura",
+          body: "Dos preguntas y tu CV, para ver si puedes postularte y adaptar la candidatura a esta oferta.",
+          countryLabel: "¿Dónde vives?",
+          titleLabel: "¿Qué puesto quieres, o cuál es tu cargo actual?",
+          titleHint: "Basta un título, por ejemplo Agente de atención al cliente.",
+          titlePlaceholder: "Tu puesto o cargo",
+          cvTitle: "Añade tu CV",
+          cvBody: "PDF o Word, hasta 5 MB.",
+          cvPrivacy: "Usamos tu CV solo para adaptar la candidatura a esta oferta. No inventamos nada y no prometemos ningún resultado con los empleadores ni con sus herramientas de selección.",
+          cvButton: "Leer mi CV y continuar",
+          saving: "Guardando…",
+          reading: "Leyendo tu CV…",
+          retry: "Intentar de nuevo",
+          later: "Más tarde",
+          continue: "Continuar para postularme",
+          needCountry: "Elige tu país de la lista.",
+          needTitle: "Escribe un puesto o cargo (2 letras o más).",
+          saveError: "No pudimos guardar tus respuestas. Inténtalo de nuevo.",
+        },
       },
       scamCheck: "Verificar una oferta",
       compareUi: {

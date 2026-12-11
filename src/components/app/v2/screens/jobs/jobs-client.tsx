@@ -56,6 +56,8 @@ export type JobsClientProps = {
   residence?: string | null;
   /** Round 3 N3-5: the server's Worldwide read was cut or queued out; the list says so and offers a retry. */
   worldBusy?: boolean;
+  /** Funnel wave 0 (F1.1): the job the account signed up from while its profile is still empty (the panel for it asks 2 questions + the CV). */
+  entrySlug?: string | null;
   /** 02/12: the scored Worldwide rows (fits first): how many there are, and where the next page starts (null = all sent). */
   worldScored?: { total: number; fits: number; next: WorldFitCursor | null };
 };
@@ -83,7 +85,7 @@ function unpackRow(j: SojiJob): SojiJob {
   };
 }
 
-export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false, worldScored }: JobsClientProps) {
+export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false, worldScored, entrySlug = null }: JobsClientProps) {
   // 02/12: facets come without their defaults; restored once here, so every filter reads full facets.
   const jobs = React.useMemo(() => packedJobs.map(unpackRow), [packedJobs]);
   const router = useRouter();
@@ -416,6 +418,7 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
         onReturnFocus={panelReturnFocus}
         onStatus={onStatus}
         wizardHref={wizardHref}
+        entrySlug={entrySlug}
         residenceHint={residence && !(visaRights ?? []).includes(residence) ? { country: residence, href: profileWhereHref } : undefined}
       />
     </>

@@ -62,7 +62,7 @@ export function EntrySetup({ c, locale, names, onDone, onLater }: { c: EntryCopy
     const key = `${country.toUpperCase()}|${clean}`;
     if (saved.current !== key) {
       setPhase("saving");
-      const [a, b] = await Promise.all([saveProfileSection("eligibility", { country }, { quiet: true }).catch(() => null), saveWizardAnswers({ targetTitles: [clean] }).catch(() => null)]);
+      const [a, b] = await Promise.all([saveProfileSection("eligibility", { country }, { quiet: true }).catch(() => null), saveWizardAnswers({ targetTitles: [clean], workCountries: [country] }).catch(() => null)]);
       if (!a?.ok || !b?.ok) {
         setPhase("idle");
         return setError(c.saveError);

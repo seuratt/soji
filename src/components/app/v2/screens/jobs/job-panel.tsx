@@ -555,6 +555,19 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
             </section>
           )}
 
+          {/* Funnel audit F0.2: a failed preparation says so, that it cost nothing, and offers another try. */}
+          {paid && prep?.prep?.status === "FAILED" && (
+            <section aria-labelledby="jp-prep-failed" className="flex flex-col items-start gap-2" role="status">
+              <h3 id="jp-prep-failed" className="v2-heading">
+                {t.prepTitle}
+              </h3>
+              <p className="v2-body">{prepCopy.failed}</p>
+              <Button variant="secondary" size="sm" onClick={openApply}>
+                {prepCopy.retry}
+              </Button>
+            </section>
+          )}
+
           {why.length > 0 && (
             <section aria-labelledby="jp-why" className="flex flex-col gap-2">
               {/* APP-551: the compatibility % beside the heading, coloured by band (same FitScore as the row). */}

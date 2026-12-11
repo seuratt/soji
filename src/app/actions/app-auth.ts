@@ -4,6 +4,7 @@ import { clearInviteCookie, inviteCodeFromCookie, recordReferralSignup, signupDe
 
 import { isAppAdmissionsOpen, lockAppAdmissions } from "@/lib/app/settings";
 import { entrySlug } from "@/lib/app/preparation";
+import { PLAN_INTENT_COOKIE, PLAN_INTENT_MAX_AGE, parsePlanIntent } from "@/lib/pro/plan-intent";
 import { redirect } from "next/navigation";
 import { finishSupabaseRecovery, loginWithSupabase, requestSupabaseRecovery, signUpWithSupabase, supabasePasswordProblem, usingSupabaseAuth } from "@/lib/app/supabase-auth";
 import { usingAppPostgres } from "@/lib/app/db";
@@ -55,6 +56,7 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
   if (!values.terms) return { error: "consent", values };
   // QA B-07: only well-formed attempts count against the limit, so typos do not lock people out.
   if (!signupLimit.check(await senderIp()).ok) return { error: "rate_limited", values };
+  await keepPlanIntent(fd.get("plan"));
   if (usingSupabaseAuth()) {
     // F2R2-M2: the invite goes into the pending account's metadata (read again when the e-mail is confirmed, on any device),
     // with the form's device id as its HMAC only (invite device fix 2026-12-07: same hash as the legacy path below).
@@ -176,4 +178,12 @@ export async function appConfirmEmail(token: string): Promise<boolean> {
     prisma.academyLearner.update({ where: { id: t.learnerId }, data: { emailVerifiedAt: new Date() } }),
   ]);
   return true;
+}
+
+/** /pro v3: the plan picked on the price cards, kept for the Plan page (src/lib/pro/plan-intent.ts). */
+async function keepPlanIntent(v: FormDataEntryValue | null) {
+  const plan = parsePlanIntent(v);
+  if (!plan) return;
+  const { cookies } = await import("next/headers");
+  (await cookies()).set(PLAN_INTENT_COOKIE, plan, { path: "/", maxAge: PLAN_INTENT_MAX_AGE, sameSite: "lax", secure: process.env.NODE_ENV === "production", httpOnly: true });
 }

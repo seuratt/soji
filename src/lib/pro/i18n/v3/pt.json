@@ -1,0 +1,492 @@
+{
+ "hero.by": "da SOJI Studio",
+ "hero.h1": "Menos candidaturas.<br>As certas.",
+ "hero.sub": "O SOJI Pro encontra as vagas a que podes concorrer do teu país e adapta o teu CV a cada uma, só com o que já lá está.",
+ "hero.cta1": "Começar 7 dias grátis",
+ "hero.cta2": "Ver como funciona",
+ "hero.micro": "Sem cartão · Plano grátis para sempre · Cancelas quando quiseres",
+ "hero.label": "Exemplo ilustrativo: anúncio real, pessoa inventada",
+ "hero.aria": "Pré-visualização da app SOJI. Avança sozinha; escolhe uma secção para explorar.",
+ "app.today": "Hoje",
+ "app.jobs": "Vagas",
+ "app.apps": "Candidaturas",
+ "app.cal": "Calendário",
+ "app.money": "€/hora",
+ "app.me": "Perfil",
+ "app.uses": "Pro · faltam 9 de 10 usos de IA esta semana",
+ "app.foryou": "Para ti",
+ "app.newtoday": "3 novas hoje",
+ "app.openpt": "Aceita {c}",
+ "app.remote": "Remoto · Híbrido",
+ "app.level": "Nível pleno",
+ "app.why1": "A tua experiência com folhas e QA cumpre 5 de 6 requisitos",
+ "app.why2": "Anúncio Worldwide: aceita {c}",
+ "app.why3": "Freelance, remoto, inglês",
+ "app.prep": "Preparar candidatura",
+ "app.preph": "A preparar a tua candidatura",
+ "app.steps": [
+  [
+   "Ler o anúncio",
+   "6 requisitos"
+  ],
+  [
+   "Comparar com o teu CV",
+   "5 de 6 encontrados"
+  ],
+  [
+   "Reescrever título e ordem",
+   "factos bloqueados"
+  ],
+  [
+   "Escrever a mensagem",
+   "120 palavras"
+  ]
+ ],
+ "app.src": "Fontes:",
+ "app.src1": "Anúncio da Mercor",
+ "app.src2": "O teu CV · v2",
+ "app.revh": "Rever as alterações",
+ "app.score": "Score do CV",
+ "app.f1": "Título",
+ "app.f2": "Ordem da experiência",
+ "app.accept": "Aceitar",
+ "app.decline": "Recusar",
+ "app.locked": "Empresas, cargos e datas não mudam",
+ "app.readyh": "Pronto a enviar",
+ "app.readyc": "CV + mensagem prontos",
+ "app.msg": "Mensagem curta",
+ "app.copy": "Copiar",
+ "app.open": "Abrir o anúncio",
+ "app.boardsub": "6 ativas",
+ "app.toast": "Lembrete de follow-up daqui a 7 dias",
+ "app.cols": [
+  "Guardada",
+  "Candidatada",
+  "Entrevista",
+  "Oferta"
+ ],
+ "app.thu": "Qui 15:00",
+ "app.fu": "Follow-up a 18 dez",
+ "pr.new": "vagas novas esta semana",
+ "pr.co": "empresas e plataformas a contratar",
+ "pr.pt": "vagas abertas hoje",
+ "q.h": "Três vagas para ti, agora.",
+ "q.sub": "Escolhe o teu país e a tua área. Vagas reais abertas hoje, do tipo que o Pro ordena para ti todas as manhãs.",
+ "q.country": "Vives em",
+ "q.field": "A tua área",
+ "q.fields": [
+  "Tech & Startups",
+  "IA",
+  "Apoio ao cliente",
+  "Dados"
+ ],
+ "q.open": "Aceita {c}",
+ "q.tailor": "Ver a vaga",
+ "q.note": "Vagas reais abertas hoje que aceitam o teu país, as mais recentes primeiro. Nada do que escolhes aqui fica guardado.",
+ "pb.h": "Separadores, uma folha e o ChatGPT.",
+ "pb.sub": "Funciona nas primeiras dez candidaturas. Depois a folha fica para trás e todos os CVs parecem iguais.",
+ "pb.today": "Hoje",
+ "pb.rows": [
+  [
+   "Encontrar vagas",
+   "Um separador por site",
+   "Vagas remotas, híbridas e presenciais de todo o mundo, da IA às Tech & Startups, numa lista ordenada para ti"
+  ],
+  [
+   "Posso concorrer daqui?",
+   "Ler cada anúncio",
+   "A localização do anúncio comparada com o teu país"
+  ],
+  [
+   "Um CV para cada vaga",
+   "Colar, pedir, verificar que nada foi inventado",
+   "CV, mensagem e carta opcional, com os teus factos bloqueados"
+  ],
+  [
+   "Seguimento",
+   "Se te lembrares",
+   "Lembrete 7 dias depois de te candidatares"
+  ]
+ ],
+ "st.h": "Encontra. Adapta. Acompanha.",
+ "st.tabs": [
+  [
+   "Vagas a que podes concorrer",
+   "Cada vaga mostra a localização que o anúncio aceita, comparada com o teu país, e quanto encaixa em ti. Compara até três lado a lado.",
+   "Como é calculado o match"
+  ],
+  [
+   "Um CV para cada vaga",
+   "O SOJI lê o anúncio, compara-o com o teu CV e reescreve as palavras e a ordem. Vês cada alteração e as fontes. Empresas, cargos e datas ficam bloqueados. Até 10 por semana.",
+   ""
+  ],
+  [
+   "Nada fica esquecido",
+   "Todas as candidaturas num quadro, do SOJI ou de qualquer outro site, com lembrete 7 dias depois e as entrevistas no calendário.",
+   ""
+  ]
+ ],
+ "v.cmp": [
+  "",
+  "Fit",
+  "Pagamento",
+  "Aceita {cc}"
+ ],
+ "v.done": "Revês e envias tu",
+ "v.tag": "Anúncio real, pessoa inventada",
+ "bn.h": "Também no Pro.",
+ "bn.a": "Quanto ganhas mesmo à hora",
+ "bn.ad": "Regista horas e pagamentos de cada plataforma e vê o teu €/hora real, lado a lado.",
+ "bn.ex": "Dados de exemplo",
+ "bn.b": "Sabe a tua taxa",
+ "bn.bd": "Defines o objetivo mensal e as horas. O SOJI junta os impostos e dá a taxa à hora.",
+ "bn.goal": "Objetivo mensal",
+ "bn.goalv": "2 500 €",
+ "bn.hours": "Horas faturáveis",
+ "bn.tax": "Guardar para impostos",
+ "bn.res": "A tua taxa mínima à hora",
+ "bn.c": "Um CV, seis línguas",
+ "bn.cd": "Versões por língua e modelo, a partir dos mesmos factos.",
+ "bn.d": "Vagas novas, todas as manhãs",
+ "bn.dd": "As vagas que encaixam chegam ao telemóvel e ao e-mail às 8:00, já verificadas para o teu país.",
+ "bn.today": "Hoje",
+ "bn.mailh": "3 vagas novas que encaixam em ti",
+ "ph.date": "Sexta, 11 de dezembro",
+ "ph.nt": "3 vagas novas para ti",
+ "ph.nb": "Spreadsheet QA · Mercor · aceita {c}",
+ "ph.nt2": "Follow-up hoje",
+ "ph.nb2": "Frontend Developer, startup · candidatura há 7 dias",
+ "inc.h": "E ainda:",
+ "inc.a": "Finanças por projeto",
+ "inc.b": "Exportar ou apagar os teus dados quando quiseres",
+ "pc.h": "Começa grátis. Paga quando ajudar.",
+ "pc.m": "Mensal",
+ "pc.y": "Anual",
+ "pc.free2": "2 meses grátis",
+ "pc.fn": "Grátis",
+ "pc.forever": "para sempre",
+ "pc.fd": "Para procurar vagas e verificar o CV.",
+ "pc.fl": [
+  "Todas as vagas do SOJI",
+  "Calculadora de taxa e impostos",
+  "3 verificações de CV por mês",
+  "Exportar os teus dados"
+ ],
+ "pc.fc": "Criar conta grátis",
+ "pc.pd": "Para quem se candidata a sério.",
+ "pc.pl": [
+  "Tudo o que está no Grátis",
+  "Vagas ordenadas para ti, com alertas diários",
+  "10 usos de IA por semana: CV adaptado, mensagem, carta ou revisão",
+  "Quadro, lembretes e calendário",
+  "Versões do CV em 6 línguas",
+  "€/hora por plataforma e finanças"
+ ],
+ "pc.month": "/ mês",
+ "pc.year": "/ ano",
+ "pc.terms": "7 dias grátis, sem cartão · Cancelas quando quiseres · 14 dias para pedir reembolso · Pagamentos pela Stripe",
+ "pc.cmp": "Comparar tudo",
+ "pc.ch": [
+  "Funcionalidade",
+  "Grátis",
+  "Pro"
+ ],
+ "pc.crows": [
+  [
+   "Todas as vagas do SOJI",
+   "✓",
+   "Ordenadas para ti"
+  ],
+  [
+   "Verificação de CV",
+   "3 por mês",
+   "Ilimitada"
+  ],
+  [
+   "Calculadora de taxa e impostos",
+   "✓",
+   "✓"
+  ],
+  [
+   "Exportar os teus dados",
+   "✓",
+   "✓"
+  ],
+  [
+   "CV, mensagem e carta adaptados",
+   "—",
+   "10 usos de IA por semana"
+  ],
+  [
+   "Revisão do CV com IA",
+   "—",
+   "Dos mesmos 10"
+  ],
+  [
+   "Versões do CV, 5 modelos, 6 línguas",
+   "—",
+   "✓"
+  ],
+  [
+   "Alertas diários com match",
+   "—",
+   "✓"
+  ],
+  [
+   "Quadro, lembretes e calendário",
+   "—",
+   "✓"
+  ],
+  [
+   "€/hora e finanças por projeto",
+   "—",
+   "✓"
+  ],
+  [
+   "SOJI Academy com certificado",
+   "—",
+   "✓"
+  ]
+ ],
+ "fq.h": "Perguntas",
+ "fq": [
+  [
+   "Posso mesmo concorrer do meu país?",
+   "O SOJI compara a localização indicada em cada anúncio com o teu país. Algumas plataformas ainda verificam o registo ou o pagamento por país, por isso confirma isso na plataforma antes de começares a trabalhar."
+  ],
+  [
+   "A IA vai inventar coisas?",
+   "Não. Trabalha só a partir do teu CV e do teu perfil. Empresas, cargos, datas, formação e certificados não mudam, e revês cada alteração antes de enviar."
+  ],
+  [
+   "O que tem a semana grátis?",
+   "Tudo o que está no Pro, com 1 CV adaptado incluído: o CV, a mensagem e, se quiseres, uma carta. Sem cartão. No dia 8 voltas ao plano grátis, a não ser que subscrevas."
+  ],
+  [
+   "Como é calculado o match?",
+   "Sem IA: a partir do teu CV, área, país, nível e modo de trabalho, de 0 a 100. O método completo está em <a href=\"#how\">Como funciona o SOJI Pro</a>."
+  ],
+  [
+   "O que é que o Pro não faz?",
+   "Não se candidata por ti e não promete entrevistas: decides e envias cada candidatura. A calculadora e as finanças dão estimativas, não aconselhamento fiscal."
+  ],
+  [
+   "Posso importar as minhas candidaturas?",
+   "Sim. Carregas um CSV do Huntr, Teal, Simplify ou da tua folha. As horas trabalhadas em cada plataforma também se importam."
+  ],
+  [
+   "O que acontece se cancelar?",
+   "O Pro fica até ao fim do período pago. Depois os teus dados continuam visíveis, só de leitura, e podes exportá-los ou apagar a conta."
+  ],
+  [
+   "Guardei um lugar de fundador. E agora?",
+   "Cria a conta com o e-mail que usaste na lista de fundadores. O preço do teu grupo está no e-mail que te enviámos."
+  ],
+  [
+   "Recebo recibo?",
+   "Sim. A Stripe envia um recibo de cada pagamento. Ficam no portal de pagamentos, onde também mudas o cartão ou cancelas."
+  ]
+ ],
+ "fn.h": "A tua próxima candidatura, pronta hoje.",
+ "fn.sub": "7 dias grátis, sem cartão. Cancelas quando quiseres.",
+ "lb.ch": [
+  [
+   "1",
+   "Encontrar"
+  ],
+  [
+   "2",
+   "Adaptar"
+  ],
+  [
+   "3",
+   "Acompanhar"
+  ]
+ ],
+ "lb.cap": [
+  "Vagas abertas ao teu país, ordenadas pelo fit. Abres uma e vês porque encaixa.",
+  "O SOJI lê o anúncio, compara-o com o teu CV e mostra cada alteração com as fontes. Aceitas ou recusas uma a uma.",
+  "Acompanhas no quadro. O SOJI lembra-te do follow-up 7 dias depois de te candidatares."
+ ],
+ "ft.top": "Voltar ao topo",
+ "app.cv": "CV com IA",
+ "app.alerts": "Alertas",
+ "app.rate": "A tua taxa",
+ "app.hello": "Bom dia, Ana",
+ "app.t1": "Vagas novas",
+ "app.t1s": "que encaixam em ti",
+ "app.t2": "Follow-ups",
+ "app.t2s": "para hoje",
+ "app.t3": "Usos de IA",
+ "app.t3s": "faltam esta semana",
+ "app.next": "A seguir",
+ "app.nx": [
+  [
+   "Entrevista · Ops Analyst",
+   "Qui 15:00",
+   "📅"
+  ],
+  [
+   "Follow-up · Outlier",
+   "Hoje",
+   "🔔"
+  ],
+  [
+   "Nova · Spreadsheet QA, Mercor",
+   "Fit 91%",
+   "✨"
+  ]
+ ],
+ "app.als": "Todos os dias às 8:00",
+ "app.alc": "Onde",
+ "app.chs": [
+  "Telegram",
+  "E-mail",
+  "Telemóvel"
+ ],
+ "app.alf": "Só vagas que",
+ "app.alfs": [
+  "aceitam {c}",
+  "encaixam 75% ou mais",
+  "Tech & Startups, Dados",
+  "Remoto ou híbrido"
+ ],
+ "app.mo1": "Este mês",
+ "app.mo2": "Recebido",
+ "app.mo2v": "1 812 €",
+ "app.mo3": "Melhor por hora",
+ "app.ranote": "Mudas o objetivo ou as horas e a taxa atualiza. O valor para impostos é uma estimativa, não aconselhamento fiscal.",
+ "app.me0": "Sobre ti",
+ "app.me1": "País",
+ "app.mec": "{c}",
+ "app.me2": "Línguas",
+ "app.mef": "Tech & Startups",
+ "app.me3": "Versões do CV",
+ "app.me4": "Os teus dados",
+ "app.me5": "Exportas tudo, ou apagas a conta e tudo o que lá está.",
+ "app.exp": "Exportar",
+ "app.del": "Apagar conta",
+ "cap.nav": "Secções da app",
+ "cap.see": "Estás a ver",
+ "cap.paused": "Em pausa · retoma em 8 s",
+ "cap": {
+  "today": [
+   "Hoje",
+   "O que há de novo, o que tens para fazer e quantos usos de IA te restam."
+  ],
+  "jobs": [
+   "Vagas",
+   "Vagas remotas, híbridas e presenciais que aceitam {c}, ordenadas por quanto encaixam no teu CV."
+  ],
+  "panel": [
+   "Porque encaixa",
+   "Abres uma vaga e vês que requisitos cumpres. Depois preparas a candidatura."
+  ],
+  "prep": [
+   "CV com IA",
+   "O SOJI lê o anúncio e compara-o com o teu CV. Cada passo mostra a fonte."
+  ],
+  "rev": [
+   "Revisão",
+   "Aceitas ou recusas cada alteração. Empresas, cargos e datas ficam bloqueados."
+  ],
+  "ready": [
+   "Pronto",
+   "CV e mensagem curta, prontos a copiar e a enviar por ti."
+  ],
+  "board": [
+   "Candidaturas",
+   "Todas as candidaturas num quadro, com lembrete 7 dias depois."
+  ],
+  "alerts": [
+   "Alertas",
+   "Vagas novas que encaixam em ti, no Telegram, e-mail ou telemóvel às 8:00."
+  ],
+  "money": [
+   "€/hora",
+   "Quanto paga mesmo cada plataforma à hora, a partir das horas que registas."
+  ],
+  "rate": [
+   "A tua taxa",
+   "Defines o objetivo mensal e as horas; o SOJI junta os impostos e dá a taxa à hora."
+  ],
+  "me": [
+   "Perfil",
+   "País, línguas e versões do CV. Exportas ou apagas tudo quando quiseres."
+  ]
+ },
+ "mp.h": "Vagas de todo o mundo.<br>Só vês as que aceitam o teu país.",
+ "mp.sub": "Remotas, híbridas e presenciais, da IA às Tech & Startups. Cada ponto aceso é um país com vagas abertas hoje; as linhas ligam-te aos países que mais contratam.",
+ "mp.types": [
+  "Remoto",
+  "Híbrido",
+  "Presencial",
+  "IA",
+  "Tech & Startups"
+ ],
+ "mp.s1": "vagas abertas hoje",
+ "mp.s2": "países a contratar",
+ "mp.s3": "vagas remotas abertas à tua região",
+ "mp.note": "Atualizado a {date}. Pontos: onde estão as vagas do Worldwide. As vagas remotas contam para todos os países da região que aceitam.",
+ "mp.you": "Tu",
+ "mp.hint": "← Arrasta o mapa · toca num ponto →",
+ "mp.roles": "vagas",
+ "mp.open": "aceitam o teu país",
+ "hw.h": "Como funciona",
+ "hw.sub": "Quatro passos, de “o que procuro?” a uma candidatura que acompanhas.",
+ "hw.k0": "O teu perfil",
+ "hw.t0": "Diz o que procuras",
+ "hw.d0": "País, área, nível e como queres trabalhar: remoto, híbrido ou presencial. Carregas o CV uma vez e o SOJI lê-o.",
+ "hw.k1": "Match",
+ "hw.t1": "Vês só as vagas certas",
+ "hw.d1": "Cada vaga mostra a localização que o anúncio aceita, comparada com o teu país, e quanto encaixa em ti.",
+ "hw.k2": "CV com IA",
+ "hw.t2": "Um CV para cada vaga",
+ "hw.d2": "O SOJI reescreve as palavras e a ordem para o anúncio. Vês cada alteração e as fontes; os teus factos ficam bloqueados.",
+ "hw.k3": "Seguimento",
+ "hw.t3": "Nada fica esquecido",
+ "hw.d3": "Um quadro para todas as candidaturas, do SOJI ou de outro site, com lembretes e entrevistas no calendário.",
+ "hw.pf": [
+  [
+   "País",
+   "{c}"
+  ],
+  [
+   "Área",
+   "Tech & Startups"
+  ],
+  [
+   "Nível",
+   "Pleno"
+  ],
+  [
+   "Modo",
+   "Remoto ou híbrido"
+  ],
+  [
+   "CV",
+   "cv-ana.pdf · lido"
+  ]
+ ],
+ "pv.h": "Os teus dados são teus",
+ "pv.d": "Nada é vendido nem partilhado. A IA só usa o que está no teu CV, e exportas ou apagas tudo quando quiseres.",
+ "pv.k": "Na tua conta",
+ "pv.l": [
+  "CV e versões",
+  "Candidaturas",
+  "Horas e pagamentos",
+  "Exportar · Apagar"
+ ],
+ "pc.lk": "7 dias grátis. Depois, um preço.",
+ "pc.m1": "≈ {day} por dia",
+ "pc.dm": "≈ {day} por dia",
+ "pc.dy": "≈ {day} por dia · {month} por mês",
+ "pc.m2": "7 primeiros dias grátis, sem cartão",
+ "pc.lc": [
+  "Tudo o que está no Pro",
+  "Cancelas quando quiseres",
+  "14 dias para pedir reembolso"
+ ],
+ "pc.hint": "Passa a lupa por cima do preço",
+ "q.none": "Nenhuma vaga aberta para esta combinação agora. Experimenta outra área."
+}

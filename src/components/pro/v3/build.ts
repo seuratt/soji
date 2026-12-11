@@ -1,0 +1,72 @@
+import "server-only";
+import { appLocale, appPath } from "@/lib/app/copy";
+import { localizedPath } from "@/lib/seo";
+import { getSiteNumbers } from "@/lib/site-numbers";
+import { MIN_COMPANIES, proSiteStats } from "@/lib/pro/site-stats";
+import { regionOfCountry } from "@/lib/tech-jobs/classify";
+import { MAP_ORIGINS, QUIZ_FIELDS, QUIZ_ORIGINS, defaultOrigin, perDay, proMap, proPrice, proRoles } from "@/lib/pro/v3-data";
+import en from "@/lib/pro/i18n/v3/en.json";
+import pt from "@/lib/pro/i18n/v3/pt.json";
+import es from "@/lib/pro/i18n/v3/es.json";
+import fr from "@/lib/pro/i18n/v3/fr.json";
+import de from "@/lib/pro/i18n/v3/de.json";
+import it from "@/lib/pro/i18n/v3/it.json";
+import hi from "@/lib/pro/i18n/v3/hi.json";
+import { fillTemplate, type ProofCell } from "./fill";
+import { PRO_V3_TEMPLATE } from "./template";
+import type { ProV3Copy, ProV3Payload } from "./types";
+
+const COPY: Record<string, ProV3Copy> = { en, pt, es, fr, de, it, hi } as Record<string, ProV3Copy>;
+export const proV3Copy = (locale: string): ProV3Copy => COPY[locale] ?? en;
+
+const INTL: Record<string, string> = { en: "en-GB", pt: "pt-PT", es: "es-ES", fr: "fr-FR", de: "de-DE", it: "it-IT", hi: "hi-IN" };
+
+export async function buildProV3(locale: string, ipCountry: string | null, regional: boolean) {
+  const intl = INTL[locale] ?? "en-GB";
+  const copy = proV3Copy(locale);
+  const origin = defaultOrigin(ipCountry, locale);
+  const [roles, map, numbers, site] = await Promise.all([
+    proRoles(locale).catch(() => ({})),
+    proMap().catch(() => null),
+    getSiteNumbers().catch(() => null),
+    proSiteStats().catch(() => ({ companies: 0, recent: 0 })),
+  ]);
+  const price = proPrice(regional);
+  const pd = perDay(price);
+  const money = (cents: number, digits: number) => new Intl.NumberFormat(intl, { style: "currency", currency: "EUR", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(cents / 100);
+  const regionFor: Record<string, number> = {};
+  for (const o of MAP_ORIGINS) {
+    const r = regionOfCountry(o);
+    regionFor[o] = (r && map?.regions[r]) || map?.regions.WW || 0;
+  }
+  const empty = { tech: [], ai: [], support: [], data: [] };
+  const own = (roles as ProV3Payload["roles"])[origin] ?? empty;
+  const payload: ProV3Payload = {
+    locale,
+    intl,
+    copy,
+    origin,
+    quiz: [...QUIZ_ORIGINS],
+    mapOrigins: [...MAP_ORIGINS],
+    fields: [...QUIZ_FIELDS],
+    roles: roles as ProV3Payload["roles"],
+    heroRows: [...own.tech, ...own.ai, ...own.support].slice(0, 2),
+    sitePrefix: localizedPath(locale, "").replace(/\/$/, ""),
+    appPrefix: appPath(appLocale(locale)),
+    price: { month: money(price.month, 0), year: money(price.year, 0), monthDay: money(pd.monthDay, 2), yearDay: money(pd.yearDay, 2), yearMonth: money(pd.yearMonth, 2) },
+    numbers: { total: numbers?.total ?? 0 },
+    map: { countries: map?.countries ?? [], regionFor },
+    updated: new Intl.DateTimeFormat(intl, { day: "numeric", month: "long", timeZone: "Europe/Lisbon" }).format(numbers ? new Date(numbers.at) : new Date()),
+  };
+  // Proof row: only real, non-zero figures (companies only from MIN_COMPANIES up, the /pro rule).
+  const proof: ProofCell[] = [
+    ...(site.recent > 0 ? [{ n: site.recent, key: "pr.new" as const, plus: true }] : []),
+    ...(site.companies >= MIN_COMPANIES ? [{ n: site.companies, key: "pr.co" as const, plus: true }] : []),
+    ...(payload.numbers.total > 0 ? [{ n: payload.numbers.total, key: "pr.pt" as const }] : []),
+  ];
+  let html = fillTemplate(PRO_V3_TEMPLATE, payload, proof);
+  // No snapshot (Worldwide off or unreadable): the map section is left out rather than drawn empty.
+  if (!payload.map.countries.length) html = html.replace(/<section class="s" id="map">[\s\S]*?<\/section>/, "");
+  if (!proof.length) html = html.replace(/<section class="proof">[\s\S]*?<\/section>/, "");
+  return { html, payload, price, copy };
+}

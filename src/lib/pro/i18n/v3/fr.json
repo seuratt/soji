@@ -1,0 +1,492 @@
+{
+ "hero.by": "par SOJI Studio",
+ "hero.h1": "Moins de candidatures.<br>Les bonnes.",
+ "hero.sub": "SOJI Pro trouve les offres auxquelles vous pouvez postuler depuis votre pays et adapte votre CV à chacune, uniquement avec ce qu’il contient déjà.",
+ "hero.cta1": "Commencer 7 jours gratuits",
+ "hero.cta2": "Voir comment ça marche",
+ "hero.micro": "Sans carte · Offre gratuite à vie · Résiliable à tout moment",
+ "hero.label": "Exemple illustratif : vraie annonce, personne inventée",
+ "hero.aria": "Aperçu de l’app SOJI. Elle défile toute seule ; choisissez une section pour l’explorer.",
+ "app.today": "Aujourd’hui",
+ "app.jobs": "Offres",
+ "app.apps": "Candidatures",
+ "app.cal": "Calendrier",
+ "app.money": "€/heure",
+ "app.me": "Profil",
+ "app.uses": "Pro · 9 utilisations IA sur 10 restantes cette semaine",
+ "app.foryou": "Pour vous",
+ "app.newtoday": "3 nouvelles aujourd’hui",
+ "app.openpt": "Ouverte à : {c}",
+ "app.remote": "À distance · Hybride",
+ "app.level": "Niveau intermédiaire",
+ "app.why1": "Votre expérience des tableurs et de la QA répond à 5 critères sur 6",
+ "app.why2": "Annonce mondiale, ouverte à : {c}",
+ "app.why3": "Freelance, à distance, anglais",
+ "app.prep": "Préparer la candidature",
+ "app.preph": "Préparation de votre candidature",
+ "app.steps": [
+  [
+   "Lecture de l’annonce",
+   "6 critères"
+  ],
+  [
+   "Comparaison avec votre CV",
+   "5 sur 6 trouvés"
+  ],
+  [
+   "Réécriture du titre et de l’ordre",
+   "faits verrouillés"
+  ],
+  [
+   "Rédaction du message",
+   "120 mots"
+  ]
+ ],
+ "app.src": "Sources :",
+ "app.src1": "Annonce Mercor",
+ "app.src2": "Votre CV · v2",
+ "app.revh": "Vérifiez les modifications",
+ "app.score": "Score du CV",
+ "app.f1": "Titre",
+ "app.f2": "Ordre des expériences",
+ "app.accept": "Accepter",
+ "app.decline": "Refuser",
+ "app.locked": "Employeurs, intitulés de poste et dates ne peuvent pas changer",
+ "app.readyh": "Prête à envoyer",
+ "app.readyc": "CV + message prêts",
+ "app.msg": "Court message",
+ "app.copy": "Copier",
+ "app.open": "Ouvrir l’annonce",
+ "app.boardsub": "6 en cours",
+ "app.toast": "Rappel de relance dans 7 jours",
+ "app.cols": [
+  "Enregistrées",
+  "Envoyées",
+  "Entretien",
+  "Offre"
+ ],
+ "app.thu": "Jeu 15:00",
+ "app.fu": "Relance le 18 déc.",
+ "pr.new": "nouvelles offres cette semaine",
+ "pr.co": "entreprises et plateformes qui recrutent",
+ "pr.pt": "offres ouvertes aujourd’hui",
+ "q.h": "Trois offres pour vous, tout de suite.",
+ "q.sub": "Choisissez votre pays et votre domaine. De vraies offres ouvertes aujourd’hui, comme celles que Pro classe pour vous chaque matin.",
+ "q.country": "Vous habitez",
+ "q.field": "Votre domaine",
+ "q.fields": [
+  "Tech & Startups",
+  "IA",
+  "Support",
+  "Data"
+ ],
+ "q.open": "Ouverte à : {c}",
+ "q.tailor": "Voir l’offre",
+ "q.note": "De vraies offres ouvertes aujourd’hui qui acceptent votre pays, les plus récentes d’abord. Rien de ce que vous choisissez ici n’est enregistré.",
+ "pb.h": "Des onglets, un tableur et ChatGPT.",
+ "pb.sub": "Ça marche pour les dix premières candidatures. Ensuite le tableur décroche et tous les CV se ressemblent.",
+ "pb.today": "Aujourd’hui",
+ "pb.rows": [
+  [
+   "Trouver des offres",
+   "Un onglet par site",
+   "Des offres à distance, hybrides et sur site du monde entier, de l’IA aux Tech & Startups, dans une seule liste classée pour vous"
+  ],
+  [
+   "Puis-je postuler d’ici ?",
+   "Lire chaque annonce",
+   "Le lieu de l’annonce, vérifié par rapport à votre pays"
+  ],
+  [
+   "Un CV pour chaque offre",
+   "Coller, demander à l’IA, vérifier que rien n’a été inventé",
+   "CV, message et lettre facultative, avec vos faits verrouillés"
+  ],
+  [
+   "Relances",
+   "Si vous y pensez",
+   "Un rappel 7 jours après votre candidature"
+  ]
+ ],
+ "st.h": "Trouver. Adapter. Relancer.",
+ "st.tabs": [
+  [
+   "Des offres auxquelles vous pouvez postuler",
+   "Chaque offre indique le lieu accepté par l’annonce, vérifié par rapport à votre pays, et à quel point elle vous correspond. Comparez-en jusqu’à trois côte à côte.",
+   "Comment la compatibilité est calculée"
+  ],
+  [
+   "Un CV pour chaque offre",
+   "SOJI lit l’annonce, la compare à votre CV et réécrit la formulation et l’ordre. Vous voyez chaque modification et ses sources. Employeurs, intitulés et dates restent verrouillés. Jusqu’à 10 par semaine.",
+   ""
+  ],
+  [
+   "Rien ne tombe dans l’oubli",
+   "Toutes vos candidatures sur un seul tableau, via SOJI ou ailleurs, avec un rappel 7 jours après votre candidature et les entretiens dans votre calendrier.",
+   ""
+  ]
+ ],
+ "v.cmp": [
+  "",
+  "Compatibilité",
+  "Rémunération",
+  "Ouverte à : {cc}"
+ ],
+ "v.done": "Vérifiez, puis envoyez vous-même",
+ "v.tag": "Vraie annonce, personne inventée",
+ "bn.h": "Aussi dans Pro.",
+ "bn.a": "Ce que vous gagnez vraiment par heure",
+ "bn.ad": "Saisissez les heures et les paiements de chaque plateforme et voyez votre vrai €/heure, côte à côte.",
+ "bn.ex": "Données d’exemple",
+ "bn.b": "Connaître votre tarif",
+ "bn.bd": "Fixez l’objectif mensuel et les heures. SOJI ajoute les impôts et vous donne votre tarif horaire.",
+ "bn.goal": "Objectif mensuel",
+ "bn.goalv": "2 500 €",
+ "bn.hours": "Heures facturables",
+ "bn.tax": "À mettre de côté pour les impôts",
+ "bn.res": "Votre tarif horaire minimum",
+ "bn.c": "Un CV, six langues",
+ "bn.cd": "Des versions par langue et par modèle, à partir des mêmes faits.",
+ "bn.d": "De nouvelles offres, chaque matin",
+ "bn.dd": "Les offres compatibles arrivent sur votre téléphone et dans votre boîte mail à 8:00, déjà vérifiées par rapport à votre pays.",
+ "bn.today": "Aujourd’hui",
+ "bn.mailh": "3 nouvelles offres qui vous correspondent",
+ "ph.date": "Vendredi 11 décembre",
+ "ph.nt": "3 nouvelles offres pour vous",
+ "ph.nb": "Spreadsheet QA · Mercor · ouverte à : {c}",
+ "ph.nt2": "Relance aujourd’hui",
+ "ph.nb2": "Frontend Developer, startup · candidature il y a 7 jours",
+ "inc.h": "Et aussi :",
+ "inc.a": "Finances par projet",
+ "inc.b": "Exportez ou supprimez vos données à tout moment",
+ "pc.h": "Commencez gratuitement. Payez quand ça vous sert.",
+ "pc.m": "Mensuel",
+ "pc.y": "Annuel",
+ "pc.free2": "2 mois offerts",
+ "pc.fn": "Gratuit",
+ "pc.forever": "à vie",
+ "pc.fd": "Pour chercher des offres et vérifier votre CV.",
+ "pc.fl": [
+  "Toutes les offres SOJI",
+  "Calculateur de tarif et d’impôts",
+  "3 vérifications de CV par mois",
+  "Exportez vos données"
+ ],
+ "pc.fc": "Créer un compte gratuit",
+ "pc.pd": "Pour celles et ceux qui postulent sérieusement.",
+ "pc.pl": [
+  "Tout ce qu’offre Gratuit",
+  "Offres classées pour vous, avec alertes quotidiennes",
+  "10 utilisations IA par semaine : CV adapté, message, lettre ou relecture",
+  "Tableau, rappels et calendrier",
+  "Versions du CV en 6 langues",
+  "€/heure par plateforme et finances"
+ ],
+ "pc.month": "/ mois",
+ "pc.year": "/ an",
+ "pc.terms": "7 jours gratuits, sans carte · Résiliable à tout moment · 14 jours pour demander un remboursement · Paiements par Stripe",
+ "pc.cmp": "Comparer toutes les fonctionnalités",
+ "pc.ch": [
+  "Fonctionnalité",
+  "Gratuit",
+  "Pro"
+ ],
+ "pc.crows": [
+  [
+   "Toutes les offres SOJI",
+   "✓",
+   "Classées pour vous"
+  ],
+  [
+   "Vérification du CV",
+   "3 par mois",
+   "Illimitée"
+  ],
+  [
+   "Calculateur de tarif et d’impôts",
+   "✓",
+   "✓"
+  ],
+  [
+   "Exportez vos données",
+   "✓",
+   "✓"
+  ],
+  [
+   "CV adapté, message et lettre",
+   "—",
+   "10 utilisations IA par semaine"
+  ],
+  [
+   "Relecture du CV par l’IA",
+   "—",
+   "Sur les mêmes 10"
+  ],
+  [
+   "Versions du CV, 5 modèles, 6 langues",
+   "—",
+   "✓"
+  ],
+  [
+   "Alertes quotidiennes ciblées",
+   "—",
+   "✓"
+  ],
+  [
+   "Tableau, rappels et calendrier",
+   "—",
+   "✓"
+  ],
+  [
+   "€/heure et finances par projet",
+   "—",
+   "✓"
+  ],
+  [
+   "SOJI Academy avec certificat",
+   "—",
+   "✓"
+  ]
+ ],
+ "fq.h": "Questions",
+ "fq": [
+  [
+   "Puis-je vraiment postuler depuis mon pays ?",
+   "SOJI compare le lieu indiqué dans chaque annonce avec votre pays. Certaines plateformes vérifient encore l’inscription ou le paiement selon le pays : confirmez-le sur la plateforme avant de commencer à travailler."
+  ],
+  [
+   "L’IA va-t-elle inventer des choses ?",
+   "Non. Elle travaille uniquement à partir de votre CV et de votre profil. Employeurs, intitulés de poste, dates, formations et certificats ne peuvent pas changer, et vous vérifiez chaque modification avant d’envoyer."
+  ],
+  [
+   "Que comprend la semaine gratuite ?",
+   "Tout Pro, avec 1 CV adapté inclus : le CV, le message et, si vous voulez, une lettre. Sans carte. Le jour 8, vous repassez à l’offre gratuite, sauf si vous vous abonnez."
+  ],
+  [
+   "Comment la compatibilité est-elle calculée ?",
+   "Sans IA : à partir de votre CV, domaine, pays, niveau et mode de travail, de 0 à 100. La méthode complète est sur <a href=\"#how\">Comment fonctionne SOJI Pro</a>."
+  ],
+  [
+   "Que ne fait pas Pro ?",
+   "Il ne postule pas à votre place et ne promet pas d’entretiens : vous décidez et envoyez chaque candidature. Le calculateur et les finances donnent des estimations, pas des conseils fiscaux."
+  ],
+  [
+   "Puis-je importer mes candidatures ?",
+   "Oui. Importez un CSV depuis Huntr, Teal, Simplify ou votre propre tableur. Les heures travaillées sur chaque plateforme peuvent aussi être importées."
+  ],
+  [
+   "Que se passe-t-il si je résilie ?",
+   "Pro reste actif jusqu’à la fin de la période payée. Ensuite, vos données restent visibles en lecture seule, et vous pouvez les exporter ou supprimer votre compte."
+  ],
+  [
+   "J’ai réservé une place de fondateur. Et maintenant ?",
+   "Créez votre compte avec l’adresse e-mail utilisée sur la liste des fondateurs. Le prix de votre groupe figure dans l’e-mail que nous vous avons envoyé."
+  ],
+  [
+   "Vais-je recevoir un reçu ?",
+   "Oui. Stripe envoie un reçu pour chaque paiement. Vous les retrouvez dans le portail de paiement, où vous pouvez aussi changer de carte ou résilier."
+  ]
+ ],
+ "fn.h": "Votre prochaine candidature, prête aujourd’hui.",
+ "fn.sub": "7 jours gratuits, sans carte. Résiliable à tout moment.",
+ "lb.ch": [
+  [
+   "1",
+   "Trouver"
+  ],
+  [
+   "2",
+   "Adapter"
+  ],
+  [
+   "3",
+   "Relancer"
+  ]
+ ],
+ "lb.cap": [
+  "Des offres ouvertes à votre pays, classées par compatibilité. Ouvrez-en une pour voir pourquoi elle vous correspond.",
+  "SOJI lit l’annonce, la compare à votre CV et montre chaque modification avec ses sources. Vous acceptez ou refusez chacune.",
+  "Suivez-la sur le tableau. SOJI vous rappelle de relancer 7 jours après votre candidature."
+ ],
+ "ft.top": "Retour en haut",
+ "app.cv": "CV avec IA",
+ "app.alerts": "Alertes",
+ "app.rate": "Votre tarif",
+ "app.hello": "Bonjour, Ana",
+ "app.t1": "Nouvelles offres",
+ "app.t1s": "qui vous correspondent",
+ "app.t2": "Relances",
+ "app.t2s": "à faire aujourd’hui",
+ "app.t3": "Utilisations IA",
+ "app.t3s": "restantes cette semaine",
+ "app.next": "À venir",
+ "app.nx": [
+  [
+   "Entretien · Ops Analyst",
+   "Jeu 15:00",
+   "📅"
+  ],
+  [
+   "Relance · Outlier",
+   "Aujourd’hui",
+   "🔔"
+  ],
+  [
+   "Nouvelle · Spreadsheet QA, Mercor",
+   "Compatibilité 91 %",
+   "✨"
+  ]
+ ],
+ "app.als": "Tous les jours à 8:00",
+ "app.alc": "Où",
+ "app.chs": [
+  "Telegram",
+  "E-mail",
+  "Téléphone"
+ ],
+ "app.alf": "Seulement les offres qui",
+ "app.alfs": [
+  "acceptent : {c}",
+  "correspondent à 75 % ou plus",
+  "Tech & Startups, Data",
+  "À distance ou hybride"
+ ],
+ "app.mo1": "Ce mois-ci",
+ "app.mo2": "Versé",
+ "app.mo2v": "1 812 €",
+ "app.mo3": "Meilleur par heure",
+ "app.ranote": "Modifiez l’objectif ou les heures et le tarif se met à jour. Les impôts sont une estimation à mettre de côté, pas un conseil fiscal.",
+ "app.me0": "À propos de vous",
+ "app.me1": "Pays",
+ "app.mec": "{c}",
+ "app.me2": "Langues",
+ "app.mef": "Tech & Startups",
+ "app.me3": "Versions du CV",
+ "app.me4": "Vos données",
+ "app.me5": "Exportez tout, ou supprimez le compte et tout son contenu.",
+ "app.exp": "Exporter",
+ "app.del": "Supprimer le compte",
+ "cap.nav": "Sections de l’app",
+ "cap.see": "Vous voyez",
+ "cap.paused": "En pause · reprise dans 8 s",
+ "cap": {
+  "today": [
+   "Aujourd’hui",
+   "Les nouveautés, ce qui est à faire et le nombre d’utilisations IA qu’il vous reste."
+  ],
+  "jobs": [
+   "Offres",
+   "Des offres à distance, hybrides et sur site ouvertes à : {c}, classées selon leur correspondance avec votre CV."
+  ],
+  "panel": [
+   "Pourquoi elle vous correspond",
+   "Ouvrez une offre, voyez quels critères vous remplissez, puis préparez la candidature."
+  ],
+  "prep": [
+   "CV avec IA",
+   "SOJI lit l’annonce et la compare à votre CV. Chaque étape indique sa source."
+  ],
+  "rev": [
+   "Vérification",
+   "Vous acceptez ou refusez chaque modification. Employeurs, intitulés et dates restent verrouillés."
+  ],
+  "ready": [
+   "Prête",
+   "Le CV et un court message, prêts à copier et à envoyer vous-même."
+  ],
+  "board": [
+   "Candidatures",
+   "Toutes les candidatures sur un seul tableau, avec un rappel 7 jours après."
+  ],
+  "alerts": [
+   "Alertes",
+   "Les nouvelles offres qui vous correspondent, par Telegram, e-mail ou téléphone à 8:00."
+  ],
+  "money": [
+   "€/heure",
+   "Ce que chaque plateforme paie vraiment par heure, d’après les heures que vous saisissez."
+  ],
+  "rate": [
+   "Votre tarif",
+   "Fixez un objectif mensuel et des heures ; SOJI ajoute les impôts et vous donne votre tarif horaire."
+  ],
+  "me": [
+   "Profil",
+   "Votre pays, vos langues et les versions de votre CV. Exportez ou supprimez tout à tout moment."
+  ]
+ },
+ "mp.h": "Des offres du monde entier.<br>Vous ne voyez que celles ouvertes à votre pays.",
+ "mp.sub": "À distance, hybrides et sur site, de l’IA aux Tech & Startups. Chaque point allumé est un pays avec des offres ouvertes aujourd’hui ; les lignes vous relient aux pays qui recrutent le plus.",
+ "mp.types": [
+  "À distance",
+  "Hybride",
+  "Sur site",
+  "IA",
+  "Tech & Startups"
+ ],
+ "mp.s1": "offres ouvertes aujourd’hui",
+ "mp.s2": "pays qui recrutent",
+ "mp.s3": "offres à distance ouvertes à votre région",
+ "mp.note": "Mis à jour le {date}. Points : où se trouvent les offres Worldwide. Les offres à distance comptent pour chaque pays de la région qu’elles acceptent.",
+ "mp.you": "Vous",
+ "mp.hint": "← Faites glisser la carte · touchez un point →",
+ "mp.roles": "offres",
+ "mp.open": "ouvertes à vous",
+ "hw.h": "Comment ça marche",
+ "hw.sub": "Quatre étapes, de « qu’est-ce que je cherche ? » à une candidature que vous pouvez suivre.",
+ "hw.k0": "Votre profil",
+ "hw.t0": "Dites ce que vous voulez",
+ "hw.d0": "Pays, domaine, niveau et façon de travailler : à distance, hybride ou sur site. Importez votre CV une fois et SOJI le lit.",
+ "hw.k1": "Compatibilité",
+ "hw.t1": "Ne voir que les bonnes offres",
+ "hw.d1": "Chaque offre indique le lieu accepté par l’annonce, vérifié par rapport à votre pays, et à quel point elle vous correspond.",
+ "hw.k2": "CV avec IA",
+ "hw.t2": "Un CV pour chaque offre",
+ "hw.d2": "SOJI réécrit la formulation et l’ordre pour l’annonce. Vous voyez chaque modification et ses sources ; vos faits restent verrouillés.",
+ "hw.k3": "Relance",
+ "hw.t3": "Rien ne tombe dans l’oubli",
+ "hw.d3": "Un seul tableau pour toutes les candidatures, via SOJI ou ailleurs, avec des rappels et les entretiens dans votre calendrier.",
+ "hw.pf": [
+  [
+   "Pays",
+   "{c}"
+  ],
+  [
+   "Domaine",
+   "Tech & Startups"
+  ],
+  [
+   "Niveau",
+   "Intermédiaire"
+  ],
+  [
+   "Mode de travail",
+   "À distance ou hybride"
+  ],
+  [
+   "CV",
+   "cv-ana.pdf · lu"
+  ]
+ ],
+ "pv.h": "Vos données vous appartiennent",
+ "pv.d": "Rien n’est vendu ni partagé. L’IA n’utilise que ce qui figure dans votre CV, et vous pouvez tout exporter ou tout supprimer à tout moment.",
+ "pv.k": "Dans votre compte",
+ "pv.l": [
+  "Le CV et ses versions",
+  "Candidatures",
+  "Heures et paiements",
+  "Exporter · Supprimer"
+ ],
+ "pc.lk": "7 jours gratuits. Puis un seul prix.",
+ "pc.m1": "≈ {day} par jour",
+ "pc.dm": "≈ {day} par jour",
+ "pc.dy": "≈ {day} par jour · {month} par mois",
+ "pc.m2": "7 premiers jours gratuits, sans carte",
+ "pc.lc": [
+  "Tout Pro",
+  "Résiliable à tout moment",
+  "14 jours pour demander un remboursement"
+ ],
+ "pc.hint": "Passez la loupe sur le prix",
+ "q.none": "Aucune offre ouverte pour cette combinaison en ce moment. Essayez un autre domaine."
+}

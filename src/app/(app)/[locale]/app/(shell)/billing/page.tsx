@@ -1,4 +1,6 @@
 import { appDb } from "@/lib/app/db";
+import { cookies } from "next/headers";
+import { PLAN_INTENT_COOKIE, parsePlanIntent } from "@/lib/pro/plan-intent";
 import { occupiedSeats } from "@/lib/app/seats";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale, appPath } from "@/lib/app/copy";
@@ -34,6 +36,8 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const l = appLocale((await params).locale);
   const search = toSearchParams(await searchParams);
   const justPaid = search.get("paid") === "1";
+  // /pro v3: yearly first when the person picked it on /pro (link or the cookie kept at sign-up).
+  const preferYear = parsePlanIntent(search.get("plan")) === "year" || parsePlanIntent((await cookies()).get(PLAN_INTENT_COOKIE)?.value) === "year";
   const c = BILLING_COPY[l];
   const { account, ent } = await currentAccess();
   if (!account) return null;
@@ -121,6 +125,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
       next={account.entryJobSlug ? appPath(l, "/prepare") : account.onboardingStep >= 5 ? appPath(l) : appPath(l, "/onboarding")}
       helpHref={appPath(l, "/help")}
       trialAi={cvAiOn}
+      preferYear={preferYear}
       justPaid={justPaid && !(ent.paid && !ent.granted && ent.plan !== "TRIAL")}
       prices={view.subscribe && billing.ready ? { month: price(billing.prices.month), year: price(billing.prices.year) } : null}
       invoice={

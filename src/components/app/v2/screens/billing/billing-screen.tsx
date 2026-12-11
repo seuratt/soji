@@ -40,6 +40,8 @@ export type BillingScreenProps = {
   helpHref: string;
   trialAi: boolean;
   justPaid: boolean;
+  /** /pro v3: the person picked the yearly plan on /pro, so it is listed first. */
+  preferYear?: boolean;
   /** Monthly / yearly prices from Stripe when the subscribe section shows. */
   prices: { month: string | null; year: string | null } | null;
   invoice: { date: string; amount: string; kind: keyof BillingV2Copy["invoice"]["kinds"] } | null;
@@ -101,6 +103,8 @@ export function BillingScreen(p: BillingScreenProps) {
       if (r.ok) window.location.assign(r.url);
       else toast.error(v1.pay.errors[r.error]);
     });
+
+  const monthRow = p.prices?.month ? <Row title={c.pay.month} meta={v1.pay.perMonth.replace("{price}", p.prices.month)} actionLabel={c.pay.cta} onClick={() => onCheckout("month")} /> : null;
 
   return (
     <>
@@ -165,9 +169,7 @@ export function BillingScreen(p: BillingScreenProps) {
       {view.subscribe && p.prices && (p.prices.month || p.prices.year) && (
         <Section title={c.pay.title}>
           <List>
-            {p.prices.month && (
-              <Row title={c.pay.month} meta={v1.pay.perMonth.replace("{price}", p.prices.month)} actionLabel={c.pay.cta} onClick={() => onCheckout("month")} />
-            )}
+            {p.preferYear ? null : monthRow}
             {p.prices.year && (
               <Row
                 title={c.pay.year}
@@ -177,6 +179,7 @@ export function BillingScreen(p: BillingScreenProps) {
                 onClick={() => onCheckout("year")}
               />
             )}
+            {p.preferYear ? monthRow : null}
           </List>
           <p className="v2-caption mt-2">{c.pay.secure}</p>
         </Section>

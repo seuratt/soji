@@ -1,0 +1,492 @@
+{
+ "hero.by": "by SOJI Studio",
+ "hero.h1": "Fewer applications.<br>The right ones.",
+ "hero.sub": "SOJI Pro finds the roles you can apply to from your country and tailors your CV to each one, using only what is already in it.",
+ "hero.cta1": "Start 7 free days",
+ "hero.cta2": "See how it works",
+ "hero.micro": "No card · Free plan forever · Cancel anytime",
+ "hero.label": "Illustrative example: real ad, invented person",
+ "hero.aria": "Preview of the SOJI app. It plays on its own; pick a section to look around.",
+ "app.today": "Today",
+ "app.jobs": "Jobs",
+ "app.apps": "Applications",
+ "app.cal": "Calendar",
+ "app.money": "€/hour",
+ "app.me": "Profile",
+ "app.uses": "Pro · 9 of 10 AI uses left this week",
+ "app.foryou": "For you",
+ "app.newtoday": "3 new today",
+ "app.openpt": "Open to {c}",
+ "app.remote": "Remote · Hybrid",
+ "app.level": "Mid level",
+ "app.why1": "Your workbook and QA experience matches 5 of 6 requirements",
+ "app.why2": "Worldwide ad: open to {c}",
+ "app.why3": "Freelance, remote, English",
+ "app.prep": "Prepare application",
+ "app.preph": "Preparing your application",
+ "app.steps": [
+  [
+   "Reading the ad",
+   "6 requirements"
+  ],
+  [
+   "Comparing with your CV",
+   "5 of 6 found"
+  ],
+  [
+   "Rewriting headline and order",
+   "facts locked"
+  ],
+  [
+   "Writing the message",
+   "120 words"
+  ]
+ ],
+ "app.src": "Sources:",
+ "app.src1": "Mercor ad",
+ "app.src2": "Your CV · v2",
+ "app.revh": "Review the changes",
+ "app.score": "CV score",
+ "app.f1": "Headline",
+ "app.f2": "Experience order",
+ "app.accept": "Accept",
+ "app.decline": "Decline",
+ "app.locked": "Employers, titles and dates cannot change",
+ "app.readyh": "Ready to send",
+ "app.readyc": "CV + message ready",
+ "app.msg": "Short message",
+ "app.copy": "Copy",
+ "app.open": "Open the ad",
+ "app.boardsub": "6 active",
+ "app.toast": "Follow-up reminder in 7 days",
+ "app.cols": [
+  "Saved",
+  "Applied",
+  "Interview",
+  "Offer"
+ ],
+ "app.thu": "Thu 15:00",
+ "app.fu": "Follow up 18 Dec",
+ "pr.new": "new roles this week",
+ "pr.co": "companies and platforms hiring",
+ "pr.pt": "open roles today",
+ "q.h": "Three roles for you, right now.",
+ "q.sub": "Pick your country and field. Real roles open today, the kind Pro ranks for you each morning.",
+ "q.country": "You live in",
+ "q.field": "Your field",
+ "q.fields": [
+  "Tech & Startups",
+  "AI",
+  "Support",
+  "Data"
+ ],
+ "q.open": "Open to {c}",
+ "q.tailor": "See the role",
+ "q.note": "Real roles open today that accept your country, newest first. Nothing you pick here is saved.",
+ "pb.h": "Tabs, a sheet and ChatGPT.",
+ "pb.sub": "It works for the first ten applications. Then the sheet falls behind and every CV reads the same.",
+ "pb.today": "Today",
+ "pb.rows": [
+  [
+   "Finding roles",
+   "A tab for every site",
+   "Remote, hybrid and on-site roles from all over the world, from AI to Tech & Startups, in one list ranked for you"
+  ],
+  [
+   "Can I apply from here?",
+   "Read every ad",
+   "The ad's location checked against your country"
+  ],
+  [
+   "A CV for each role",
+   "Paste, prompt, check nothing was invented",
+   "CV, message and optional letter, with your facts locked"
+  ],
+  [
+   "Follow-ups",
+   "If you remember",
+   "A reminder 7 days after you apply"
+  ]
+ ],
+ "st.h": "Find. Tailor. Follow up.",
+ "st.tabs": [
+  [
+   "Roles you can apply to",
+   "Every role shows the location its ad accepts, checked against your country, and how well it fits you. Compare up to three side by side.",
+   "How the match is calculated"
+  ],
+  [
+   "A CV for each role",
+   "SOJI reads the ad, compares it with your CV and rewrites the wording and order. You see every change and its sources. Employers, titles and dates stay locked. Up to 10 a week.",
+   ""
+  ],
+  [
+   "Nothing goes quiet",
+   "Every application on one board, from SOJI or anywhere else, with a reminder 7 days after you apply and interviews in your calendar.",
+   ""
+  ]
+ ],
+ "v.cmp": [
+  "",
+  "Fit",
+  "Pay",
+  "Open to {cc}"
+ ],
+ "v.done": "Review it, then send it yourself",
+ "v.tag": "Real ad, invented person",
+ "bn.h": "Also in Pro.",
+ "bn.a": "What you really earn per hour",
+ "bn.ad": "Log hours and payouts from each platform and see your real €/hour, side by side.",
+ "bn.ex": "Sample data",
+ "bn.b": "Know your rate",
+ "bn.bd": "Set the monthly goal and hours. SOJI adds tax and gives your hourly rate.",
+ "bn.goal": "Monthly goal",
+ "bn.goalv": "€2,500",
+ "bn.hours": "Billable hours",
+ "bn.tax": "Set aside for tax",
+ "bn.res": "Your minimum hourly rate",
+ "bn.c": "One CV, six languages",
+ "bn.cd": "Keep versions per language and template, from the same facts.",
+ "bn.d": "New roles, every morning",
+ "bn.dd": "Matching roles reach your phone and inbox at 8:00, already checked against your country.",
+ "bn.today": "Today",
+ "bn.mailh": "3 new roles that fit you",
+ "ph.date": "Friday, 11 December",
+ "ph.nt": "3 new roles for you",
+ "ph.nb": "Spreadsheet QA · Mercor · open to {c}",
+ "ph.nt2": "Follow-up today",
+ "ph.nb2": "Frontend Developer, startup · applied 7 days ago",
+ "inc.h": "And:",
+ "inc.a": "Finances by project",
+ "inc.b": "Export or delete your data anytime",
+ "pc.h": "Start free. Pay when it helps.",
+ "pc.m": "Monthly",
+ "pc.y": "Yearly",
+ "pc.free2": "2 months free",
+ "pc.fn": "Free",
+ "pc.forever": "forever",
+ "pc.fd": "To look for roles and check your CV.",
+ "pc.fl": [
+  "All SOJI jobs",
+  "Rate and tax calculator",
+  "3 CV checks a month",
+  "Export your data"
+ ],
+ "pc.fc": "Create a free account",
+ "pc.pd": "For people applying seriously.",
+ "pc.pl": [
+  "Everything in Free",
+  "Roles ranked for you, with daily alerts",
+  "10 AI uses a week: tailored CV, message, letter or review",
+  "Board, reminders and calendar",
+  "CV versions in 6 languages",
+  "€/hour per platform and finances"
+ ],
+ "pc.month": "/ month",
+ "pc.year": "/ year",
+ "pc.terms": "7 days free, no card · Cancel anytime · 14 days to ask for a refund · Payments by Stripe",
+ "pc.cmp": "Compare every feature",
+ "pc.ch": [
+  "Feature",
+  "Free",
+  "Pro"
+ ],
+ "pc.crows": [
+  [
+   "All SOJI jobs",
+   "✓",
+   "Ranked for you"
+  ],
+  [
+   "CV check",
+   "3 a month",
+   "Unlimited"
+  ],
+  [
+   "Rate and tax calculator",
+   "✓",
+   "✓"
+  ],
+  [
+   "Export your data",
+   "✓",
+   "✓"
+  ],
+  [
+   "Tailored CV, message and letter",
+   "—",
+   "10 AI uses a week"
+  ],
+  [
+   "AI CV review",
+   "—",
+   "From the same 10"
+  ],
+  [
+   "CV versions, 5 templates, 6 languages",
+   "—",
+   "✓"
+  ],
+  [
+   "Daily matched alerts",
+   "—",
+   "✓"
+  ],
+  [
+   "Board, reminders and calendar",
+   "—",
+   "✓"
+  ],
+  [
+   "€/hour and finances by project",
+   "—",
+   "✓"
+  ],
+  [
+   "SOJI Academy with certificate",
+   "—",
+   "✓"
+  ]
+ ],
+ "fq.h": "Questions",
+ "fq": [
+  [
+   "Can I really apply from my country?",
+   "SOJI compares the location stated in each ad with your country. Some platforms still check sign-up or payment by country, so confirm that on the platform before you start working."
+  ],
+  [
+   "Will the AI make things up?",
+   "No. It works only from your CV and profile. Employers, titles, dates, education and certificates cannot change, and you review every change before you send it."
+  ],
+  [
+   "What is in the free week?",
+   "Everything in Pro, with 1 tailored CV included: the CV, the message and, if you want, a letter. No card. On day 8 you go back to the free plan unless you subscribe."
+  ],
+  [
+   "How is the match calculated?",
+   "Without AI: from your CV, field, country, level and work mode, from 0 to 100. The full method is on <a href=\"#how\">How SOJI Pro works</a>."
+  ],
+  [
+   "What does Pro not do?",
+   "It does not apply for you and it does not promise interviews: you decide and send every application. The calculator and finances give estimates, not tax advice."
+  ],
+  [
+   "Can I import my applications?",
+   "Yes. Upload a CSV from Huntr, Teal, Simplify or your own sheet. Hours worked on each platform can be imported too."
+  ],
+  [
+   "What happens if I cancel?",
+   "Pro stays until the end of the period you paid. Then your data stays visible, read-only, and you can export it or delete your account."
+  ],
+  [
+   "I saved a founder seat. What now?",
+   "Create your account with the e-mail you used on the founder list. Your group price is in the e-mail we sent you."
+  ],
+  [
+   "Will I get a receipt?",
+   "Yes. Stripe sends a receipt for every payment. They are in the payment portal, where you can also change your card or cancel."
+  ]
+ ],
+ "fn.h": "Your next application, ready today.",
+ "fn.sub": "7 free days, no card. Cancel anytime.",
+ "lb.ch": [
+  [
+   "1",
+   "Find"
+  ],
+  [
+   "2",
+   "Tailor"
+  ],
+  [
+   "3",
+   "Follow up"
+  ]
+ ],
+ "lb.cap": [
+  "Roles open to your country, ranked by fit. Open one to see why it fits.",
+  "SOJI reads the ad, compares it with your CV and shows every change with its sources. You accept or decline each one.",
+  "Track it on the board. SOJI reminds you to follow up 7 days after you apply."
+ ],
+ "ft.top": "Back to top",
+ "app.cv": "CV with AI",
+ "app.alerts": "Alerts",
+ "app.rate": "Your rate",
+ "app.hello": "Good morning, Ana",
+ "app.t1": "New roles",
+ "app.t1s": "that fit you",
+ "app.t2": "Follow-ups",
+ "app.t2s": "due today",
+ "app.t3": "AI uses",
+ "app.t3s": "left this week",
+ "app.next": "Next up",
+ "app.nx": [
+  [
+   "Interview · Ops Analyst",
+   "Thu 15:00",
+   "📅"
+  ],
+  [
+   "Follow up · Outlier",
+   "Today",
+   "🔔"
+  ],
+  [
+   "New · Spreadsheet QA, Mercor",
+   "Fit 91%",
+   "✨"
+  ]
+ ],
+ "app.als": "Every day at 8:00",
+ "app.alc": "Where",
+ "app.chs": [
+  "Telegram",
+  "E-mail",
+  "Phone"
+ ],
+ "app.alf": "Only roles that",
+ "app.alfs": [
+  "accept {c}",
+  "fit 75% or more",
+  "Tech & Startups, Data",
+  "Remote or hybrid"
+ ],
+ "app.mo1": "This month",
+ "app.mo2": "Paid out",
+ "app.mo2v": "€1,812",
+ "app.mo3": "Best per hour",
+ "app.ranote": "Change the goal or the hours and the rate updates. Tax is a set-aside estimate, not tax advice.",
+ "app.me0": "About you",
+ "app.me1": "Country",
+ "app.mec": "{c}",
+ "app.me2": "Languages",
+ "app.mef": "Tech & Startups",
+ "app.me3": "CV versions",
+ "app.me4": "Your data",
+ "app.me5": "Export everything, or delete the account and all of it.",
+ "app.exp": "Export",
+ "app.del": "Delete account",
+ "cap.nav": "App sections",
+ "cap.see": "You are seeing",
+ "cap.paused": "Paused · resumes in 8 s",
+ "cap": {
+  "today": [
+   "Today",
+   "What is new, what is due and how many AI uses you have left."
+  ],
+  "jobs": [
+   "Jobs",
+   "Remote, hybrid and on-site roles open to {c}, ranked by how well they fit your CV."
+  ],
+  "panel": [
+   "Why it fits",
+   "Open a role and see which requirements you meet, then prepare the application."
+  ],
+  "prep": [
+   "CV with AI",
+   "SOJI reads the ad and compares it with your CV. Every step shows its source."
+  ],
+  "rev": [
+   "Review",
+   "You accept or decline each change. Employers, titles and dates stay locked."
+  ],
+  "ready": [
+   "Ready",
+   "CV and a short message, ready to copy and send yourself."
+  ],
+  "board": [
+   "Applications",
+   "Every application on one board, with a reminder 7 days later."
+  ],
+  "alerts": [
+   "Alerts",
+   "New roles that fit you, on Telegram, e-mail or phone at 8:00."
+  ],
+  "money": [
+   "€/hour",
+   "What each platform really pays per hour, from your logged hours."
+  ],
+  "rate": [
+   "Your rate",
+   "Set a monthly goal and hours; SOJI adds tax and gives your hourly rate."
+  ],
+  "me": [
+   "Profile",
+   "Your country, languages and CV versions. Export or delete everything anytime."
+  ]
+ },
+ "mp.h": "Roles from all over the world.<br>You only see the ones open to your country.",
+ "mp.sub": "Remote, hybrid and on-site, from AI to Tech & Startups. Each lit point is a country with roles open today; the lines link you to the countries hiring the most.",
+ "mp.types": [
+  "Remote",
+  "Hybrid",
+  "On-site",
+  "AI",
+  "Tech & Startups"
+ ],
+ "mp.s1": "open roles today",
+ "mp.s2": "countries hiring",
+ "mp.s3": "remote roles open to your region",
+ "mp.note": "Updated {date}. Points: where Worldwide roles are based. Remote roles count for every country in the region they accept.",
+ "mp.you": "You",
+ "mp.hint": "← Drag the map · tap a point →",
+ "mp.roles": "roles",
+ "mp.open": "open to you",
+ "hw.h": "How it works",
+ "hw.sub": "Four steps from “what am I looking for?” to an application you can follow.",
+ "hw.k0": "Your profile",
+ "hw.t0": "Tell it what you want",
+ "hw.d0": "Country, field, level and how you want to work: remote, hybrid or on-site. Upload your CV once and SOJI reads it.",
+ "hw.k1": "Matching",
+ "hw.t1": "See only the right roles",
+ "hw.d1": "Every role shows the location its ad accepts, checked against your country, and how well it fits you.",
+ "hw.k2": "CV with AI",
+ "hw.t2": "A CV for each role",
+ "hw.d2": "SOJI rewrites the wording and order for the ad. You see every change and its sources; your facts stay locked.",
+ "hw.k3": "Follow-up",
+ "hw.t3": "Nothing goes quiet",
+ "hw.d3": "One board for every application, from SOJI or anywhere else, with reminders and interviews in your calendar.",
+ "hw.pf": [
+  [
+   "Country",
+   "{c}"
+  ],
+  [
+   "Field",
+   "Tech & Startups"
+  ],
+  [
+   "Level",
+   "Mid"
+  ],
+  [
+   "Work mode",
+   "Remote or hybrid"
+  ],
+  [
+   "CV",
+   "cv-ana.pdf · read"
+  ]
+ ],
+ "pv.h": "Your data is yours",
+ "pv.d": "Nothing is sold or shared. The AI only uses what is in your CV, and you can export or delete everything anytime.",
+ "pv.k": "In your account",
+ "pv.l": [
+  "CV and its versions",
+  "Applications",
+  "Hours and payouts",
+  "Export · Delete"
+ ],
+ "pc.lk": "7 free days. Then one price.",
+ "pc.m1": "≈ {day} a day",
+ "pc.dm": "≈ {day} a day",
+ "pc.dy": "≈ {day} a day · {month} a month",
+ "pc.m2": "first 7 days free, no card",
+ "pc.lc": [
+  "Everything in Pro",
+  "Cancel anytime",
+  "14 days to ask for a refund"
+ ],
+ "pc.hint": "Move the lens over the price",
+ "q.none": "No open role for this mix right now. Try another field."
+}

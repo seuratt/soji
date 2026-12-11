@@ -1,0 +1,492 @@
+{
+ "hero.by": "von SOJI Studio",
+ "hero.h1": "Weniger Bewerbungen.<br>Die richtigen.",
+ "hero.sub": "SOJI Pro findet die Stellen, auf die Sie sich aus Ihrem Land bewerben können, und passt Ihren Lebenslauf an jede an – nur mit dem, was schon darin steht.",
+ "hero.cta1": "7 Tage kostenlos starten",
+ "hero.cta2": "So funktioniert es",
+ "hero.micro": "Ohne Karte · Kostenloser Plan, dauerhaft · Jederzeit kündbar",
+ "hero.label": "Anschauungsbeispiel: echte Anzeige, erfundene Person",
+ "hero.aria": "Vorschau der SOJI-App. Sie läuft von selbst; wählen Sie einen Bereich, um sich umzusehen.",
+ "app.today": "Heute",
+ "app.jobs": "Stellen",
+ "app.apps": "Bewerbungen",
+ "app.cal": "Kalender",
+ "app.money": "€/Stunde",
+ "app.me": "Profil",
+ "app.uses": "Pro · noch 9 von 10 KI-Nutzungen diese Woche",
+ "app.foryou": "Für Sie",
+ "app.newtoday": "3 neue heute",
+ "app.openpt": "Offen für {c}",
+ "app.remote": "Remote · Hybrid",
+ "app.level": "Mittlere Ebene",
+ "app.why1": "Ihre Erfahrung mit Tabellen und QA erfüllt 5 von 6 Anforderungen",
+ "app.why2": "Weltweite Anzeige: offen für {c}",
+ "app.why3": "Freiberuflich, remote, Englisch",
+ "app.prep": "Bewerbung vorbereiten",
+ "app.preph": "Ihre Bewerbung wird vorbereitet",
+ "app.steps": [
+  [
+   "Anzeige wird gelesen",
+   "6 Anforderungen"
+  ],
+  [
+   "Abgleich mit Ihrem Lebenslauf",
+   "5 von 6 gefunden"
+  ],
+  [
+   "Überschrift und Reihenfolge neu",
+   "Fakten gesperrt"
+  ],
+  [
+   "Nachricht wird geschrieben",
+   "120 Wörter"
+  ]
+ ],
+ "app.src": "Quellen:",
+ "app.src1": "Mercor-Anzeige",
+ "app.src2": "Ihr Lebenslauf · v2",
+ "app.revh": "Änderungen prüfen",
+ "app.score": "Lebenslauf-Score",
+ "app.f1": "Überschrift",
+ "app.f2": "Reihenfolge der Erfahrung",
+ "app.accept": "Annehmen",
+ "app.decline": "Ablehnen",
+ "app.locked": "Arbeitgeber, Jobtitel und Daten lassen sich nicht ändern",
+ "app.readyh": "Bereit zum Senden",
+ "app.readyc": "Lebenslauf + Nachricht bereit",
+ "app.msg": "Kurze Nachricht",
+ "app.copy": "Kopieren",
+ "app.open": "Anzeige öffnen",
+ "app.boardsub": "6 aktiv",
+ "app.toast": "Erinnerung zum Nachfassen in 7 Tagen",
+ "app.cols": [
+  "Gespeichert",
+  "Beworben",
+  "Gespräch",
+  "Angebot"
+ ],
+ "app.thu": "Do 15:00",
+ "app.fu": "Nachfassen 18. Dez.",
+ "pr.new": "neue Stellen diese Woche",
+ "pr.co": "Unternehmen und Plattformen, die einstellen",
+ "pr.pt": "offene Stellen heute",
+ "q.h": "Drei Stellen für Sie, jetzt gleich.",
+ "q.sub": "Wählen Sie Ihr Land und Ihren Bereich. Echte Stellen, heute offen, wie Pro sie jeden Morgen für Sie sortiert.",
+ "q.country": "Sie wohnen in",
+ "q.field": "Ihr Bereich",
+ "q.fields": [
+  "Tech & Startups",
+  "KI",
+  "Support",
+  "Daten"
+ ],
+ "q.open": "Offen für {c}",
+ "q.tailor": "Stelle ansehen",
+ "q.note": "Echte Stellen, heute offen, die Ihr Land akzeptieren, die neuesten zuerst. Was Sie hier auswählen, wird nicht gespeichert.",
+ "pb.h": "Tabs, eine Tabelle und ChatGPT.",
+ "pb.sub": "Bei den ersten zehn Bewerbungen klappt das. Dann hinkt die Tabelle hinterher, und jeder Lebenslauf liest sich gleich.",
+ "pb.today": "Heute",
+ "pb.rows": [
+  [
+   "Stellen finden",
+   "Ein Tab pro Website",
+   "Remote-, Hybrid- und Vor-Ort-Stellen aus aller Welt, von KI bis Tech & Startups, in einer Liste, für Sie sortiert"
+  ],
+  [
+   "Kann ich mich von hier bewerben?",
+   "Jede Anzeige lesen",
+   "Der Standort der Anzeige, mit Ihrem Land abgeglichen"
+  ],
+  [
+   "Ein Lebenslauf pro Stelle",
+   "Einfügen, prompten, prüfen, dass nichts erfunden wurde",
+   "Lebenslauf, Nachricht und optionales Anschreiben, mit gesperrten Fakten"
+  ],
+  [
+   "Nachfassen",
+   "Wenn Sie daran denken",
+   "Eine Erinnerung 7 Tage nach der Bewerbung"
+  ]
+ ],
+ "st.h": "Finden. Anpassen. Nachfassen.",
+ "st.tabs": [
+  [
+   "Stellen, auf die Sie sich bewerben können",
+   "Jede Stelle zeigt den Standort, den die Anzeige akzeptiert, abgeglichen mit Ihrem Land, und wie gut sie zu Ihnen passt. Vergleichen Sie bis zu drei nebeneinander.",
+   "So wird der Match berechnet"
+  ],
+  [
+   "Ein Lebenslauf pro Stelle",
+   "SOJI liest die Anzeige, gleicht sie mit Ihrem Lebenslauf ab und formuliert und ordnet neu. Sie sehen jede Änderung und ihre Quellen. Arbeitgeber, Jobtitel und Daten bleiben gesperrt. Bis zu 10 pro Woche.",
+   ""
+  ],
+  [
+   "Nichts versandet",
+   "Alle Bewerbungen auf einem Board, ob über SOJI oder anderswo, mit einer Erinnerung 7 Tage nach der Bewerbung und Gesprächen in Ihrem Kalender.",
+   ""
+  ]
+ ],
+ "v.cmp": [
+  "",
+  "Passung",
+  "Bezahlung",
+  "Offen für {cc}"
+ ],
+ "v.done": "Prüfen Sie es und senden Sie es selbst",
+ "v.tag": "Echte Anzeige, erfundene Person",
+ "bn.h": "Außerdem in Pro.",
+ "bn.a": "Was Sie wirklich pro Stunde verdienen",
+ "bn.ad": "Tragen Sie Stunden und Auszahlungen jeder Plattform ein und sehen Sie Ihren echten €/Stunde, nebeneinander.",
+ "bn.ex": "Beispieldaten",
+ "bn.b": "Ihren Satz kennen",
+ "bn.bd": "Legen Sie Monatsziel und Stunden fest. SOJI rechnet die Steuer dazu und nennt Ihren Stundensatz.",
+ "bn.goal": "Monatsziel",
+ "bn.goalv": "2.500 €",
+ "bn.hours": "Abrechenbare Stunden",
+ "bn.tax": "Rücklage für Steuern",
+ "bn.res": "Ihr Mindeststundensatz",
+ "bn.c": "Ein Lebenslauf, sechs Sprachen",
+ "bn.cd": "Versionen pro Sprache und Vorlage, aus denselben Fakten.",
+ "bn.d": "Neue Stellen, jeden Morgen",
+ "bn.dd": "Passende Stellen kommen um 8:00 auf Ihr Handy und in Ihr Postfach, bereits mit Ihrem Land abgeglichen.",
+ "bn.today": "Heute",
+ "bn.mailh": "3 neue Stellen, die zu Ihnen passen",
+ "ph.date": "Freitag, 11. Dezember",
+ "ph.nt": "3 neue Stellen für Sie",
+ "ph.nb": "Spreadsheet QA · Mercor · offen für {c}",
+ "ph.nt2": "Heute nachfassen",
+ "ph.nb2": "Frontend Developer, Startup · vor 7 Tagen beworben",
+ "inc.h": "Und:",
+ "inc.a": "Finanzen pro Projekt",
+ "inc.b": "Daten jederzeit exportieren oder löschen",
+ "pc.h": "Kostenlos starten. Zahlen, wenn es hilft.",
+ "pc.m": "Monatlich",
+ "pc.y": "Jährlich",
+ "pc.free2": "2 Monate gratis",
+ "pc.fn": "Kostenlos",
+ "pc.forever": "dauerhaft",
+ "pc.fd": "Um Stellen zu suchen und Ihren Lebenslauf zu prüfen.",
+ "pc.fl": [
+  "Alle SOJI-Stellen",
+  "Stundensatz- und Steuerrechner",
+  "3 Lebenslauf-Checks pro Monat",
+  "Ihre Daten exportieren"
+ ],
+ "pc.fc": "Kostenloses Konto anlegen",
+ "pc.pd": "Für alle, die sich ernsthaft bewerben.",
+ "pc.pl": [
+  "Alles aus Kostenlos",
+  "Für Sie sortierte Stellen, mit täglichen Alerts",
+  "10 KI-Nutzungen pro Woche: angepasster Lebenslauf, Nachricht, Anschreiben oder Prüfung",
+  "Board, Erinnerungen und Kalender",
+  "Lebenslauf-Versionen in 6 Sprachen",
+  "€/Stunde pro Plattform und Finanzen"
+ ],
+ "pc.month": "/ Monat",
+ "pc.year": "/ Jahr",
+ "pc.terms": "7 Tage kostenlos, ohne Karte · Jederzeit kündbar · 14 Tage, um eine Erstattung zu verlangen · Zahlung über Stripe",
+ "pc.cmp": "Alle Funktionen vergleichen",
+ "pc.ch": [
+  "Funktion",
+  "Kostenlos",
+  "Pro"
+ ],
+ "pc.crows": [
+  [
+   "Alle SOJI-Stellen",
+   "✓",
+   "Für Sie sortiert"
+  ],
+  [
+   "Lebenslauf-Check",
+   "3 pro Monat",
+   "Unbegrenzt"
+  ],
+  [
+   "Stundensatz- und Steuerrechner",
+   "✓",
+   "✓"
+  ],
+  [
+   "Ihre Daten exportieren",
+   "✓",
+   "✓"
+  ],
+  [
+   "Angepasster Lebenslauf, Nachricht und Anschreiben",
+   "—",
+   "10 KI-Nutzungen pro Woche"
+  ],
+  [
+   "KI-Prüfung des Lebenslaufs",
+   "—",
+   "Aus denselben 10"
+  ],
+  [
+   "Lebenslauf-Versionen, 5 Vorlagen, 6 Sprachen",
+   "—",
+   "✓"
+  ],
+  [
+   "Tägliche passende Alerts",
+   "—",
+   "✓"
+  ],
+  [
+   "Board, Erinnerungen und Kalender",
+   "—",
+   "✓"
+  ],
+  [
+   "€/Stunde und Finanzen pro Projekt",
+   "—",
+   "✓"
+  ],
+  [
+   "SOJI Academy mit Zertifikat",
+   "—",
+   "✓"
+  ]
+ ],
+ "fq.h": "Fragen",
+ "fq": [
+  [
+   "Kann ich mich wirklich aus meinem Land bewerben?",
+   "SOJI gleicht den in jeder Anzeige angegebenen Standort mit Ihrem Land ab. Manche Plattformen prüfen Registrierung oder Auszahlung trotzdem nach Land, also klären Sie das auf der Plattform, bevor Sie mit der Arbeit beginnen."
+  ],
+  [
+   "Erfindet die KI etwas?",
+   "Nein. Sie arbeitet nur mit Ihrem Lebenslauf und Profil. Arbeitgeber, Jobtitel, Daten, Ausbildung und Zertifikate lassen sich nicht ändern, und Sie prüfen jede Änderung, bevor Sie senden."
+  ],
+  [
+   "Was ist in der Gratiswoche enthalten?",
+   "Alles aus Pro, mit 1 angepassten Lebenslauf inklusive: Lebenslauf, Nachricht und auf Wunsch ein Anschreiben. Ohne Karte. An Tag 8 sind Sie wieder im kostenlosen Plan, außer Sie schließen ein Abo ab."
+  ],
+  [
+   "Wie wird der Match berechnet?",
+   "Ohne KI: aus Ihrem Lebenslauf, Bereich, Land, Ihrer Ebene und Arbeitsform, von 0 bis 100. Die vollständige Methode steht unter <a href=\"#how\">So funktioniert SOJI Pro</a>."
+  ],
+  [
+   "Was macht Pro nicht?",
+   "Es bewirbt sich nicht für Sie und verspricht keine Vorstellungsgespräche: Sie entscheiden und senden jede Bewerbung selbst. Rechner und Finanzen liefern Schätzungen, keine Steuerberatung."
+  ],
+  [
+   "Kann ich meine Bewerbungen importieren?",
+   "Ja. Laden Sie eine CSV aus Huntr, Teal, Simplify oder Ihrer eigenen Tabelle hoch. Auch die auf jeder Plattform gearbeiteten Stunden lassen sich importieren."
+  ],
+  [
+   "Was passiert, wenn ich kündige?",
+   "Pro bleibt bis zum Ende des bezahlten Zeitraums aktiv. Danach bleiben Ihre Daten sichtbar, schreibgeschützt, und Sie können sie exportieren oder Ihr Konto löschen."
+  ],
+  [
+   "Ich habe einen Gründerplatz gesichert. Was nun?",
+   "Legen Sie Ihr Konto mit der E-Mail-Adresse an, die Sie auf der Gründerliste verwendet haben. Ihr Gruppenpreis steht in der E-Mail, die wir Ihnen geschickt haben."
+  ],
+  [
+   "Bekomme ich eine Quittung?",
+   "Ja. Stripe schickt für jede Zahlung eine Quittung. Sie finden sie im Zahlungsportal, wo Sie auch Ihre Karte ändern oder kündigen können."
+  ]
+ ],
+ "fn.h": "Ihre nächste Bewerbung, heute bereit.",
+ "fn.sub": "7 Tage kostenlos, ohne Karte. Jederzeit kündbar.",
+ "lb.ch": [
+  [
+   "1",
+   "Finden"
+  ],
+  [
+   "2",
+   "Anpassen"
+  ],
+  [
+   "3",
+   "Nachfassen"
+  ]
+ ],
+ "lb.cap": [
+  "Stellen, die Ihr Land akzeptieren, nach Passung sortiert. Öffnen Sie eine, um zu sehen, warum sie passt.",
+  "SOJI liest die Anzeige, gleicht sie mit Ihrem Lebenslauf ab und zeigt jede Änderung mit ihren Quellen. Sie nehmen jede an oder lehnen sie ab.",
+  "Verfolgen Sie sie auf dem Board. SOJI erinnert Sie 7 Tage nach der Bewerbung ans Nachfassen."
+ ],
+ "ft.top": "Nach oben",
+ "app.cv": "Lebenslauf mit KI",
+ "app.alerts": "Alerts",
+ "app.rate": "Ihr Satz",
+ "app.hello": "Guten Morgen, Ana",
+ "app.t1": "Neue Stellen",
+ "app.t1s": "die zu Ihnen passen",
+ "app.t2": "Nachfassen",
+ "app.t2s": "heute fällig",
+ "app.t3": "KI-Nutzungen",
+ "app.t3s": "übrig diese Woche",
+ "app.next": "Als Nächstes",
+ "app.nx": [
+  [
+   "Gespräch · Ops Analyst",
+   "Do 15:00",
+   "📅"
+  ],
+  [
+   "Nachfassen · Outlier",
+   "Heute",
+   "🔔"
+  ],
+  [
+   "Neu · Spreadsheet QA, Mercor",
+   "Passung 91 %",
+   "✨"
+  ]
+ ],
+ "app.als": "Jeden Tag um 8:00",
+ "app.alc": "Wohin",
+ "app.chs": [
+  "Telegram",
+  "E-Mail",
+  "Handy"
+ ],
+ "app.alf": "Nur Stellen, die",
+ "app.alfs": [
+  "{c} akzeptieren",
+  "zu 75 % oder mehr passen",
+  "Tech & Startups, Daten",
+  "Remote oder hybrid"
+ ],
+ "app.mo1": "Dieser Monat",
+ "app.mo2": "Ausgezahlt",
+ "app.mo2v": "1.812 €",
+ "app.mo3": "Bester pro Stunde",
+ "app.ranote": "Ändern Sie Ziel oder Stunden, und der Satz passt sich an. Die Steuer ist eine geschätzte Rücklage, keine Steuerberatung.",
+ "app.me0": "Über Sie",
+ "app.me1": "Land",
+ "app.mec": "{c}",
+ "app.me2": "Sprachen",
+ "app.mef": "Tech & Startups",
+ "app.me3": "Lebenslauf-Versionen",
+ "app.me4": "Ihre Daten",
+ "app.me5": "Alles exportieren oder das Konto samt allen Daten löschen.",
+ "app.exp": "Exportieren",
+ "app.del": "Konto löschen",
+ "cap.nav": "Bereiche der App",
+ "cap.see": "Sie sehen",
+ "cap.paused": "Pausiert · weiter in 8 s",
+ "cap": {
+  "today": [
+   "Heute",
+   "Was neu ist, was ansteht und wie viele KI-Nutzungen Sie noch haben."
+  ],
+  "jobs": [
+   "Stellen",
+   "Remote-, Hybrid- und Vor-Ort-Stellen, offen für {c}, sortiert danach, wie gut sie zu Ihrem Lebenslauf passen."
+  ],
+  "panel": [
+   "Warum sie passt",
+   "Öffnen Sie eine Stelle, sehen Sie, welche Anforderungen Sie erfüllen, und bereiten Sie die Bewerbung vor."
+  ],
+  "prep": [
+   "Lebenslauf mit KI",
+   "SOJI liest die Anzeige und gleicht sie mit Ihrem Lebenslauf ab. Jeder Schritt zeigt seine Quelle."
+  ],
+  "rev": [
+   "Prüfung",
+   "Sie nehmen jede Änderung an oder lehnen sie ab. Arbeitgeber, Jobtitel und Daten bleiben gesperrt."
+  ],
+  "ready": [
+   "Bereit",
+   "Lebenslauf und eine kurze Nachricht, bereit zum Kopieren und selbst Senden."
+  ],
+  "board": [
+   "Bewerbungen",
+   "Alle Bewerbungen auf einem Board, mit einer Erinnerung 7 Tage später."
+  ],
+  "alerts": [
+   "Alerts",
+   "Neue passende Stellen per Telegram, E-Mail oder aufs Handy um 8:00."
+  ],
+  "money": [
+   "€/Stunde",
+   "Was jede Plattform wirklich pro Stunde zahlt, aus Ihren erfassten Stunden."
+  ],
+  "rate": [
+   "Ihr Satz",
+   "Legen Sie Monatsziel und Stunden fest; SOJI rechnet die Steuer dazu und nennt Ihren Stundensatz."
+  ],
+  "me": [
+   "Profil",
+   "Ihr Land, Ihre Sprachen und Lebenslauf-Versionen. Jederzeit alles exportieren oder löschen."
+  ]
+ },
+ "mp.h": "Stellen aus aller Welt.<br>Sie sehen nur die, die Ihr Land akzeptieren.",
+ "mp.sub": "Remote, hybrid und vor Ort, von KI bis Tech & Startups. Jeder leuchtende Punkt ist ein Land mit heute offenen Stellen; die Linien verbinden Sie mit den Ländern, die am meisten einstellen.",
+ "mp.types": [
+  "Remote",
+  "Hybrid",
+  "Vor Ort",
+  "KI",
+  "Tech & Startups"
+ ],
+ "mp.s1": "offene Stellen heute",
+ "mp.s2": "Länder, die einstellen",
+ "mp.s3": "Remote-Stellen, offen für Ihre Region",
+ "mp.note": "Aktualisiert am {date}. Punkte: wo Worldwide-Stellen angesiedelt sind. Remote-Stellen zählen für jedes Land der Region, die sie akzeptieren.",
+ "mp.you": "Sie",
+ "mp.hint": "← Karte ziehen · Punkt antippen →",
+ "mp.roles": "Stellen",
+ "mp.open": "offen für Sie",
+ "hw.h": "So funktioniert es",
+ "hw.sub": "Vier Schritte von „Was suche ich eigentlich?“ zu einer Bewerbung, die Sie verfolgen können.",
+ "hw.k0": "Ihr Profil",
+ "hw.t0": "Sagen Sie, was Sie wollen",
+ "hw.d0": "Land, Bereich, Ebene und wie Sie arbeiten möchten: remote, hybrid oder vor Ort. Laden Sie Ihren Lebenslauf einmal hoch, und SOJI liest ihn.",
+ "hw.k1": "Matching",
+ "hw.t1": "Nur die passenden Stellen sehen",
+ "hw.d1": "Jede Stelle zeigt den Standort, den die Anzeige akzeptiert, abgeglichen mit Ihrem Land, und wie gut sie zu Ihnen passt.",
+ "hw.k2": "Lebenslauf mit KI",
+ "hw.t2": "Ein Lebenslauf pro Stelle",
+ "hw.d2": "SOJI formuliert und ordnet für die Anzeige neu. Sie sehen jede Änderung und ihre Quellen; Ihre Fakten bleiben gesperrt.",
+ "hw.k3": "Nachfassen",
+ "hw.t3": "Nichts versandet",
+ "hw.d3": "Ein Board für alle Bewerbungen, ob über SOJI oder anderswo, mit Erinnerungen und Gesprächen in Ihrem Kalender.",
+ "hw.pf": [
+  [
+   "Land",
+   "{c}"
+  ],
+  [
+   "Bereich",
+   "Tech & Startups"
+  ],
+  [
+   "Ebene",
+   "Mittel"
+  ],
+  [
+   "Arbeitsform",
+   "Remote oder hybrid"
+  ],
+  [
+   "Lebenslauf",
+   "cv-ana.pdf · gelesen"
+  ]
+ ],
+ "pv.h": "Ihre Daten gehören Ihnen",
+ "pv.d": "Nichts wird verkauft oder weitergegeben. Die KI nutzt nur, was in Ihrem Lebenslauf steht, und Sie können jederzeit alles exportieren oder löschen.",
+ "pv.k": "In Ihrem Konto",
+ "pv.l": [
+  "Lebenslauf und Versionen",
+  "Bewerbungen",
+  "Stunden und Auszahlungen",
+  "Exportieren · Löschen"
+ ],
+ "pc.lk": "7 Tage kostenlos. Danach ein Preis.",
+ "pc.m1": "≈ {day} pro Tag",
+ "pc.dm": "≈ {day} pro Tag",
+ "pc.dy": "≈ {day} pro Tag · {month} pro Monat",
+ "pc.m2": "erste 7 Tage kostenlos, ohne Karte",
+ "pc.lc": [
+  "Alles aus Pro",
+  "Jederzeit kündbar",
+  "14 Tage, um eine Erstattung zu verlangen"
+ ],
+ "pc.hint": "Bewegen Sie die Lupe über den Preis",
+ "q.none": "Für diese Kombination gibt es gerade keine offene Stelle. Versuchen Sie einen anderen Bereich."
+}

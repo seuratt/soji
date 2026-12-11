@@ -11,6 +11,7 @@ import { RegisterFormV2 } from "@/components/app/v2/screens/auth/auth-forms";
 import { RegisterPlanSummary } from "@/components/app/v2/screens/auth/plan-summary";
 import { PRO_NORMAL } from "@/lib/pro/waves";
 import { planPriceText } from "@/lib/pro/account-price";
+import { parsePlanIntent } from "@/lib/pro/plan-intent";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
@@ -18,15 +19,17 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return { title: { absolute: c.register.title } };
 }
 
-export default async function RegisterPage({ params, searchParams }: { searchParams: Promise<{ job?: string; ref?: string }>; params: Promise<{ locale: string }> }) {
+export default async function RegisterPage({ params, searchParams }: { searchParams: Promise<{ job?: string; ref?: string; plan?: string }>; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const l = appLocale(locale);
   const sp = await searchParams;
   const job = entrySlug(sp.job);
   // APP-554 phase 2: invite code from the link (only the format is checked here; the server checks the rest).
   const refCode = typeof sp.ref === "string" && /^[A-Z2-9]{8}$/.test(sp.ref) ? sp.ref : null;
+  // /pro v3 (2026-12-11): the plan picked on the price cards (`plan=yearly`); a signed-in person goes straight to the Plan page.
+  const plan = parsePlanIntent(sp.plan);
   const next = appPath(l, job ? `/prepare?job=${job}` : "");
-  if (await getLearner()) redirect(next);
+  if (await getLearner()) redirect(plan === "year" && !job ? appPath(l, "/billing?plan=yearly") : next);
   const c = APP_AUTH_COPY[l];
   const intakeOpen = await isAppAdmissionsOpen();
   // The site terms carry the SOJI App subscription section (Onda 1, 2026-12-08; draft pending Pedro's approval).
@@ -37,9 +40,9 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
   return (
     <>
       <AuthHeading title={c.register.title} intro={intakeOpen ? v.registerIntro : undefined} />
-      {intakeOpen ? <RegisterPlanSummary v={v} price={planPriceText(PRO_NORMAL.month, l, "perMonth")} /> : null}
+      {intakeOpen ? <RegisterPlanSummary v={v} price={plan === "year" ? planPriceText(PRO_NORMAL.year, l, "perYear") : planPriceText(PRO_NORMAL.month, l, "perMonth")} /> : null}
       {intakeOpen ? (
-        <RegisterFormV2 c={c} v={v} locale={l} legalHref={legalHref} job={job} refCode={refCode} />
+        <RegisterFormV2 c={c} v={v} locale={l} legalHref={legalHref} job={job} refCode={refCode} plan={plan} />
       ) : (
         <p role="status" className="v2-body">
           {v.paused}

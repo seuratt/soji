@@ -23,12 +23,20 @@ vi.mock("@/lib/jobs", () => ({ getJobStats: async () => ({ activeJobs: 1234, com
 vi.mock("@/lib/site-numbers", async (orig) => ({ ...(await orig<typeof import("@/lib/site-numbers")>()), getSiteNumbers: async () => ({ at: "2026-12-09T08:00:00Z", ai: 1234, tech: 9000, world: 7_000_000, total: 7_010_234, partial: false }) }));
 // Group 2 open, 12 of 50 taken (the state of production after 30/11).
 vi.mock("@/lib/pro/waitlist", () => ({ waitlistState: async () => ({ wave: 2, total: 50, taken: 12, left: 38, price: { month: 2400, year: 24000 } }) }));
+// /pro v3 data (real roles, Worldwide snapshot, site figures): fixed here so the page renders without any database.
+vi.mock("@/lib/pro/v3-data", async (orig) => ({
+  ...(await orig<typeof import("@/lib/pro/v3-data")>()),
+  proRoles: async () => ({ GB: { tech: [{ title: "Backend Engineer", company: "Acme", place: "Remote", mode: "remote", href: "/jobs/tech-startups/backend-engineer-acme-1" }], ai: [], support: [], data: [] } }),
+  proMap: async () => ({ countries: [{ code: "US", n: 1000 }, { code: "GB", n: 500 }], regions: { WW: 10, EU: 300, NA: 200 }, modes: {} }),
+}));
+vi.mock("@/lib/pro/site-stats", async (orig) => ({ ...(await orig<typeof import("@/lib/pro/site-stats")>()), proSiteStats: async () => ({ companies: 150, recent: 40 }) }));
 vi.mock("@/lib/app/settings", async (orig) => {
   const real = await orig<typeof import("@/lib/app/settings")>();
   return { ...real, getAppSettings: async () => real.parseAppSettings((k) => state.settings[k]) };
 });
 
 const { default: ProPage } = await import("@/app/(site)/[locale]/pro/page");
+const { buildProV3 } = await import("@/components/pro/v3/build");
 
 async function renderPro(locale: string, settings: Record<string, string>) {
   state.settings = settings;
@@ -39,7 +47,9 @@ async function renderPro(locale: string, settings: Record<string, string>) {
 const OFF = {};
 const APP_ON = { app_enabled: "true" };
 const LAUNCH_NO_APP = { app_public_launch: "true" };
-const LAUNCH = { app_public_launch: "true", app_enabled: "true" };
+const LAUNCH_V3 = { app_public_launch: "true", app_enabled: "true" };
+/** The previous launched page, still served when AppSetting pro_landing_v3 = "off". */
+const LAUNCH = { ...LAUNCH_V3, pro_landing_v3: "off" };
 const LAUNCH_PAUSED = { app_public_launch: "true", app_enabled: "true", app_admissions_open: "false" };
 
 beforeEach(() => {
@@ -194,3 +204,55 @@ describe("/pro with app_public_launch", () => {
     expect(html).toContain(launchCopy("pt").badge);
   });
 });
+
+describe("/pro v3 landing (launch live, pro_landing_v3 on by default)", () => {
+  for (const locale of routing.locales) {
+    it(`${locale}: v3 renders with its own copy, App links with src, the normal price and no waitlist`, async () => {
+      const html = await renderPro(locale, LAUNCH_V3);
+      const v3 = (await import(`./i18n/v3/${locale}.json`)).default as Record<string, unknown>;
+      const app = appLinks(locale, "pro").signup.replace(/\/register.*$/, "");
+      expect(html).toContain('class="p3"');
+      expect(html).toContain(String(v3["hero.cta1"]).replace(/'/g, "&#x27;"));
+      // Every App button keeps where the click came from; the yearly card carries the yearly plan.
+      for (const src of ["pro_hero", "pro_free", "pro_monthly", "pro_stack", "pro_final"]) expect(html).toContain(`href="${app}/register?src=${src}"`);
+      expect(html).toContain(`href="${app}/finance"`);
+      expect(html).not.toContain('href="#"');
+      // No waitlist, no founder seats, no placeholder left in the text.
+      expect(html).not.toContain('name="email"');
+      expect(html).not.toMatch(/\{(c|cc|day|month|date)\}/);
+      // JSON-LD: the normal price on sale now, and the v3 FAQ.
+      expect(html).toContain("https://schema.org/InStock");
+      expect(html).toContain('"price":"29.00"');
+      expect(html).toContain('"price":"290.00"');
+      expect(html).toContain('"@type":"FAQPage"');
+    });
+  }
+
+  it("the per-day prices come from the price shown (normal: 29 €/month → 0,97 €/day; 290 €/year → 0,79 €/day, 24,17 €/month)", async () => {
+    expect(await renderPro("pt", LAUNCH_V3)).toMatch(/0,97\u00a0€ por dia/);
+    const { payload } = await buildProV3("pt", null, false);
+    expect(payload.price).toEqual({ month: "29\u00a0€", year: "290\u00a0€", monthDay: "0,97\u00a0€", yearDay: "0,79\u00a0€", yearMonth: "24,17\u00a0€" });
+    // Regional price (lower-income countries) moves the per-day figures with it.
+    const regional = (await buildProV3("pt", "IN", true)).payload.price;
+    expect(regional.month).not.toBe(payload.price.month);
+    expect(regional.monthDay).not.toBe(payload.price.monthDay);
+  });
+
+  it("real figures only: proof row from the site figures, map from the Worldwide snapshot", async () => {
+    const html = await renderPro("en", LAUNCH_V3);
+    expect(html).toContain('data-count="150"');
+    expect(html).toContain('data-count="7010234"');
+    expect(html).toContain('id="wmap"');
+    const { payload } = await buildProV3("en", "GB", false);
+    expect(payload.origin).toBe("GB");
+    expect(payload.heroRows[0].href).toBe("/jobs/tech-startups/backend-engineer-acme-1");
+    expect(payload.map.regionFor.GB).toBe(300);
+  });
+
+  it("pro_landing_v3=off brings back the previous launched page", async () => {
+    const html = await renderPro("en", LAUNCH);
+    expect(html).not.toContain('class="p3"');
+    expect(html).toContain(launchCopy("en").badge.replace(/'/g, "&#x27;"));
+  });
+});
+

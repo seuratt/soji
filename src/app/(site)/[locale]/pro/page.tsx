@@ -25,6 +25,8 @@ import { proShot } from "@/components/pro/pro-promo";
 import { cleanSource } from "@/lib/pro/waves";
 import { bfCopy, bfOn, group1Closed } from "@/lib/pro/black-friday";
 import { appLinks, launchCopy, launchProCopy } from "@/lib/pro/launch";
+import { ProLandingV3 } from "@/components/pro/v3/pro-landing-v3";
+import { buildProV3 } from "@/components/pro/v3/build";
 
 /**
  * Public SOJI Pro page (spec docs/ESPECIFICACAO_SOJI_PRO_PROMO_2026-11-12.md, ticket APP-110).
@@ -211,6 +213,8 @@ export default async function ProPage({ params, searchParams }: { params: Params
   const appOn = settings.enabled;
   // Public launch (Pedro 2026-12-07): no waitlist, App buttons instead. Only while the App is reachable; otherwise the waitlist stays.
   const launched = publicLaunchLive(settings);
+  // /pro v3 (Pedro 2026-12-11): the new landing while the App is open to the public; AppSetting pro_landing_v3=off brings this page back.
+  if (launched && settings.proLandingV3) return renderProV3(locale);
   const base = proCopy(locale, settings.earlyDays);
   // Open roles from the one daily summary (site-numbers.ts, Onda 2); companies and new roles from site-stats.ts.
   const [site, numbers] = await Promise.all([proSiteStats().catch(() => ({ companies: 0, recent: 0 })), getSiteNumbers().catch(() => null)]);
@@ -635,3 +639,56 @@ export default async function ProPage({ params, searchParams }: { params: Params
     </div>
   );
 }
+
+/** /pro v3: real roles, snapshot map, regional price (src/components/pro/v3/build.ts). */
+async function renderProV3(locale: string) {
+  const ipCountry = countryFromHeaders(await headers());
+  const { html, payload, copy } = await buildProV3(locale, ipCountry, regionalEligible(null, ipCountry));
+  const meta = proCopy(locale).meta;
+  const plain = (s: string) => s.replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  const jsonLd = [
+    breadcrumbJsonLd([
+      { name: "SOJI", url: localizedUrl(locale) },
+      { name: "SOJI Pro", url: localizedUrl(locale, "/pro") },
+    ]),
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      name: "SOJI Pro",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      url: localizedUrl(locale, "/pro"),
+      description: meta.description,
+      // The normal price new accounts pay (not the visitor's regional one).
+      offers: [
+        { "@type": "Offer", name: plain(copy["pc.fn"]), price: "0", priceCurrency: "EUR", url: localizedUrl(locale, "/pro") },
+        ...(
+          [
+            [PRO_NORMAL.month, "MON", copy["pc.m"]],
+            [PRO_NORMAL.year, "ANN", copy["pc.y"]],
+          ] as const
+        ).map(([cents, unit, label]) => ({
+          "@type": "Offer",
+          name: `SOJI Pro · ${label}`,
+          price: (cents / 100).toFixed(2),
+          priceCurrency: "EUR",
+          availability: "https://schema.org/InStock",
+          url: `${localizedUrl(locale, "/pro")}#price`,
+          priceSpecification: { "@type": "UnitPriceSpecification", price: (cents / 100).toFixed(2), priceCurrency: "EUR", unitCode: unit },
+        })),
+      ],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: copy.fq.map(([q, a]) => ({ "@type": "Question", name: plain(q), acceptedAnswer: { "@type": "Answer", text: plain(a) } })),
+    },
+  ];
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />
+      <ProLandingV3 html={html} payload={payload} />
+    </>
+  );
+}
+

@@ -94,7 +94,8 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     ...entries("jobs", { lastModified: jobsUpdated, changeFrequency: "daily", priority: 0.9 }),
     ...entries("blog", { lastModified: articlesUpdated, changeFrequency: "weekly", priority: 0.7 }),
     ...entries("pay-index", { lastModified: jobsUpdated, changeFrequency: "weekly", priority: 0.8 }),
-    ...entries("pro", { lastModified: new Date("2026-11-16"), changeFrequency: "weekly", priority: 0.8 }),
+    ...entries("pro", { lastModified: new Date("2026-12-11"), changeFrequency: "weekly", priority: 0.8 }),
+    ...entries("pro/how-matching-works", { lastModified: new Date("2026-12-11"), changeFrequency: "monthly", priority: 0.6 }),
     // Free public tools (spec 2026-11-18 §15)
     ...["tools", "tools/scam-check", "tools/task-rate", "tools/tax-set-aside", "tools/payout-compare", "tools/application-message", "tools/platform-kit"].flatMap((p) =>
       entries(p, { lastModified: new Date("2026-11-18"), changeFrequency: "monthly", priority: p === "tools" ? 0.7 : 0.6 }),

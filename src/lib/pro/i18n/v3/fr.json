@@ -1,12 +1,12 @@
 {
  "hero.by": "par SOJI Studio",
  "hero.h1": "Moins de candidatures.<br>Les bonnes.",
- "hero.sub": "SOJI Pro trouve les offres auxquelles vous pouvez postuler depuis votre pays et adapte votre CV à chacune, uniquement avec ce qu’il contient déjà.",
+ "hero.sub": "SOJI Pro est une application de recherche d’emploi qui trouve les offres auxquelles vous pouvez postuler depuis votre pays, en IA, Tech & Startups et dans le monde entier, et adapte votre CV à chacune, uniquement avec ce qu’il contient déjà.",
  "hero.cta1": "Commencer 7 jours gratuits",
  "hero.cta2": "Voir comment ça marche",
  "hero.micro": "Sans carte · Offre gratuite à vie · Résiliable à tout moment",
  "hero.label": "Exemple illustratif : vraie annonce, personne inventée",
- "hero.aria": "Aperçu de l’app SOJI. Elle défile toute seule ; choisissez une section pour l’explorer.",
+ "hero.aria": "Exemple illustratif. Aperçu de l’app SOJI. Elle défile toute seule ; choisissez une section pour l’explorer.",
  "app.today": "Aujourd’hui",
  "app.jobs": "Offres",
  "app.apps": "Candidatures",
@@ -264,7 +264,7 @@
   ],
   [
    "Comment la compatibilité est-elle calculée ?",
-   "Sans IA : à partir de votre CV, domaine, pays, niveau et mode de travail, de 0 à 100. La méthode complète est sur <a href=\"#how\">Comment fonctionne SOJI Pro</a>."
+   "Sans IA : à partir de votre CV, domaine, pays, niveau et mode de travail, de 0 à 100. La méthode complète est sur <a href=\"{method}\">Comment fonctionne SOJI Pro</a>."
   ],
   [
    "Que ne fait pas Pro ?",
@@ -488,5 +488,9 @@
   "14 jours pour demander un remboursement"
  ],
  "pc.hint": "Passez la loupe sur le prix",
- "q.none": "Aucune offre ouverte pour cette combinaison en ce moment. Essayez un autre domaine."
+ "q.none": "Aucune offre ouverte pour cette combinaison en ce moment. Essayez un autre domaine.",
+ "meta.title": "SOJI Pro : l’application de recherche d’emploi qui adapte votre CV",
+ "meta.desc": "SOJI Pro est une application de recherche d’emploi : elle trouve les offres à distance, hybrides et sur site ouvertes à votre pays et adapte votre CV à chacune. 7 jours gratuits, sans carte.",
+ "fq.by": "Créé par Pedro Serra, au Portugal. <a href=\"{about}\">À propos de SOJI</a>",
+ "pr.src": "Source : décompte quotidien des offres ouvertes par SOJI, mis à jour le {date}. <a href=\"{jobs}\">Voir les offres</a>"
 }

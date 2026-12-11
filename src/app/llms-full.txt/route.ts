@@ -1,6 +1,7 @@
 import { getFeedJobs, payText, toFeedItem } from "@/lib/feed";
 import { SITE_URL } from "@/lib/site";
 import { countFeedRequest } from "@/lib/feed-hit";
+import { SOJI_DEFINITION, SOJI_PRO_DEFINITION } from "@/lib/site-entity";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,10 @@ export async function GET(request: Request) {
   const jobs = (await getFeedJobs("en")).map((j) => toFeedItem(j, "en"));
   const lines = [
     "# SOJI: all open remote jobs",
+    "",
+    `> ${SOJI_DEFINITION}`,
+    "",
+    `${SOJI_PRO_DEFINITION} More: ${SITE_URL}/pro (Markdown: ${SITE_URL}/pro.md).`,
     "",
     `> ${jobs.length} open remote and freelance expert roles from Mercor, Micro1 and other platforms, collected by SOJI (${SITE_URL}). Pay is hourly. Each line links to the role's page, where applicants apply. Updated daily.`,
     "",

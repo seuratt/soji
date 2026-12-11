@@ -23,7 +23,10 @@ export function textVars(s: string, P: ProV3Payload): string {
     .replace(/\{cc\}/g, P.origin)
     .replace(/\{day\}/g, P.price.monthDay)
     .replace(/\{month\}/g, P.price.yearMonth)
-    .replace(/\{date\}/g, P.updated);
+    .replace(/\{date\}/g, P.updated)
+    .replace(/\{about\}/g, `${P.sitePrefix}/about`)
+    .replace(/\{jobs\}/g, `${P.sitePrefix}/jobs`)
+    .replace(/\{method\}/g, `${P.sitePrefix}/pro/how-matching-works`);
 }
 
 /** Link targets of `data-link` (same rules as runtime.ts `links()`). */
@@ -57,7 +60,7 @@ export function fillTemplate(html: string, P: ProV3Payload, proof: ProofCell[]):
   const li = (xs: string[]) => xs.map((x) => `<li>${ic("check")}<span>${x}</span></li>`).join("");
   const c = P.copy;
   out = out
-    .replace('<div id="faq"></div>', `<div id="faq">${c.fq.map(([q, a]) => `<details><summary>${q}${ic("plus")}</summary><p>${a}</p></details>`).join("")}</div>`)
+    .replace('<div id="faq"></div>', `<div id="faq">${c.fq.map(([q, a]) => `<details><summary>${textVars(q, P)}${ic("plus")}</summary><p>${textVars(a, P)}</p></details>`).join("")}</div>`)
     .replace('<ul id="freeL"></ul>', `<ul id="freeL">${li(c["pc.fl"])}</ul>`)
     .replace('<ul id="proL"></ul>', `<ul id="proL">${li(c["pc.pl"])}</ul>`)
     .replace('<table class="ctab" id="ctab"></table>', `<table class="ctab" id="ctab"><tr>${c["pc.ch"].map((h) => `<th>${h}</th>`).join("")}</tr>${c["pc.crows"].map((r) => `<tr><td>${r[0]}</td>${[r[1], r[2]].map((v) => `<td>${v === "✓" ? ic("check") : v === "—" ? '<span class="dash">—</span>' : v}</td>`).join("")}</tr>`).join("")}</table>`);

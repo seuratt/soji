@@ -1,12 +1,12 @@
 {
  "hero.by": "by SOJI Studio",
  "hero.h1": "Fewer applications.<br>The right ones.",
- "hero.sub": "SOJI Pro finds the roles you can apply to from your country and tailors your CV to each one, using only what is already in it.",
+ "hero.sub": "SOJI Pro is a job search app that finds the roles you can apply to from your country, in AI, Tech & Startups and worldwide, and tailors your CV to each one using only what is already in it.",
  "hero.cta1": "Start 7 free days",
  "hero.cta2": "See how it works",
  "hero.micro": "No card · Free plan forever · Cancel anytime",
  "hero.label": "Illustrative example: real ad, invented person",
- "hero.aria": "Preview of the SOJI app. It plays on its own; pick a section to look around.",
+ "hero.aria": "Illustrative example. Preview of the SOJI app. It plays on its own; pick a section to look around.",
  "app.today": "Today",
  "app.jobs": "Jobs",
  "app.apps": "Applications",
@@ -264,7 +264,7 @@
   ],
   [
    "How is the match calculated?",
-   "Without AI: from your CV, field, country, level and work mode, from 0 to 100. The full method is on <a href=\"#how\">How SOJI Pro works</a>."
+   "Without AI: from your CV, field, country, level and work mode, from 0 to 100. The full method is on <a href=\"{method}\">How SOJI Pro works</a>."
   ],
   [
    "What does Pro not do?",
@@ -488,5 +488,9 @@
   "14 days to ask for a refund"
  ],
  "pc.hint": "Move the lens over the price",
- "q.none": "No open role for this mix right now. Try another field."
+ "q.none": "No open role for this mix right now. Try another field.",
+ "meta.title": "SOJI Pro: the job search app that tailors your CV to each role",
+ "meta.desc": "SOJI Pro is a job search app: it finds remote, hybrid and on-site roles open to your country and tailors your CV to each one. 7 days free, no card.",
+ "fq.by": "Made by Pedro Serra, in Portugal. <a href=\"{about}\">About SOJI</a>",
+ "pr.src": "Source: SOJI’s daily count of open roles, updated {date}. <a href=\"{jobs}\">See the roles</a>"
 }

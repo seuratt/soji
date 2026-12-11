@@ -1,12 +1,12 @@
 {
  "hero.by": "da SOJI Studio",
  "hero.h1": "Menos candidaturas.<br>As certas.",
- "hero.sub": "O SOJI Pro encontra as vagas a que podes concorrer do teu país e adapta o teu CV a cada uma, só com o que já lá está.",
+ "hero.sub": "O SOJI Pro é uma app de procura de emprego que encontra as vagas a que podes concorrer do teu país, de IA, Tech & Startups e de todo o mundo, e adapta o teu CV a cada uma, só com o que já lá está.",
  "hero.cta1": "Começar 7 dias grátis",
  "hero.cta2": "Ver como funciona",
  "hero.micro": "Sem cartão · Plano grátis para sempre · Cancelas quando quiseres",
  "hero.label": "Exemplo ilustrativo: anúncio real, pessoa inventada",
- "hero.aria": "Pré-visualização da app SOJI. Avança sozinha; escolhe uma secção para explorar.",
+ "hero.aria": "Exemplo ilustrativo. Pré-visualização da app SOJI. Avança sozinha; escolhe uma secção para explorar.",
  "app.today": "Hoje",
  "app.jobs": "Vagas",
  "app.apps": "Candidaturas",
@@ -264,7 +264,7 @@
   ],
   [
    "Como é calculado o match?",
-   "Sem IA: a partir do teu CV, área, país, nível e modo de trabalho, de 0 a 100. O método completo está em <a href=\"#how\">Como funciona o SOJI Pro</a>."
+   "Sem IA: a partir do teu CV, área, país, nível e modo de trabalho, de 0 a 100. O método completo está em <a href=\"{method}\">Como funciona o SOJI Pro</a>."
   ],
   [
    "O que é que o Pro não faz?",
@@ -488,5 +488,9 @@
   "14 dias para pedir reembolso"
  ],
  "pc.hint": "Passa a lupa por cima do preço",
- "q.none": "Nenhuma vaga aberta para esta combinação agora. Experimenta outra área."
+ "q.none": "Nenhuma vaga aberta para esta combinação agora. Experimenta outra área.",
+ "meta.title": "SOJI Pro: app de procura de emprego que adapta o CV a cada vaga",
+ "meta.desc": "O SOJI Pro é uma app de procura de emprego: encontra vagas remotas, híbridas e presenciais abertas ao teu país e adapta o teu CV a cada uma. 7 dias grátis, sem cartão.",
+ "fq.by": "Feito pelo Pedro Serra, em Portugal. <a href=\"{about}\">Sobre a SOJI</a>",
+ "pr.src": "Fonte: contagem diária de vagas abertas do SOJI, atualizada a {date}. <a href=\"{jobs}\">Ver as vagas</a>"
 }

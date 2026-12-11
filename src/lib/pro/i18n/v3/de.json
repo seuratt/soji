@@ -1,12 +1,12 @@
 {
  "hero.by": "von SOJI Studio",
  "hero.h1": "Weniger Bewerbungen.<br>Die richtigen.",
- "hero.sub": "SOJI Pro findet die Stellen, auf die Sie sich aus Ihrem Land bewerben können, und passt Ihren Lebenslauf an jede an – nur mit dem, was schon darin steht.",
+ "hero.sub": "SOJI Pro ist eine Jobsuche-App, die die Stellen findet, auf die Sie sich aus Ihrem Land bewerben können – in KI, Tech & Startups und weltweit – und Ihren Lebenslauf an jede anpasst, nur mit dem, was schon darin steht.",
  "hero.cta1": "7 Tage kostenlos starten",
  "hero.cta2": "So funktioniert es",
  "hero.micro": "Ohne Karte · Kostenloser Plan, dauerhaft · Jederzeit kündbar",
  "hero.label": "Anschauungsbeispiel: echte Anzeige, erfundene Person",
- "hero.aria": "Vorschau der SOJI-App. Sie läuft von selbst; wählen Sie einen Bereich, um sich umzusehen.",
+ "hero.aria": "Anschauungsbeispiel. Vorschau der SOJI-App. Sie läuft von selbst; wählen Sie einen Bereich, um sich umzusehen.",
  "app.today": "Heute",
  "app.jobs": "Stellen",
  "app.apps": "Bewerbungen",
@@ -264,7 +264,7 @@
   ],
   [
    "Wie wird der Match berechnet?",
-   "Ohne KI: aus Ihrem Lebenslauf, Bereich, Land, Ihrer Ebene und Arbeitsform, von 0 bis 100. Die vollständige Methode steht unter <a href=\"#how\">So funktioniert SOJI Pro</a>."
+   "Ohne KI: aus Ihrem Lebenslauf, Bereich, Land, Ihrer Ebene und Arbeitsform, von 0 bis 100. Die vollständige Methode steht unter <a href=\"{method}\">So funktioniert SOJI Pro</a>."
   ],
   [
    "Was macht Pro nicht?",
@@ -488,5 +488,9 @@
   "14 Tage, um eine Erstattung zu verlangen"
  ],
  "pc.hint": "Bewegen Sie die Lupe über den Preis",
- "q.none": "Für diese Kombination gibt es gerade keine offene Stelle. Versuchen Sie einen anderen Bereich."
+ "q.none": "Für diese Kombination gibt es gerade keine offene Stelle. Versuchen Sie einen anderen Bereich.",
+ "meta.title": "SOJI Pro: die Jobsuche-App, die Ihren Lebenslauf an jede Stelle anpasst",
+ "meta.desc": "SOJI Pro ist eine Jobsuche-App: Sie findet Remote-, Hybrid- und Vor-Ort-Stellen, die Ihrem Land offenstehen, und passt Ihren Lebenslauf an jede an. 7 Tage kostenlos, ohne Karte.",
+ "fq.by": "Entwickelt von Pedro Serra in Portugal. <a href=\"{about}\">Über SOJI</a>",
+ "pr.src": "Quelle: tägliche Zählung offener Stellen durch SOJI, aktualisiert am {date}. <a href=\"{jobs}\">Stellen ansehen</a>"
 }

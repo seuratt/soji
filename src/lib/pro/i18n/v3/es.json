@@ -1,12 +1,12 @@
 {
  "hero.by": "de SOJI Studio",
  "hero.h1": "Menos candidaturas.<br>Las adecuadas.",
- "hero.sub": "SOJI Pro encuentra las ofertas a las que puedes postularte desde tu país y adapta tu CV a cada una, usando solo lo que ya está en él.",
+ "hero.sub": "SOJI Pro es una app de búsqueda de empleo que encuentra las ofertas a las que puedes postularte desde tu país, de IA, Tech & Startups y de todo el mundo, y adapta tu CV a cada una usando solo lo que ya contiene.",
  "hero.cta1": "Empezar 7 días gratis",
  "hero.cta2": "Ver cómo funciona",
  "hero.micro": "Sin tarjeta · Plan gratis para siempre · Cancela cuando quieras",
  "hero.label": "Ejemplo ilustrativo: oferta real, persona inventada",
- "hero.aria": "Vista previa de la app de SOJI. Se reproduce sola; elige una sección para echar un vistazo.",
+ "hero.aria": "Ejemplo ilustrativo. Vista previa de la app de SOJI. Se reproduce sola; elige una sección para echar un vistazo.",
  "app.today": "Hoy",
  "app.jobs": "Ofertas",
  "app.apps": "Candidaturas",
@@ -264,7 +264,7 @@
   ],
   [
    "¿Cómo se calcula la compatibilidad?",
-   "Sin IA: a partir de tu CV, área, país, nivel y modalidad de trabajo, de 0 a 100. El método completo está en <a href=\"#how\">Cómo funciona SOJI Pro</a>."
+   "Sin IA: a partir de tu CV, área, país, nivel y modalidad de trabajo, de 0 a 100. El método completo está en <a href=\"{method}\">Cómo funciona SOJI Pro</a>."
   ],
   [
    "¿Qué no hace Pro?",
@@ -488,5 +488,9 @@
   "14 días para pedir el reembolso"
  ],
  "pc.hint": "Pasa la lupa por encima del precio",
- "q.none": "Ahora mismo no hay ofertas abiertas para esta combinación. Prueba otra área."
+ "q.none": "Ahora mismo no hay ofertas abiertas para esta combinación. Prueba otra área.",
+ "meta.title": "SOJI Pro: la app de búsqueda de empleo que adapta tu CV a cada oferta",
+ "meta.desc": "SOJI Pro es una app de búsqueda de empleo: encuentra ofertas remotas, híbridas y presenciales abiertas a tu país y adapta tu CV a cada una. 7 días gratis, sin tarjeta.",
+ "fq.by": "Hecho por Pedro Serra, en Portugal. <a href=\"{about}\">Sobre SOJI</a>",
+ "pr.src": "Fuente: recuento diario de ofertas abiertas de SOJI, actualizado el {date}. <a href=\"{jobs}\">Ver las ofertas</a>"
 }

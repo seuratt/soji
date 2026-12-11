@@ -1,12 +1,12 @@
 {
  "hero.by": "di SOJI Studio",
  "hero.h1": "Meno candidature.<br>Quelle giuste.",
- "hero.sub": "SOJI Pro trova le offerte a cui puoi candidarti dal tuo paese e adatta il tuo CV a ognuna, usando solo ciò che c’è già.",
+ "hero.sub": "SOJI Pro è un’app per cercare lavoro che trova le offerte a cui puoi candidarti dal tuo paese, in IA, Tech & Startups e in tutto il mondo, e adatta il tuo CV a ognuna usando solo ciò che c’è già.",
  "hero.cta1": "Inizia 7 giorni gratis",
  "hero.cta2": "Guarda come funziona",
  "hero.micro": "Senza carta · Piano gratuito per sempre · Disdici quando vuoi",
  "hero.label": "Esempio illustrativo: annuncio vero, persona inventata",
- "hero.aria": "Anteprima dell’app SOJI. Scorre da sola; scegli una sezione per dare un’occhiata.",
+ "hero.aria": "Esempio illustrativo. Anteprima dell’app SOJI. Scorre da sola; scegli una sezione per dare un’occhiata.",
  "app.today": "Oggi",
  "app.jobs": "Offerte",
  "app.apps": "Candidature",
@@ -264,7 +264,7 @@
   ],
   [
    "Come si calcola il match?",
-   "Senza IA: dal tuo CV, settore, paese, livello e modalità di lavoro, da 0 a 100. Il metodo completo è su <a href=\"#how\">Come funziona SOJI Pro</a>."
+   "Senza IA: dal tuo CV, settore, paese, livello e modalità di lavoro, da 0 a 100. Il metodo completo è su <a href=\"{method}\">Come funziona SOJI Pro</a>."
   ],
   [
    "Cosa non fa Pro?",
@@ -488,5 +488,9 @@
   "14 giorni per chiedere il rimborso"
  ],
  "pc.hint": "Passa la lente sul prezzo",
- "q.none": "Nessuna offerta aperta per questa combinazione in questo momento. Prova un altro settore."
+ "q.none": "Nessuna offerta aperta per questa combinazione in questo momento. Prova un altro settore.",
+ "meta.title": "SOJI Pro: l’app per cercare lavoro che adatta il CV a ogni offerta",
+ "meta.desc": "SOJI Pro è un’app per cercare lavoro: trova offerte da remoto, ibride e in sede aperte al tuo paese e adatta il tuo CV a ognuna. 7 giorni gratis, senza carta.",
+ "fq.by": "Creato da Pedro Serra, in Portogallo. <a href=\"{about}\">Chi è SOJI</a>",
+ "pr.src": "Fonte: conteggio giornaliero delle offerte aperte di SOJI, aggiornato il {date}. <a href=\"{jobs}\">Vedi le offerte</a>"
 }

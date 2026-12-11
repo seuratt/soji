@@ -68,5 +68,5 @@ export async function buildProV3(locale: string, ipCountry: string | null, regio
   // No snapshot (Worldwide off or unreadable): the map section is left out rather than drawn empty.
   if (!payload.map.countries.length) html = html.replace(/<section class="s" id="map">[\s\S]*?<\/section>/, "");
   if (!proof.length) html = html.replace(/<section class="proof">[\s\S]*?<\/section>/, "");
-  return { html, payload, price, copy };
+  return { html, payload, price, copy, updatedAt: numbers?.at ?? new Date().toISOString() };
 }

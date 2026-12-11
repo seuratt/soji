@@ -19,14 +19,15 @@ import { countryFromHeaders, regionalEligible, regionalPrice } from "@/lib/pro/r
 import { headers } from "next/headers";
 import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl, pageAlternates, socialImages } from "@/lib/seo";
 import { routing } from "@/i18n/routing";
-import { SITE_NAME } from "@/lib/site";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { proShot } from "@/components/pro/pro-promo";
 import { cleanSource } from "@/lib/pro/waves";
 import { bfCopy, bfOn, group1Closed } from "@/lib/pro/black-friday";
 import { appLinks, launchCopy, launchProCopy } from "@/lib/pro/launch";
 import { ProLandingV3 } from "@/components/pro/v3/pro-landing-v3";
-import { buildProV3 } from "@/components/pro/v3/build";
+import { buildProV3, proV3Copy } from "@/components/pro/v3/build";
+import { founderJsonLd } from "@/lib/site-entity";
 
 /**
  * Public SOJI Pro page (spec docs/ESPECIFICACAO_SOJI_PRO_PROMO_2026-11-12.md, ticket APP-110).
@@ -51,7 +52,13 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale } = await params;
-  const c = proCopy(locale);
+  const c = structuredClone(proCopy(locale));
+  // v3 landing live: its own title and description (the entity definition, AEO decisions 2026-12-11).
+  const settings = await getAppSettings();
+  if (publicLaunchLive(settings) && settings.proLandingV3) {
+    const v3 = proV3Copy(locale);
+    c.meta = { ...c.meta, title: v3["meta.title"], description: v3["meta.desc"] };
+  }
   const social = socialImages(c.meta.title, "SOJI Pro");
   return {
     // Absolute: the title already starts with the brand, so the layout's " — SOJI" suffix would repeat it.
@@ -643,8 +650,8 @@ export default async function ProPage({ params, searchParams }: { params: Params
 /** /pro v3: real roles, snapshot map, regional price (src/components/pro/v3/build.ts). */
 async function renderProV3(locale: string) {
   const ipCountry = countryFromHeaders(await headers());
-  const { html, payload, copy } = await buildProV3(locale, ipCountry, regionalEligible(null, ipCountry));
-  const meta = proCopy(locale).meta;
+  const { html, payload, copy, updatedAt } = await buildProV3(locale, ipCountry, regionalEligible(null, ipCountry));
+  const meta = { description: copy["meta.desc"] };
   const plain = (s: string) => s.replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
   const jsonLd = [
     breadcrumbJsonLd([
@@ -653,8 +660,23 @@ async function renderProV3(locale: string) {
     ]),
     {
       "@context": "https://schema.org",
+      "@type": "WebPage",
+      "@id": `${localizedUrl(locale, "/pro")}#page`,
+      url: localizedUrl(locale, "/pro"),
+      name: copy["meta.title"],
+      description: copy["meta.desc"],
+      inLanguage: locale,
+      dateModified: updatedAt,
+      author: founderJsonLd(),
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      about: { "@id": `${localizedUrl(locale, "/pro")}#app` },
+    },
+    {
+      "@context": "https://schema.org",
       "@type": "SoftwareApplication",
+      "@id": `${localizedUrl(locale, "/pro")}#app`,
       name: "SOJI Pro",
+      publisher: { "@id": `${SITE_URL}/#organization` },
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web",
       url: localizedUrl(locale, "/pro"),

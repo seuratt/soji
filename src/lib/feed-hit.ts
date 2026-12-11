@@ -28,7 +28,7 @@ export function clientClass(ua: string | null | undefined): ClientClass {
 }
 
 /** Feed names are fixed by the routes, never taken from the request, so rows cannot multiply. */
-export type FeedName = "aggregators.xml" | "jobs.json" | "jobs.csv" | "jobs.xml" | "blog.xml" | "pay-index.json" | "pay-index-chart.svg" | "jobs-md" | "llms.txt" | "llms-full.txt" | "mcp";
+export type FeedName = "aggregators.xml" | "jobs.json" | "jobs.csv" | "jobs.xml" | "blog.xml" | "pay-index.json" | "pay-index-chart.svg" | "jobs-md" | "llms.txt" | "llms-full.txt" | "mcp" | "pro.md";
 
 export function feedLang(req: Request): string {
   const v = new URL(req.url).searchParams.get("lang");

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { organizationJsonLd } from "@/lib/site-entity";
 import { Inter, Noto_Sans_Devanagari } from "next/font/google";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
@@ -124,14 +125,7 @@ export default async function LocaleLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              "@context": "https://schema.org",
-              "@type": "Organization",
-              "@id": `${SITE_URL}/#organization`,
-              name: SITE_NAME,
-              url: SITE_URL,
-              logo: `${SITE_URL}/logos/soji-icon-512.png`,
-            }),
+            __html: JSON.stringify(organizationJsonLd()),
           }}
         />
         <NextIntlClientProvider messages={siteClientMessages(await getMessages())}>

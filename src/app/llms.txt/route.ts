@@ -1,5 +1,6 @@
 import { getCollections, getRoleEntries } from "@/lib/job-collections";
 import { SITE_URL } from "@/lib/site";
+import { SOJI_DEFINITION, SOJI_PRO_DEFINITION, FOUNDER_NAME } from "@/lib/site-entity";
 import { LIVE_LOCALES } from "@/i18n/config";
 import { getCvSettings } from "@/lib/cv/settings";
 import { formatEur, parsePricing } from "@/lib/cv/pricing";
@@ -45,13 +46,15 @@ export async function GET(request: Request) {
   const cv = await getCvSettings();
   const fromPrice = formatEur(parsePricing(cv.pricingRaw).tier1.standard, "en");
   const lines: string[] = [];
-  lines.push("# SOJI: remote AI training and expert jobs");
+  lines.push("# SOJI: job site and SOJI Pro job search app");
   lines.push("");
-  // Positioning first (SEO-07): the core is AI training work; Tech and Worldwide are complementary sections.
-  lines.push("> SOJI is a job board for remote AI training and expert work (AI trainer, evaluator, RLHF, domain experts), with roles from Mercor, Micro1 and more, in 7 languages.");
+  // One description everywhere (site-entity.ts, decision 2026-12-11): the job site, then SOJI Pro.
+  lines.push(`> ${SOJI_DEFINITION} ${SOJI_PRO_DEFINITION}`);
+  lines.push("");
+  lines.push(`SOJI is made by ${FOUNDER_NAME}, in Portugal (${SITE_URL}/about).`);
   lines.push("");
   lines.push(
-    "SOJI (hiring.sojistudio.com) is independent and free. It collects open AI training and evaluation roles for experts in medicine, law, finance, engineering, writing and languages in one searchable list. Pay is hourly and shown on most roles; each role has a SOJI page where applicants apply.",
+    "For AI training work, SOJI collects open AI training and evaluation roles for experts in medicine, law, finance, engineering, writing and languages in one searchable list. Pay is hourly and shown on most roles; each role has a SOJI page where applicants apply.",
   );
   lines.push("");
   lines.push("## Current numbers (updated daily)");
@@ -62,6 +65,12 @@ export async function GET(request: Request) {
   lines.push(`- Roles with pay shown: ${priced.length}${maxPay ? `; highest listed pay: $${maxPay}/hour` : ""}`);
   lines.push(`- Platforms covered: ${companies.map((c) => c.name).join(", ")}`);
   lines.push(`- Languages: ${LIVE_LOCALES.join(", ")}`);
+  lines.push("");
+  lines.push("## SOJI Pro");
+  lines.push(`- [SOJI Pro](${SITE_URL}/pro): ${SOJI_PRO_DEFINITION}`);
+  lines.push(`- [SOJI Pro as Markdown](${SITE_URL}/pro.md): the same page as plain text, also at /pt/pro.md, /es/pro.md, /fr/pro.md, /de/pro.md, /it/pro.md and /hi/pro.md`);
+  lines.push(`- [How SOJI Pro calculates compatibility](${SITE_URL}/pro/how-matching-works): the 0 to 100 score per role, worked out without AI from CV, area, country, level and work mode, with an example; and where the job numbers come from`);
+  lines.push("- SOJI Pro does not apply for you and does not promise interviews; you review and send every application. The AI never changes employers, titles, dates, education or certificates.");
   lines.push("");
   lines.push("## Main pages");
   lines.push(`- [All open roles](${SITE_URL}/jobs): filter by pay, country, language and field`);

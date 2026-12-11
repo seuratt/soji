@@ -38,7 +38,7 @@ const DN=new Intl.DisplayNames([P.intl,'en'],{type:'region'}); const cn=k=>{try{
 const CN=()=>cn(CODES[qC]), CC=()=>CODES[qC];
 const MCODES=P.mapOrigins; let mC=Math.max(0,MCODES.indexOf(P.origin));
 const MN=()=>cn(MCODES[mC]);
-const tx=v=>typeof v==='string'?v.replace(/\{c\}/g,CN()).replace(/\{cc\}/g,CC()).replace(/\{day\}/g,P.price.monthDay).replace(/\{month\}/g,P.price.yearMonth).replace(/\{date\}/g,P.updated):Array.isArray(v)?v.map(tx):v;
+const tx=v=>typeof v==='string'?v.replace(/\{c\}/g,CN()).replace(/\{cc\}/g,CC()).replace(/\{day\}/g,P.price.monthDay).replace(/\{month\}/g,P.price.yearMonth).replace(/\{date\}/g,P.updated).replace(/\{about\}/g,P.sitePrefix+'/about').replace(/\{jobs\}/g,P.sitePrefix+'/jobs').replace(/\{method\}/g,P.sitePrefix+'/pro/how-matching-works'):Array.isArray(v)?v.map(tx):v;
 const icon=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 const fmt=n=>new Intl.NumberFormat(P.intl,{useGrouping:'always'}).format(n);
 const HC=[['#312e81','#e0e7ff'],['#0f766e','#ccfbf1']];
@@ -86,7 +86,7 @@ function render(){
   qs('#proL').innerHTML=t['pc.pl'].map(x=>`<li>${icon('check')}<span>${x}</span></li>`).join('');
   setBill(bill);
   qs('#ctab').innerHTML=`<tr>${t['pc.ch'].map(h=>`<th>${h}</th>`).join('')}</tr>`+t['pc.crows'].map(r=>`<tr><td>${r[0]}</td>${[r[1],r[2]].map(v=>`<td>${v==='✓'?icon('check'):v==='—'?'<span class="dash">—</span>':v}</td>`).join('')}</tr>`).join('');
-  qs('#faq').innerHTML=t['fq'].map(f=>`<details><summary>${f[0]}${icon('plus')}</summary><p>${f[1]}</p></details>`).join('');
+  qs('#faq').innerHTML=t['fq'].map(f=>`<details><summary>${tx(f[0])}${icon('plus')}</summary><p>${tx(f[1])}</p></details>`).join('');
   qs('#lbtop').innerHTML=t['lb.ch'].map((c,i)=>`<button data-c="${i}" aria-pressed="false">${c[0]} · ${c[1]}</button>`).join('');
   qsa('#lbtop button').forEach(b=>b.onclick=()=>chapter(+b.dataset.c));
   playStep(stkIdx); restartHero();

@@ -543,6 +543,8 @@
   "perDay": "≈ {price} par jour",
   "terms": "Semaine gratuite : 1 CV adapté inclus. Puis {month}/mois. Résiliable à tout moment.",
   "primary": "Préparer cette candidature",
+  "primaryOpen": "Créer un compte gratuit et préparer",
+  "primaryHint": "Vous confirmez votre e-mail, et SOJI vérifie si vous pouvez postuler depuis votre pays et adapte votre CV. Sans carte.",
   "seatNote": "L’abonnement ouvre bientôt. Réservez dès maintenant votre place de fondateur et cette offre : nous vous écrirons quand vous pourrez commencer.",
   "continue": "Continuer vers la candidature",
   "hideToday": "Ne plus afficher aujourd’hui",

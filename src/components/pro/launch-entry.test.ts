@@ -168,6 +168,9 @@ describe("popup on Apply", () => {
       expect(html).not.toContain("€24");
       expect(html).not.toMatch(/<button[^>]*data-primary/);
       expect(html).toMatch(/<a[^>]*data-primary/);
+      // Funnel audit F0.6: the link says what it is (an account) and what happens next, in every language.
+      expect(html).toContain("Create a free account and prepare it");
+      expect(html).toContain("No card needed.");
     }
   });
 

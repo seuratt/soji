@@ -543,6 +543,8 @@
   "perDay": "≈ {price} pro Tag",
   "terms": "Kostenlose Testwoche: 1 angepasster Lebenslauf inklusive. Danach {month}/Monat. Jederzeit kündbar.",
   "primary": "Diese Bewerbung vorbereiten",
+  "primaryOpen": "Kostenloses Konto erstellen und vorbereiten",
+  "primaryHint": "Du bestätigst deine E-Mail, und SOJI prüft, ob du dich aus deinem Land bewerben kannst, und passt deinen Lebenslauf an. Ohne Karte.",
   "seatNote": "Das Abo startet bald. Sichere dir jetzt deinen Gründerplatz und diese Stelle: Wir schreiben dir, sobald du loslegen kannst.",
   "continue": "Weiter zur Bewerbung",
   "hideToday": "Heute nicht mehr anzeigen",

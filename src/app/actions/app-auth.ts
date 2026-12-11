@@ -6,7 +6,7 @@ import { isAppAdmissionsOpen, lockAppAdmissions } from "@/lib/app/settings";
 import { entrySlug } from "@/lib/app/preparation";
 import { PLAN_INTENT_COOKIE, PLAN_INTENT_MAX_AGE, parsePlanIntent } from "@/lib/pro/plan-intent";
 import { redirect } from "next/navigation";
-import { finishSupabaseRecovery, loginWithSupabase, requestSupabaseRecovery, signUpWithSupabase, supabasePasswordProblem, usingSupabaseAuth } from "@/lib/app/supabase-auth";
+import { finishSupabaseRecovery, loginWithSupabase, requestSupabaseRecovery, resendSignupWithSupabase, signUpWithSupabase, supabasePasswordProblem, usingSupabaseAuth } from "@/lib/app/supabase-auth";
 import { usingAppPostgres } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -36,6 +36,7 @@ const LOCK_MS = 15 * 60_000;
 const signupLimit = createRateLimiter({ limit: 5, windowMs: 3_600_000, globalLimit: 300 });
 const loginLimit = createRateLimiter({ limit: 20, windowMs: 15 * 60_000, globalLimit: 3000 });
 const forgotLimit = createRateLimiter({ limit: 5, windowMs: 3_600_000, globalLimit: 300 });
+const resendLimit = createRateLimiter({ limit: 4, windowMs: 3_600_000, globalLimit: 600 });
 
 const clean = (v: FormDataEntryValue | null, max = 200) => String(v ?? "").trim().slice(0, max);
 
@@ -64,7 +65,7 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
     const deviceHash = ref ? signupDeviceHash(fd.get("dev")) : null;
     const sent = await signUpWithSupabase({ email, password, name, locale, entryJobSlug, area: "app", ref, deviceHash });
     if (sent) await countLandingConversionFromRequest("app_signup");
-    return sent ? { ok: true, message: (await import("@/lib/academy/copy-auth")).AUTH_COPY[locale].verify.sent } : { error: "generic", values };
+    return sent ? { ok: true, message: (await import("@/lib/academy/copy-auth")).AUTH_COPY[locale].verify.sent, values: { email } } : { error: "generic", values };
   }
   if (usingAppPostgres()) return { error: "unavailable" };
   const passwordHash = hashPassword(password);
@@ -82,6 +83,19 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
   await startSession(learner.id);
   await setAppHint();
   redirect(appPath(locale, entryJobSlug ? "/prepare" : "/onboarding"));
+}
+
+/**
+ * Funnel audit F0.4: "Send the link again" on the check-your-email screen. Same answer whether or not the address has an
+ * account (no account probing); limited per sender+address and globally.
+ */
+export async function appResendConfirmation(emailRaw: string, localeRaw: string): Promise<{ ok: boolean; wait?: boolean }> {
+  if (!(await appVisible())) return { ok: false };
+  const email = clean(emailRaw, 190).toLowerCase();
+  if (!EMAIL_RE.test(email) || !usingSupabaseAuth()) return { ok: false };
+  if (!resendLimit.check(`${await senderIp()}|${email}`).ok) return { ok: false, wait: true };
+  await resendSignupWithSupabase(email, appLocale(clean(localeRaw, 8)), "app").catch(() => false);
+  return { ok: true };
 }
 
 export async function appLogin(_prev: AppAuthState, fd: FormData): Promise<AppAuthState> {

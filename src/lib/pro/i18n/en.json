@@ -543,6 +543,8 @@
   "perDay": "≈ {price} a day",
   "terms": "Free week: 1 tailored CV included. Then {month}/month. Cancel any time.",
   "primary": "Prepare this application",
+  "primaryOpen": "Create a free account and prepare it",
+  "primaryHint": "Confirm your email, and SOJI checks whether you can apply from your country and tailors your CV. No card needed.",
   "seatNote": "Subscriptions open soon. Save your founder seat and this role now: we’ll e-mail you when you can start.",
   "continue": "Continue to the application",
   "hideToday": "Don’t show again today",

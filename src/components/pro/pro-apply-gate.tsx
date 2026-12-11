@@ -14,7 +14,8 @@ import { MATCH_CARD_ID, getMatchResult, openMatchCard, sendMatchEvent, subscribe
 
 /**
  * SOJI Pro popup on every "Apply" click (spec POPUP_PRO_CANDIDATAR_2026-11-26; Pedro: everyone, no A/B test). It never blocks the
- * application: "Continue to the application" and every way of closing it go on to the form or the employer's site.
+ * application: "Continue to the application" (and "Don't show again today") go on to the form or the employer's site.
+ * Funnel audit 2026-12-11 (F0.6): the X and Esc only CLOSE the popup; they no longer send the person to the employer's site.
  * Skipped for paid accounts (the App marks the browser) and for the rest of the day after "Don't show again today".
  * While subscriptions are closed the primary action saves a founder seat together with the job (double opt-in e-mail); once the
  * App, billing and sign-ups are on (mode "open") it goes straight to the free week, with no code change.
@@ -65,6 +66,10 @@ export function useProApplyGate(gate: ProApplyGate | null) {
           setOpen(null);
           go();
         }}
+        onDismiss={() => {
+          track("pro_popup_dismiss", { job: open.job.ref.slice(0, 80) });
+          setOpen(null);
+        }}
         onMatch={() => {
           // "See your match first": close without going on to the application, and open the card on this page
           // (counted as match_popup_click by PopupMatch).
@@ -79,10 +84,10 @@ export function useProApplyGate(gate: ProApplyGate | null) {
 }
 
 /** Exported for the tests (launch-entry.test.ts); pages use `useProApplyGate`. */
-export function ProApplyDialog({ gate, job, onContinue, onMatch }: { gate: ProApplyGate; job: ApplyJob; onContinue: (via: "button" | "close" | "hide") => void; onMatch: () => void }) {
+export function ProApplyDialog({ gate, job, onContinue, onDismiss, onMatch }: { gate: ProApplyGate; job: ApplyJob; onContinue: (via: "button" | "hide") => void; onDismiss?: () => void; onMatch: () => void }) {
   const c = gate.copy.popup;
   const [step, setStep] = useState<"offer" | "seat" | "saved">("offer");
-  const close = useCallback(() => onContinue("close"), [onContinue]);
+  const close = useCallback(() => (onDismiss ?? (() => onContinue("button")))(), [onDismiss, onContinue]);
   const ref = job.ref.slice(0, 80);
   return (
     <PopupShell titleId="pro-apply-title" closeLabel={c.close} onClose={close} focusSelector={step === "offer" ? "[data-primary]" : step === "seat" ? "input[type=email]" : "[data-continue]"}>
@@ -112,14 +117,17 @@ export function ProApplyDialog({ gate, job, onContinue, onMatch }: { gate: ProAp
           </div>
           {gate.mode === "open" ? (
             // Subscriptions open: straight to the free week (sign-up, then the App opens this job).
+            <>
             <a
               href={applyRegisterHref(gate.locale, job.ref)}
               data-primary
               onClick={() => track("pro_popup_primary", { job: ref, mode: "open" })}
               className={`${gate.match ? "mt-4" : "mt-5"} block w-full rounded-full bg-accent-button px-5 py-3.5 text-center text-base font-semibold text-white transition-colors hover:opacity-90`}
             >
-              {c.primary}
+              {c.primaryOpen}
             </a>
+            <p className="mt-2 text-center text-[13px] leading-snug text-text/80">{c.primaryHint}</p>
+            </>
           ) : (
             <button
               type="button"

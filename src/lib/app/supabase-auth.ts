@@ -188,6 +188,14 @@ export async function signUpWithSupabase(input: {
   return !error || error.code === "user_already_exists" || error.code === "email_exists";
 }
 
+/** Funnel audit F0.4: sends the signup confirmation link again (same redirect as the first one). True unless Supabase refuses. */
+export async function resendSignupWithSupabase(email: string, locale: Locale, area: Area) {
+  if (!EMAIL.test(email)) return false;
+  const client = await supabaseServer();
+  const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: authCallbackUrl("signup", locale, area) } });
+  return !error;
+}
+
 /**
  * Cutover option B. A migrated account keeps its MySQL scrypt hash in LegacyCredential until its first login.
  * When Supabase rejects the password, check that hash once; on a match set the password in Supabase Auth,

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useActionState } from "react";
 import { CircleAlert, CircleCheck, Eye, EyeOff } from "lucide-react";
-import { appForgot, appLogin, appReset, appSignup, type AppAuthState } from "@/app/actions/app-auth";
+import { appForgot, appLogin, appReset, appResendConfirmation, appSignup, type AppAuthState } from "@/app/actions/app-auth";
 import { socialLogin } from "@/app/actions/supabase-social";
 import type { AppAuthCopy } from "@/lib/app/copy-auth";
 import type { AuthV2Copy } from "@/lib/app/copy-auth-v2";
@@ -205,14 +205,45 @@ function InviteFields({ code }: { code: string }) {
   );
 }
 
+/** Funnel audit F0.4: what the person sees after sign-up: where the email went, resend, spam hint, a way back if the address was wrong. */
+function CheckEmailPanel({ v, email, locale, onBack }: { v: AuthV2Copy; email: string; locale: string; onBack: () => void }) {
+  const [note, setNote] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  return (
+    <div className="v2-auth-form" role="status">
+      <h2 className="v2-auth-check-title" tabIndex={-1} ref={(el) => el?.focus()}>{v.checkTitle}</h2>
+      <p>{v.checkBody.replace("{email}", email)}</p>
+      <p className="v2-meta">{v.checkSpam}</p>
+      <Button
+        type="button"
+        variant="secondary"
+        block
+        loading={busy}
+        onClick={async () => {
+          setBusy(true);
+          const r = await appResendConfirmation(email, locale).catch(() => ({ ok: false, wait: false }));
+          setBusy(false);
+          setNote(r.ok ? v.resent : r.wait ? v.resendWait : v.resendWait);
+        }}
+      >
+        {v.resend}
+      </Button>
+      {note ? <p className="v2-meta" aria-live="polite">{note}</p> : null}
+      <button type="button" className="v2-btn v2-btn--link" onClick={onBack}>{v.wrongEmail}</button>
+    </div>
+  );
+}
+
 export function RegisterFormV2({ c, v, locale, legalHref, job, refCode, plan }: { c: AppAuthCopy; v: AuthV2Copy; locale: string; legalHref: string; job?: string | null; refCode?: string | null; plan?: "year" | "month" | null }) {
   const [state, action, pending] = useActionState(appSignup, {});
   const f = useAuthForm("register", state, c, v, { name: c.register.name, email: c.register.email, password: c.register.password });
   const id = (k: AuthField) => `register-${k}`;
   const termsError = f.fieldError("terms");
+  const [back, setBack] = React.useState(false);
+  if (state.ok && state.values?.email && !back) return <CheckEmailPanel v={v} email={state.values.email} locale={locale} onBack={() => setBack(true)} />;
   return (
     <form action={action} onSubmit={f.onSubmit} onInput={f.onInput} noValidate className="v2-auth-form">
-      {state.message ? <AuthNotice>{state.message}</AuthNotice> : null}
+      {state.message && !back ? <AuthNotice>{state.message}</AuthNotice> : null}
       <ErrorSummary messages={f.messages} focusTick={f.focusTick} v={v} idFor={id} />
       {job ? <input type="hidden" name="job" value={job} /> : null}
       {plan ? <input type="hidden" name="plan" value={plan} /> : null}

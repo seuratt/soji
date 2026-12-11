@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { hasLocale } from "next-intl";
+import { notFound } from "next/navigation";
+import { routing } from "@/i18n/routing";
 import { ProHomeBand } from "@/components/pro/pro-promo";
 import { AcademyPromo } from "@/components/academy/academy-promo";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -57,6 +60,9 @@ export default async function HomePage({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
+  // Bot probes (/wp-login.php, /favicon.png) land here as a "locale": the layout's notFound() runs in parallel, so the page must
+  // stop too, or Intl throws on the bad locale and the probe gets a 500 instead of a 404 (seen 2026-12-11).
+  if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
 
   const t = await getTranslations("home");

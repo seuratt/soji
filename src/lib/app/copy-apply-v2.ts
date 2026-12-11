@@ -22,6 +22,7 @@ type C = {
     lockedTrial: string;
     lockedPro: string;
     trialCta: string;
+    trialNote: string;
     proCta: string;
     retry: string;
     check: string;
@@ -99,6 +100,7 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       lockedTrial: "With Pro · 7 days free, no card",
       lockedPro: "With Pro",
       trialCta: "Start 7 days free",
+      trialNote: "Uses your free week: 7 days, no card, 1 preparation included. It starts when you press the button.",
       proCta: "See Pro",
       retry: "The last attempt failed and did not count towards your limit.",
       check: "Check the conditions in the ad before you apply.",
@@ -201,6 +203,7 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       lockedTrial: "Com o Pro · 7 dias grátis, sem cartão",
       lockedPro: "Com o Pro",
       trialCta: "Começar 7 dias grátis",
+      trialNote: "Usa a tua semana grátis: 7 dias, sem cartão, 1 preparação incluída. Só começa quando carregares no botão.",
       proCta: "Ver o Pro",
       retry: "A última tentativa falhou e não contou para o teu limite.",
       check: "Confirma as condições do anúncio antes de te candidatares.",
@@ -303,6 +306,7 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       lockedTrial: "Con Pro · 7 días gratis, sin tarjeta",
       lockedPro: "Con Pro",
       trialCta: "Empezar 7 días gratis",
+      trialNote: "Usa tu semana gratis: 7 días, sin tarjeta, 1 preparación incluida. Empieza solo cuando pulses el botón.",
       proCta: "Ver Pro",
       retry: "El último intento falló y no contó para tu límite.",
       check: "Revisa las condiciones del anuncio antes de postularte.",

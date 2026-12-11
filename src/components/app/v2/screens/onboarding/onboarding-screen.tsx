@@ -289,17 +289,14 @@ export function OnboardingScreen({
   const returnTo = React.useRef<StepId | null>(null);
   const [prefErrors, setPrefErrors] = React.useState<PrefsErrors>({});
   const [result, setResult] = React.useState<WizardResult | null | undefined>(undefined);
+  const [resultFailed, setResultFailed] = React.useState(false);
+  const [resultTry, setResultTry] = React.useState(0);
   const showResultSkel = useDelayedFlag(result === undefined && step === "result");
   const [exitOpen, setExitOpen] = React.useState(false);
   const [trialOpen, setTrialOpen] = React.useState(false);
   // End of the wizard, free plan: the Pro pitch opens once over the jobs (blurred); closing shows them locked.
   const [proOpen, setProOpen] = React.useState(false);
-  const proShown = React.useRef(false);
-  React.useEffect(() => {
-    if (paid || step !== "result" || result === undefined || proShown.current) return;
-    proShown.current = true;
-    setProOpen(true);
-  }, [paid, step, result]);
+  // Funnel audit 2026-12-11: the Pro card never opens by itself over the result; it opens from a locked row or the button below it.
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   const langListRef = React.useRef<HTMLFieldSetElement>(null);
   const langFocus = React.useRef<number | null>(null);
@@ -368,11 +365,21 @@ export function OnboardingScreen({
   React.useEffect(() => {
     if (step !== "result" || result !== undefined) return;
     let alive = true;
-    void wizardResult(locale).then((r) => alive && setResult(r));
+    void wizardResult(locale)
+      .then((r) => {
+        if (!alive) return;
+        setResultFailed(false);
+        setResult(r);
+        // Seeing the result counts as reached, even if the tab is closed here.
+        void setWizardProgress("result").catch(() => undefined);
+      })
+      .catch(() => {
+        if (alive) setResultFailed(true);
+      });
     return () => {
       alive = false;
     };
-  }, [step, result, locale]);
+  }, [step, result, locale, resultTry]);
 
   const show = (n: StepId, how: "push" | "replace", d: 1 | -1) => {
     setDir(d);
@@ -425,7 +432,12 @@ export function OnboardingScreen({
 
   const finish = async () => {
     setPending(true);
-    await setWizardProgress(DONE);
+    let r = await setWizardProgress(DONE);
+    if (!r.ok) {
+      // A missed fire-and-forget save can leave the stored step too far behind: catch it up, then close again.
+      await setWizardProgress("result").catch(() => undefined);
+      r = await setWizardProgress(DONE).catch(() => ({ ok: false }));
+    }
     router.push(homeHref);
   };
 
@@ -1583,13 +1595,27 @@ export function OnboardingScreen({
 
         {step === "result" && (
           <>
-            <h1 id={headingId} ref={headingRef} tabIndex={-1} className="v2-display v2-flow-q" aria-live="polite" aria-busy={result === undefined || undefined}>
+            <h1 id={headingId} ref={headingRef} tabIndex={-1} className="v2-display v2-flow-q" aria-live="polite" aria-busy={(result === undefined && !resultFailed) || undefined}>
               {result === undefined ? <span className="v2-sr-only">{w.result.loading}</span> : result === null ? w.result.noRoles : countLine}
             </h1>
             {result && result.count > 0 ? (
               <p className="v2-caption v2-flow-note">{result.world > 0 ? w.result.originsWorld.replace("{n}", new Intl.NumberFormat(locale).format(result.world)) : w.result.origins}</p>
             ) : null}
-            {result === undefined ? (
+            {result === undefined && resultFailed ? (
+              <div className="flex flex-col items-start gap-2" role="alert">
+                <p className="v2-body">{w.result.failed}</p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setResultFailed(false);
+                    setResultTry((n) => n + 1);
+                  }}
+                >
+                  {w.result.retry}
+                </Button>
+              </div>
+            ) : result === undefined ? (
               <List aria-busy>
                 <LoadingStatus loading={showResultSkel} label={w.result.loading} />
                 {showResultSkel && <RowSkeleton count={3} />}
@@ -1616,6 +1642,11 @@ export function OnboardingScreen({
                     />
                   ))}
                 </List>
+                {!paid ? (
+                  <Button type="button" variant="secondary" className="v2-flow-alt" onClick={() => setProOpen(true)}>
+                    {trialAvailable ? w.result.proCard.titleTrial : w.result.proCard.title}
+                  </Button>
+                ) : null}
               </>
             ) : null}
             {result && result.kinds.length > 0 && (result.kinds.length > 1 || result.kinds.some((k) => k.elsewhere > 0)) ? (

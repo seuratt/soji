@@ -25,7 +25,7 @@ import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
 import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, consentProviders, requestProviders, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, schemaProblemReasons, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, IN_APP_WORST_CALL_MS, jobPrepConfigured } from "./ai";
 import { extendLease, issueClaimToken, paidUsageInClaim } from "@/lib/app/ai/worker-ops";
-import { LETTER_MAX_CHARS, MESSAGE_MAX_CHARS, cleanGapAnswers, confirmedFacts, gapFactProblem, type GapAnswer } from "./core";
+import { LETTER_MAX_CHARS, MESSAGE_MAX_CHARS, cleanGapAnswers, confirmedFacts, gapFactProblem, gapKindOf, gapPii, type GapAnswer, type GapFact, type GapKind } from "./core";
 export { cleanGapAnswers, confirmedFacts, type GapAnswer } from "./core";
 import { alertInjection, injectionSnippet, snippetHash } from "@/lib/app/ai/monitor";
 import { applyVerification, verifierIssues, verifierReasons, type VerifierInput } from "@/lib/app/ai/verifier";
@@ -59,11 +59,15 @@ const JOB_TEXT_MAX = 12_000;
 
 export type JobPrepError = "disabled" | "paused" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "consent" | "no_cv";
 
-const asConfirmed = (v: unknown): { requirement: string; where: string }[] =>
-  Array.isArray(v) ? v.filter((x): x is { requirement: string; where: string } => !!x && typeof x.requirement === "string" && typeof x.where === "string") : [];
-const gapsOf = (report: unknown): { requirement: string; why: string; question: string }[] => {
+const asConfirmed = (v: unknown): GapFact[] =>
+  Array.isArray(v)
+    ? v.filter((x) => !!x && typeof x.requirement === "string" && typeof x.where === "string").map((x) => ({ requirement: x.requirement as string, where: x.where as string, kind: gapKindOf(x.kind) }))
+    : [];
+const gapsOf = (report: unknown): { requirement: string; why: string; question: string; kind: GapKind }[] => {
   const g = (report as { gaps?: unknown } | null)?.gaps;
-  return Array.isArray(g) ? g.filter((x): x is { requirement: string; why: string; question: string } => !!x && typeof x.requirement === "string") : [];
+  return Array.isArray(g)
+    ? g.filter((x) => !!x && typeof x.requirement === "string").map((x) => ({ requirement: x.requirement as string, why: String(x.why ?? ""), question: String(x.question ?? ""), kind: gapKindOf(x.kind) }))
+    : [];
 };
 
 /** Allowance for the panel: how many are left and the limit (trial: total of the free week; paid: this week). */
@@ -78,9 +82,10 @@ export async function jobPrepUsage(accountId: string, ent: Entitlement, now: Dat
  * the reward switch (`gamification_chest_reward`) is off, so nothing changes until it is turned on.
  */
 export async function extraPrepCredits(accountId: string, db: Pick<Prisma.TransactionClient, "proCredit" | "jobPrep" | "aiCvRequest"> = appDb()): Promise<number> {
-  if (!(await getAppSettings()).gamificationChestReward) return 0;
+  // Reward credits count only while the reward switch is on; credits bought as a pack (ref = a Stripe session) always count.
+  const rewardOn = (await getAppSettings()).gamificationChestReward;
   const [granted, spent] = await Promise.all([
-    db.proCredit.aggregate({ where: { accountId, kind: "JOB_PREP", qty: { gt: 0 } }, _sum: { qty: true } }),
+    db.proCredit.aggregate({ where: { accountId, kind: "JOB_PREP", qty: { gt: 0 }, ...(rewardOn ? {} : { ref: { startsWith: "cs_" } }) }, _sum: { qty: true } }),
     db.proCredit.findMany({ where: { accountId, kind: "JOB_PREP", qty: { lt: 0 } }, select: { ref: true, qty: true } }),
   ]);
   // R2-I6: a spend only counts while its preparation counts (QUEUED/RUNNING/READY). A FAILED preparation gives the credit
@@ -177,7 +182,7 @@ export async function requestJobPrep(
   // A3: a new run from a ready preparation keeps its CV, language and note, and adds the facts the person confirmed.
   const from = input.regenerateFrom ? await appDb().jobPrep.findFirst({ where: { id: input.regenerateFrom, accountId: account.id, jobRef: input.jobRef, status: "READY", OR: [{ kind: null }, { kind: "MESSAGE" }] } }) : null;
   if (input.regenerateFrom && !from) return { ok: false, error: "invalid" };
-  const confirmed = from ? confirmedFacts(cleanGapAnswers(from.gapAnswers, gapsOf(from.report))) : [];
+  const confirmed = from ? confirmedFacts(cleanGapAnswers(from.gapAnswers, gapsOf(from.report)), gapsOf(from.report)) : [];
   if (from && !confirmed.length) return { ok: false, error: "invalid" };
   if (from) input = { ...input, versionId: from.versionId, kind: prepKind(from.kind), note: input.note ?? from.note, language: input.language ?? from.language, messageLanguage: input.messageLanguage ?? from.messageLocale };
   kind = prepKind(input.kind);
@@ -187,7 +192,7 @@ export async function requestJobPrep(
   // APP-556 B2 (round 2): contact data in the note is removed when the item is built (itemFor), never refused.
   // APP-557: confirmed gap facts were checked one by one when saved; checked again here (same PII function).
   const owner = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { name: true } });
-  if (confirmed.some((c) => findPII(`${c.requirement} ${c.where}`, { names: [owner?.name] }))) return { ok: false, error: "contact_in_text" };
+  if (confirmed.some((c) => gapPii(`${c.requirement} ${c.where}`, c.kind ?? "experience", [owner?.name]))) return { ok: false, error: "contact_in_text" };
   const profile = await appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { country: true, workAuth: true, languages: true } });
   const job = await jobSource(input.jobRef, l, ent.paid, profile);
   if (!job) return { ok: false, error: "not_found" };
@@ -257,7 +262,9 @@ export type JobPrepItem = {
   messageLanguage: string;
   note: string | null;
   /** APP-557 (A3) · facts the person confirmed for earlier gaps; may be used, never extended (checked again on the server). */
-  confirmed?: { requirement: string; where: string }[];
+  confirmed?: GapFact[];
+  /** The app language: gap questions are written in it whatever the language of the ad or the CV. */
+  uiLanguage?: string;
   job: { title: string; company: string; text: string };
   cv: Pick<CvDoc, "headline" | "summary" | "skills" | "experience" | "education" | "languages" | "certifications">;
   instructions: { rules: string[]; output: string };
@@ -266,7 +273,7 @@ export type JobPrepItem = {
   /** Codex provider · who may run this item (consent ∩ what the worker offers ∩ the € cap), Codex first. */
   providers?: AiProvider[];
 };
-const OUTPUT_SHAPE = '{"headline":string,"summary":string,"skills":string[],"bullets":string[][],"message":string,"notes":string[],"gaps":[{"requirement":string,"why":string,"question":string}],"injectionSuspected":boolean}';
+const OUTPUT_SHAPE = '{"headline":string,"summary":string,"skills":string[],"bullets":string[][],"message":string,"notes":string[],"gaps":[{"requirement":string,"why":string,"question":string,"kind":"experience"|"yesno"|"availability"|"link"}],"injectionSuspected":boolean}';
 const MODE: Record<JobPrepKind, JobPrepItem["mode"]> = { FULL: "full", MESSAGE: "message", LETTER: "letter" };
 /** AiUsage kind of a preparation row. */
 export const usageKind = (k: string | null): AiUsageKind => (prepKind(k) === "FULL" ? "JOB_PREP" : (prepKind(k) as "MESSAGE" | "LETTER"));
@@ -301,7 +308,7 @@ async function itemFor(row: PrepRow, now: Date, codexOn = false): Promise<{ item
     item: {
       // APP-557 (A7): the language the person chose for this role (CV + message), else the CV's own; the message alone
       // may have its own language (APP-556 M7), else the account's.
-      id: row.id, mode: MODE[prepKind(row.kind)], docLanguage: row.language ?? src.locale, messageLanguage: row.language ?? messageLocaleOf(row.messageLocale) ?? appLocale(acc.locale), note,
+      id: row.id, mode: MODE[prepKind(row.kind)], docLanguage: row.language ?? src.locale, messageLanguage: row.language ?? messageLocaleOf(row.messageLocale) ?? appLocale(acc.locale), uiLanguage: appLocale(acc.locale), note,
       ...(asConfirmed(row.confirmed).length ? { confirmed: asConfirmed(row.confirmed) } : {}),
       job: { title: job.title, company: job.company, text: job.text },
       cv: { headline, summary, skills, experience, education, languages, certifications },
@@ -516,7 +523,7 @@ export async function runJobPrep(id: string, now = new Date()): Promise<JobPrepS
   // Heartbeat before the call, like the worker: any failure means another executor has it, so nothing is spent.
   const ext = await extendLease("JOB_PREP", id, new Date(), LEASE_MS);
   if (!ext.ok) return "skipped";
-  const call = await callJobPrep({ doc: { ...loaded.source, ...item.cv } as CvDoc, docLanguage: item.docLanguage, messageLanguage: item.messageLanguage, job: item.job, note: item.note, mode: item.mode });
+  const call = await callJobPrep({ doc: { ...loaded.source, ...item.cv } as CvDoc, docLanguage: item.docLanguage, messageLanguage: item.messageLanguage, uiLanguage: item.uiLanguage, job: item.job, note: item.note, mode: item.mode });
   // Cost first, whatever happens next (same rule as the worker's /usage call).
   const attempt = row.attempts + 1;
   const calls: WorkerUsage[] = call.calls.map((c, i) => ({ ...c, attempt, call: i, outcome: call.ok && i === call.calls.length - 1 ? "ok" : "error" }));
@@ -602,7 +609,7 @@ export async function saveGapAnswers(accountId: string, prepId: string, raw: unk
   const errors: Record<string, "contact_in_text" | "injection"> = {};
   const kept = new Map(cleanGapAnswers(row.gapAnswers, gaps).map((a) => [a.requirement, a]));
   for (const a of sent) {
-    if (a.where && findPII(a.where, { names: [owner?.name] })) {
+    if (a.where && gapPii(a.where, gaps.find((g) => g.requirement === a.requirement)?.kind ?? "experience", [owner?.name])) {
       errors[a.requirement] = "contact_in_text";
       continue;
     }

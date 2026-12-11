@@ -256,7 +256,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     },
     alerts: { label: "Job alerts", DAILY: "Daily", WEEKLY: "Weekly", OFF: "Off", saved: "Alerts updated", hint: "New matching roles by e-mail." },
     mail: { subject: "{n} new roles that fit your profile", heading: "New roles for you", body: "These roles were published since your last alert and fit your profile:\n\n{list}\n\nCheck “Can I apply?” on each one before applying.", button: "See all in SOJI", notify: "{n} new roles fit your profile" },
-    locked: { title: "See the jobs that fit you", body: "Roles matched to your profile, with what each ad says about who can apply, and alerts by e-mail. The jobs stay open on the site; Pro picks the ones for you and tells you if you can apply.", cta: "Start 7 days free", note: "No card needed. Then €19/month." },
+    locked: { title: "See the jobs that fit you", body: "Roles matched to your profile, with what each ad says about who can apply, and alerts by e-mail. The jobs stay open on the site; Pro picks the ones for you and tells you if you can apply.", cta: "Start 7 days free", note: "No card needed. You see the price before you pay anything." },
     v2: {
       count: "{n} roles",
       countOne: "1 role",
@@ -458,7 +458,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     },
     alerts: { label: "Alertas de vagas", DAILY: "Diários", WEEKLY: "Semanais", OFF: "Desligados", saved: "Alertas atualizados", hint: "Vagas novas que servem ao teu perfil, por e-mail." },
     mail: { subject: "{n} vagas novas que servem ao teu perfil", heading: "Vagas novas para ti", body: "Estas vagas foram publicadas desde o último alerta e servem ao teu perfil:\n\n{list}\n\nConfirma o “Posso candidatar-me?” de cada uma antes de te candidatares.", button: "Ver todas na SOJI", notify: "{n} vagas novas servem ao teu perfil" },
-    locked: { title: "Vê as vagas que te servem", body: "Vagas escolhidas para o teu perfil, com o que cada anúncio diz sobre quem se pode candidatar, e alertas por e-mail. As vagas continuam abertas no site; o Pro escolhe as que servem a ti e diz-te se podes candidatar-te.", cta: "Experimentar 7 dias grátis", note: "Sem cartão. Depois 19 €/mês." },
+    locked: { title: "Vê as vagas que te servem", body: "Vagas escolhidas para o teu perfil, com o que cada anúncio diz sobre quem se pode candidatar, e alertas por e-mail. As vagas continuam abertas no site; o Pro escolhe as que servem a ti e diz-te se podes candidatar-te.", cta: "Experimentar 7 dias grátis", note: "Sem cartão. Vês o preço antes de pagares seja o que for." },
     v2: {
       count: "{n} vagas",
       countOne: "1 vaga",
@@ -660,7 +660,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     },
     alerts: { label: "Alertas de ofertas", DAILY: "Diarias", WEEKLY: "Semanales", OFF: "Desactivadas", saved: "Alertas actualizadas", hint: "Ofertas nuevas que encajan con tu perfil, por correo." },
     mail: { subject: "{n} ofertas nuevas que encajan con tu perfil", heading: "Ofertas nuevas para ti", body: "Estas ofertas se publicaron desde tu última alerta y encajan con tu perfil:\n\n{list}\n\nRevisa el “¿Puedo presentarme?” de cada una antes de presentarte.", button: "Ver todas en SOJI", notify: "{n} ofertas nuevas encajan con tu perfil" },
-    locked: { title: "Mira las ofertas que encajan contigo", body: "Ofertas elegidas para tu perfil, con lo que dice cada anuncio sobre quién puede presentarse, y alertas por correo. Las ofertas siguen abiertas en el sitio; Pro elige las que encajan contigo y te dice si puedes presentarte.", cta: "Probar 7 días gratis", note: "Sin tarjeta. Después 19 €/mes." },
+    locked: { title: "Mira las ofertas que encajan contigo", body: "Ofertas elegidas para tu perfil, con lo que dice cada anuncio sobre quién puede presentarse, y alertas por correo. Las ofertas siguen abiertas en el sitio; Pro elige las que encajan contigo y te dice si puedes presentarte.", cta: "Probar 7 días gratis", note: "Sin tarjeta. Ves el precio antes de pagar nada." },
     v2: {
       count: "{n} ofertas",
       countOne: "1 oferta",

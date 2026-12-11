@@ -4,7 +4,7 @@ import type { CvDoc } from "@/lib/cv/render";
 import { CV_DOC_LIMITS as CL } from "@/lib/cv/cv-limits";
 import { CHANGES_MAX, cvChangeSchema, runnerCvAiResultSchema, KNOWN_TOOLS, TECH_SHAPE, validateCvAiResult, type CvAiIssue, type CvChange } from "@/lib/app/cv-ai/core";
 import { CURATED_TOOLS, foldText, LEADERSHIP_WORDS, normalizeFacts, PRAISE_WORDS, wordsIn } from "@/lib/app/cv-ai/create-facts";
-import { stringsIn } from "@/lib/cv/pii";
+import { redactPIIWithKinds, stringsIn, type PiiKind } from "@/lib/cv/pii";
 import { unsupportedCredentialsAndSeniority, unsupportedLanguages, unsupportedLeadership } from "@/lib/app/cv-ai/claims";
 import { softFactFlags, unsupportedFacts, type FactFlag } from "@/lib/app/cv-ai/fact-mentions";
 
@@ -146,6 +146,15 @@ export const messageLocaleOf = (raw: string | null | undefined): MessageLocale |
 };
 
 /** What the model returns (structured output). Bounded so a bad answer cannot flood the database. */
+/**
+ * How a gap is asked and answered (funnel audit 2026-12-11): `experience` = "have you used it, and where" (the old and default
+ * kind); `yesno` = a plain fact about the person (based in the US?); `availability` = willing or able to (travel, start date),
+ * which is not something already done; `link` = the person gives a public link (portfolio). Older preparations have no kind.
+ */
+export const GAP_KINDS = ["experience", "yesno", "availability", "link"] as const;
+export type GapKind = (typeof GAP_KINDS)[number];
+export const gapKindOf = (k: unknown): GapKind => (typeof k === "string" && (GAP_KINDS as readonly string[]).includes(k) ? (k as GapKind) : "experience");
+
 export const jobPrepOutputSchema = z.object({
   // F0.2 · the SAME limits as the CV document the answer becomes (CV_DOC_LIMITS): headline 120, summary 600. They were 160 and 900
   // here, so a longer headline or summary passed this schema and then failed the CV document schema as an unexplained "schema".
@@ -160,7 +169,7 @@ export const jobPrepOutputSchema = z.object({
    * APP-556 (A3) · what the role asks for and the CV does not show, with the question to ask the person ("A vaga pede SQL e o
    * teu CV não mostra. Tens?"). Never added to the CV by the model: it enters only after the person confirms (APP-557).
    */
-  gaps: z.array(z.object({ requirement: z.string().max(120), why: z.string().max(240), question: z.string().max(240) })).max(8).optional(),
+  gaps: z.array(z.object({ requirement: z.string().max(120), why: z.string().max(240), question: z.string().max(240), kind: z.enum(GAP_KINDS).optional() })).max(8).optional(),
   /**
    * 02/12 · every wording change of the tailored CV with its reason (same contract as REVIEW): `before` is text from the
    * person's CV, `after` the new text, `why` the reason in messageLanguage, so the UI shows real reasons. Optional for
@@ -179,7 +188,7 @@ export const jobPrepApiSchema = z.object({
   bullets: z.array(z.array(z.string())),
   message: z.string(),
   notes: z.array(z.string()),
-  gaps: z.array(z.object({ requirement: z.string(), why: z.string(), question: z.string() })),
+  gaps: z.array(z.object({ requirement: z.string(), why: z.string(), question: z.string(), kind: z.enum(GAP_KINDS) })),
   changes: z.array(z.object({ field: z.enum(["headline", "summary", "skills", "bullet"]), role: z.number().int(), bullet: z.number().int(), before: z.string(), after: z.string(), why: z.string() })),
   injectionSuspected: z.boolean(),
 });
@@ -228,7 +237,7 @@ export function unsupportedClaims(text: string, cvAndFacts: string, jobText: str
 }
 
 /** APP-557 (A3) · a fact the person confirmed for one gap ("Sim" + where they used it). */
-export type GapFact = { requirement: string; where: string };
+export type GapFact = { requirement: string; where: string; kind?: GapKind };
 /** APP-557 QA M2 · a gap answer that carries instructions is never a fact (same check as every other input). */
 export const gapFactProblem = (f: GapFact): "injection" | null => (INJECTION_RE.test(normalizeFacts(`${f.requirement}\n${f.where}`)) ? "injection" : null);
 /**
@@ -242,6 +251,7 @@ export function factsSource(facts: string | GapFact[] | undefined): string {
   return facts
     .filter((f) => !gapFactProblem(f))
     .map((f) => {
+      if (!f.where.trim()) return `${f.requirement}.`; // yes/no and availability: the person confirmed it, nothing more to say
       const req = foldText(f.requirement);
       const tools = [...f.where.matchAll(TECH_SHAPE), ...f.where.matchAll(KNOWN_TOOLS)].map((m) => m[0]);
       let where = f.where;
@@ -373,7 +383,7 @@ export function validateJobPrep(
   const flags = softFactFlags([message, ...changes.map((c) => c.why)].join("\n"), knownForNames, opts.allowNames, { message: true });
   // Round 8 (RF-I2) · the "hard" switch rejects every name still to confirm (organisations and names alike).
   if (opts.softFlags !== "soft" && flags.length) return { ok: false, issues: ["message_new_name"], injection };
-  return { ok: true, cv: review.ok ? { ...review.cv, links: source.links } : cv, message, notes: out.notes, gaps, changes, flags, injection };
+  return { ok: true, cv: review.ok ? { ...review.cv, links: [...new Set([...(source.links ?? []), ...linkFacts(opts.facts)])].slice(0, 6) } : cv, message, notes: out.notes, gaps, changes, flags, injection };
 }
 
 /** Rules the executor (Claude routine today, API worker later) follows. The server checks the blocking ones again. */
@@ -388,8 +398,8 @@ export const JOB_PREP_RULES = [
   "notes: at most 6 short, practical tips about gaps between the CV and the ad. Never promise results.",
   "mode \"message\" (APP-552): the person applies with their CV as it is. Return headline, summary, skills and bullets unchanged from the CV; only the message and notes matter.",
   "mode \"letter\" (APP-556): a full cover letter of 3 to 4 short paragraphs in messageLanguage, in `message`; the CV fields come back unchanged. Same facts-only rules as the message.",
-  "gaps (APP-556): requirements of the ad the CV does not show, at most 8, the most important first, each with why it is missing and one short question to ask the person. Never add a gap to the CV.",
-  "confirmed (APP-557): facts the person confirmed for earlier gaps, each with where they used it. You may use them in the CV (bullets of that role, skills, summary) and in the message, worded only as the person said; never extend them.",
+  "gaps (APP-556): requirements of the ad the CV does not show, at most 8, the most important first, each with why it is missing and one short question to ask the person. Never add a gap to the CV. Write requirement, why and question in uiLanguage (the app language), even when the ad is in another language. Give each gap a kind: \"experience\" = the person may have done it (tools, skills, tasks: \"have you used X, and where?\"); \"yesno\" = a plain fact about the person (lives in a country, holds a licence, can work in a place), asked as a yes/no question; \"availability\" = willing or able to do something (travel, shifts, a start date, relocating), phrased \"are you available to\", never as something already done; \"link\" = the ad asks for something shown by a public link (portfolio, GitHub, a work sample), asked as \"do you have one, and what is the link?\".",
+  "confirmed (APP-557): facts the person confirmed for earlier gaps, each with its kind. experience: where they used it; use it in the CV (bullets of that role, skills, summary) and in the message, worded only as the person said. yesno and availability: the person confirmed the fact or the availability and nothing more; state it only where it helps (summary or message), as availability or a fact, never as experience, never with a number or place they did not give. link: the code adds the link to the CV; do not write the link in the text. Never extend any of them.",
   "Language (APP-557): docLanguage and messageLanguage are the language the person chose. When docLanguage differs from the CV's language, write headline, summary, skills and bullets in docLanguage, keeping the same skills and the same number of bullets per role; employers, titles, dates and schools stay as they are.",
   "changes (mode \"full\"): every wording change of the CV, at most 25, the most useful first: field (headline, summary, skills or bullet; for a bullet also role and bullet, the indexes in cv.experience), before = the exact original text from the CV, after = the new text, why = one short reason in messageLanguage tied to the ad. An empty list in the other modes.",
 ];
@@ -410,5 +420,29 @@ export function cleanGapAnswers(raw: unknown, gaps: { requirement: string }[]): 
   }
   return [...out.values()];
 }
-/** The confirmed facts a new run may use: only "Sim" answers with where they used it. */
-export const confirmedFacts = (answers: GapAnswer[]) => answers.filter((a) => a.has && a.where).map((a) => ({ requirement: a.requirement, where: a.where }));
+/**
+ * The confirmed facts a new run may use. An experience "Sim" counts only with where it was used; a yes/no or availability "Sim"
+ * is a fact on its own; a link needs the link. `gaps` gives each answer's kind (without it every answer is an experience).
+ */
+export function confirmedFacts(answers: GapAnswer[], gaps?: { requirement: string; kind?: unknown }[]): GapFact[] {
+  const kindOf = new Map((gaps ?? []).map((g) => [g.requirement, gapKindOf(g.kind)]));
+  return answers
+    .filter((a) => a.has)
+    .map((a) => ({ requirement: a.requirement, where: a.where, kind: kindOf.get(a.requirement) ?? ("experience" as GapKind) }))
+    .filter((f) => f.kind === "yesno" || f.kind === "availability" || !!f.where);
+}
+
+/** Public http(s) links among the confirmed facts (kind "link"): added to the CV's links by the code, never written by the model. */
+export const linkFacts = (facts: string | GapFact[] | undefined): string[] =>
+  typeof facts === "string" || !facts
+    ? []
+    : [...new Set(facts.filter((f) => f.kind === "link").map((f) => f.where.trim()).filter((w) => /^https?:\/\/[^\s]{3,190}$/i.test(w)))].slice(0, 3);
+
+/**
+ * "Where I used it" is free text that may go to the AI, so contact data is refused. A link gap is the exception: its answer is a
+ * public link, so a link or a profile URL is fine there (also when it carries the person's own name); an e-mail, phone or address never is.
+ */
+export function gapPii(where: string, kind: GapKind, names: (string | null | undefined)[]): PiiKind | null {
+  const allowed: PiiKind[] = kind === "link" ? ["link", "profile", "name"] : [];
+  return redactPIIWithKinds(where, { names: kind === "link" ? [] : names, mode: "tag" }).kinds.find((k) => !allowed.includes(k)) ?? null;
+}

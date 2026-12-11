@@ -52,6 +52,10 @@ type C = {
     /** QA M2: the answer reads like instructions, not where the person used it. */
     injection: string;
     answerName: string;
+    /** Shown instead of the "generate again" button when the week's preparations are used up. */
+    noCredits: { title: string; body: string; buy: string; pro: string; trial: string; error: string };
+    /** Kinds that are not "have you done it, and where": a plain fact, an availability, a link. */
+    kinds: Partial<Record<"yesno" | "availability" | "link", { yes?: string; no?: string; where?: string; wherePlaceholder?: string; whereNeeded?: string; answerName?: string }>>;
     saved: string;
     regen: string;
     regenNone: string;
@@ -170,7 +174,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
     },
     gaps: {
       title: "O que a vaga pede e o teu CV não mostra",
-      hint: "Só entra no CV o que confirmares, com onde o usaste.",
+      hint: "Só usamos o que confirmares. Nada muda no teu CV até gerares de novo.",
       ask: "A vaga pede {req} e o teu CV não mostra. Tens?",
       yes: "Sim, onde usei",
       no: "Não",
@@ -179,9 +183,15 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       whereNeeded: "Escreve onde usaste.",
       injection: "Esta resposta parece uma instrução, não onde o usaste. Escreve só onde o usaste.",
       answerName: "Tens esta experiência?",
+      noCredits: { title: "Já usaste as preparações desta semana", body: "Voltam na segunda-feira. Para gerar de novo já, escolhe:", buy: "{qty} preparações · {price}", pro: "Ver o SOJI Pro", trial: "Começar 7 dias grátis", error: "Não conseguimos abrir o pagamento. Tenta outra vez." },
+      kinds: {
+        yesno: { yes: "Sim", no: "Não", answerName: "Resposta" },
+        availability: { yes: "Sim, estou disponível", no: "Não", answerName: "Disponibilidade" },
+        link: { yes: "Sim, tenho", no: "Não tenho", where: "Link", wherePlaceholder: "https://o-teu-portfolio.com", whereNeeded: "Cola um link que comece por https://.", answerName: "Tens um link?" },
+      },
       saved: "Resposta guardada",
       regen: "Gerar de novo com isto",
-      regenNone: "Responde «Sim, onde usei» a pelo menos uma para gerar de novo.",
+      regenNone: "Responde «Sim» a pelo menos uma para gerar de novo.",
       regenBody: "Fazemos um CV e uma mensagem novos para esta vaga com o que confirmaste. A versão atual fica guardada.",
       regenOk: "Gerar (1 preparação)",
       used: "Gerado com o que confirmaste: {list}",
@@ -314,7 +324,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
     },
     gaps: {
       title: "What the role asks for and your CV does not show",
-      hint: "Only what you confirm, with where you used it, goes into the CV.",
+      hint: "We only use what you confirm. Nothing in your CV changes until you generate again.",
       ask: "The role asks for {req} and your CV does not show it. Do you have it?",
       yes: "Yes, where I used it",
       no: "No",
@@ -323,9 +333,15 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       whereNeeded: "Write where you used it.",
       injection: "This answer reads like an instruction, not where you used it. Write only where you used it.",
       answerName: "Do you have this experience?",
+      noCredits: { title: "You used this week's preparations", body: "They come back on Monday. To generate again now, choose:", buy: "{qty} preparations · {price}", pro: "See SOJI Pro", trial: "Start 7 days free", error: "We could not open the payment page. Try again." },
+      kinds: {
+        yesno: { yes: "Yes", no: "No", answerName: "Answer" },
+        availability: { yes: "Yes, I am available", no: "No", answerName: "Availability" },
+        link: { yes: "Yes, I have one", no: "I do not", where: "Link", wherePlaceholder: "https://your-portfolio.com", whereNeeded: "Paste a link that starts with https://.", answerName: "Do you have a link?" },
+      },
       saved: "Answer saved",
       regen: "Generate again with this",
-      regenNone: "Answer “Yes, where I used it” to at least one to generate again.",
+      regenNone: "Answer “Yes” to at least one to generate again.",
       regenBody: "We make a new CV and message for this role with what you confirmed. The current version stays saved.",
       regenOk: "Generate (1 preparation)",
       used: "Generated with what you confirmed: {list}",
@@ -458,7 +474,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
     },
     gaps: {
       title: "Lo que pide la oferta y tu CV no muestra",
-      hint: "Solo entra en el CV lo que confirmes, con dónde lo usaste.",
+      hint: "Solo usamos lo que confirmes. Nada cambia en tu CV hasta que generes de nuevo.",
       ask: "La oferta pide {req} y tu CV no lo muestra. ¿Lo tienes?",
       yes: "Sí, dónde lo usé",
       no: "No",
@@ -467,9 +483,15 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       whereNeeded: "Escribe dónde lo usaste.",
       injection: "Esta respuesta parece una instrucción, no dónde lo usaste. Escribe solo dónde lo usaste.",
       answerName: "¿Tienes esta experiencia?",
+      noCredits: { title: "Ya usaste las preparaciones de esta semana", body: "Vuelven el lunes. Para generar de nuevo ya, elige:", buy: "{qty} preparaciones · {price}", pro: "Ver SOJI Pro", trial: "Empezar 7 días gratis", error: "No pudimos abrir el pago. Inténtalo de nuevo." },
+      kinds: {
+        yesno: { yes: "Sí", no: "No", answerName: "Respuesta" },
+        availability: { yes: "Sí, estoy disponible", no: "No", answerName: "Disponibilidad" },
+        link: { yes: "Sí, tengo", no: "No tengo", where: "Enlace", wherePlaceholder: "https://tu-portfolio.com", whereNeeded: "Pega un enlace que empiece por https://.", answerName: "¿Tienes un enlace?" },
+      },
       saved: "Respuesta guardada",
       regen: "Generar de nuevo con esto",
-      regenNone: "Responde «Sí, dónde lo usé» al menos a una para generar de nuevo.",
+      regenNone: "Responde «Sí» al menos a una para generar de nuevo.",
       regenBody: "Hacemos un CV y un mensaje nuevos para esta oferta con lo que confirmaste. La versión actual queda guardada.",
       regenOk: "Generar (1 preparación)",
       used: "Generado con lo que confirmaste: {list}",

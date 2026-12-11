@@ -128,7 +128,7 @@ export function ApplyDialog(props: ApplyDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent wide={shown === "review"}>
         <DialogHeader>
           <DialogTitle ref={titleRef}>{shown === "review" ? t.review.title : shown === "progress" ? t.progress.title : t.dialog.title}</DialogTitle>
           <DialogDescription>
@@ -292,7 +292,7 @@ function ChooseStep(
                 : undefined;
   // APP-559 (A8): the free week shows "1 preparação incluída no teste" while it is unused; otherwise the shared pool.
   const pool = p.prep?.usage.trial ? (p.prep.usage.left > 0 ? ui.trial.included : "") : p.quotaText;
-  const aiDesc = [t.choose.aiDesc, aiUsable(ai) && !ready && !noCv ? pool : ""].filter(Boolean).join(" ");
+  const aiDesc = [t.choose.aiDesc, ai === "trial" && !ready ? t.choose.trialNote : "", aiUsable(ai) && !ready && !noCv ? pool : ""].filter(Boolean).join(" ");
   const options = [
     ...(ai === "off" && !ready
       ? []
@@ -339,8 +339,8 @@ function ChooseStep(
       <p id={questionId} className="v2-label">
         {t.choose.question}
       </p>
-      <ChoiceList type="single" labelledBy={questionId} label={t.choose.question} options={options} value={choice} onChange={(v) => (v === "ai" && ai === "trial" ? p.onUpgrade() : p.setChoice(v as "ai" | "existing"))} />
-      {(ai === "trial" || ai === "pro" || trialUsed) && (
+      <ChoiceList type="single" labelledBy={questionId} label={t.choose.question} options={options} value={choice} onChange={(v) => p.setChoice(v as "ai" | "existing")} />
+      {((ai === "trial" && choice !== "ai") || ai === "pro" || trialUsed) && (
         <Button variant="link" className="self-start" onClick={p.onUpgrade}>
           <Sparkles aria-hidden /> {ai === "trial" ? t.choose.trialCta : trialUsed ? ui.trial.cta : t.choose.proCta}
         </Button>
@@ -405,6 +405,10 @@ function ChooseStep(
         {choice === "ai" ? (
           ready ? (
             <Button onClick={p.onReviewPrep}>{t.choose.next}</Button>
+          ) : ai === "trial" ? (
+            <Button onClick={p.onUpgrade}>
+              <Sparkles aria-hidden /> {t.choose.trialCta}
+            </Button>
           ) : (
             <Button
               loading={pending}

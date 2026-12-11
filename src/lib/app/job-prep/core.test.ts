@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanGapAnswers, confirmedFacts, schemaProblemReasons, jobPrepAllowance, spendsExtra, mergeJobPrep, validateJobPrep, JOB_PREPS_PER_WEEK, TRIAL_JOB_PREPS } from "./core";
+import { cleanGapAnswers, confirmedFacts, factsSource, gapPii, linkFacts, schemaProblemReasons, jobPrepAllowance, spendsExtra, mergeJobPrep, validateJobPrep, JOB_PREPS_PER_WEEK, TRIAL_JOB_PREPS } from "./core";
 import type { CvDoc } from "@/lib/cv/render";
 
 const source: CvDoc = {
@@ -126,7 +126,34 @@ describe("APP-557 · gaps, confirmed facts and language", () => {
       { requirement: "SQL", has: true, where: "Weekly reports at Acme" },
       { requirement: "Jira", has: false, where: "" },
     ]);
-    expect(confirmedFacts(a)).toEqual([{ requirement: "SQL", where: "Weekly reports at Acme" }]);
+    expect(confirmedFacts(a)).toEqual([{ requirement: "SQL", where: "Weekly reports at Acme", kind: "experience" }]);
+  });
+  it("gap kinds: a plain yes or an availability is a fact without 'where'; a link needs the link; experience still needs where", () => {
+    const gaps = [
+      { requirement: "US location", kind: "yesno" },
+      { requirement: "20 days of travel", kind: "availability" },
+      { requirement: "Portfolio", kind: "link" },
+      { requirement: "Figma", kind: "experience" },
+      { requirement: "Old gap" },
+    ];
+    const a = [
+      { requirement: "US location", has: true, where: "" },
+      { requirement: "20 days of travel", has: true, where: "" },
+      { requirement: "Portfolio", has: true, where: "" },
+      { requirement: "Figma", has: true, where: "" },
+      { requirement: "Old gap", has: true, where: "" },
+    ];
+    expect(confirmedFacts(a, gaps).map((f) => f.requirement)).toEqual(["US location", "20 days of travel"]);
+    const withLink = a.map((x) => (x.requirement === "Portfolio" ? { ...x, where: "https://me.example.com/work" } : x));
+    expect(confirmedFacts(withLink, gaps).map((f) => f.requirement)).toContain("Portfolio");
+    expect(linkFacts(confirmedFacts(withLink, gaps))).toEqual(["https://me.example.com/work"]);
+    expect(factsSource([{ requirement: "20 days of travel", where: "", kind: "availability" }])).toBe("20 days of travel.");
+  });
+  it("gapPii: a link answer may carry a public link (even with the owner's name); contact data never passes", () => {
+    expect(gapPii("https://pedroserra-portfolio.framer.website/", "link", ["Pedro Serra"])).toBeNull();
+    expect(gapPii("https://pedroserra-portfolio.framer.website/ and me@mail.com", "link", ["Pedro Serra"])).toBe("email");
+    expect(gapPii("call +351 912 345 678", "link", [])).not.toBeNull();
+    expect(gapPii("https://me.example.com", "experience", [])).not.toBeNull();
   });
   it("a confirmed fact may enter the CV (skill and number); without it the same answer is rejected", () => {
     const withJira = { ...good, skills: [...good.skills, "Jira"], bullets: [["Tested 40 workbooks a month for accuracy", "Tracked 25 defects a week in Jira"]] };
@@ -419,5 +446,11 @@ describe("F0.2 · schema failures name the field and the rule, and the limits ma
   it("a change quoting a field over the new bound still names the field", () => {
     const v = validateJobPrep({ ...good, changes: [{ field: "summary", before: "x".repeat(901), after: "ok", why: "r" }] }, source, job);
     expect(!v.ok && v.problems).toEqual(["changes[0].before:too_big<=900"]);
+  });
+  it("validateJobPrep adds a confirmed portfolio link to the CV's links (the code does it, not the model)", () => {
+    const facts = [{ requirement: "Portfolio", where: "https://me.example.com/work", kind: "link" as const }];
+    const v = validateJobPrep(good, source, job, { facts });
+    expect(v.ok).toBe(true);
+    if (v.ok) expect(v.cv.links).toEqual(["https://me.example.com/work"]);
   });
 });

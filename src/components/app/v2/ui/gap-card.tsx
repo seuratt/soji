@@ -4,6 +4,7 @@ import * as React from "react";
 import { Segmented } from "./segmented";
 import { Field, Input } from "./field";
 import { cn } from "@/lib/utils";
+import type { GapKind } from "@/lib/app/job-prep/core";
 
 /**
  * GapCard (APP-557, A3): one thing the role asks for that the CV does not show — "A vaga pede SQL e o teu CV não mostra.
@@ -13,12 +14,17 @@ import { cn } from "@/lib/utils";
 export type GapValue = { has: boolean | null; where: string };
 /** `answerName`: the radio group's own short name (QA R2-M2: the question is the group's name, read once). */
 export type GapCardLabels = { yes: string; no: string; where: string; wherePlaceholder: string; whereNeeded: string; answerName: string };
+/** What differs for the kinds that are not "have you done it, and where": a plain fact, an availability, a link. */
+export type GapKindLabels = Partial<Pick<GapCardLabels, "yes" | "no" | "where" | "wherePlaceholder" | "whereNeeded" | "answerName">>;
+const isLink = (v: string) => /^https?:\/\/[^\s]{3,190}$/i.test(v.trim());
 
 export function GapCard({
   question,
   why,
+  kind = "experience",
+  kindLabels,
   value,
-  labels,
+  labels: baseLabels,
   onChange,
   onCommit,
   error,
@@ -26,6 +32,9 @@ export function GapCard({
 }: {
   question: string;
   why?: string;
+  /** How it is asked: only "experience" and "link" ask for text after "Sim". */
+  kind?: GapKind;
+  kindLabels?: Partial<Record<GapKind, GapKindLabels>>;
   value: GapValue;
   labels: GapCardLabels;
   onChange: (v: GapValue) => void;
@@ -34,9 +43,11 @@ export function GapCard({
   error?: string;
   className?: string;
 }) {
+  const labels: GapCardLabels = { ...baseLabels, ...(kindLabels?.[kind] ?? {}) };
+  const asksText = kind === "experience" || kind === "link";
   const qid = React.useId();
   const [touched, setTouched] = React.useState(false);
-  const needs = value.has === true && touched && !value.where.trim();
+  const needs = value.has === true && touched && asksText && (kind === "link" ? !isLink(value.where) : !value.where.trim());
   return (
     <div className={cn("v2-gap-card", className)} role="group" aria-labelledby={qid} data-slot="v2-gap-card">
       <p id={qid} className="v2-label">
@@ -48,16 +59,16 @@ export function GapCard({
         ariaLabel={labels.answerName}
         value={value.has === true ? "yes" : value.has === false ? "no" : ("" as "yes")}
         onChange={(v) => {
-          const next = { has: v === "yes", where: v === "yes" ? value.where : "" };
+          const next = { has: v === "yes", where: v === "yes" && asksText ? value.where : "" };
           onChange(next);
-          if (v === "no") onCommit(next);
+          if (v === "no" || !asksText) onCommit(next);
         }}
         options={[
           { value: "yes", label: labels.yes },
           { value: "no", label: labels.no },
         ]}
       />
-      {value.has === true && (
+      {value.has === true && asksText && (
         <Field label={labels.where} error={error ?? (needs ? labels.whereNeeded : undefined)}>
           <Input
             maxLength={300}
@@ -66,7 +77,7 @@ export function GapCard({
             onChange={(e) => onChange({ has: true, where: e.target.value })}
             onBlur={() => {
               setTouched(true);
-              if (value.where.trim()) onCommit(value);
+              if (kind === "link" ? isLink(value.where) : value.where.trim()) onCommit(value);
             }}
           />
         </Field>

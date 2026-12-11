@@ -85,6 +85,8 @@ type W = {
     countMany: string;
     countNone: string;
     noRoles: string;
+    failed: string;
+    retry: string;
     loading: string;
     /** "{first}" = firstOne / firstMany ("Aqui tens as {n} primeiras"), from the number of jobs shown. */
     bodyPaid: string;
@@ -197,6 +199,8 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
       countMany: "{n} open jobs fit your profile",
       countNone: "No open job fits your profile right now",
       noRoles: "Pick at least one role so we can find jobs for you.",
+      failed: "We could not count your jobs just now.",
+      retry: "Try again",
       loading: "Looking for jobs that fit…",
       bodyPaid: "Counted now from the open jobs on SOJI. {first}",
       firstOne: "Here is the first one.",
@@ -222,7 +226,7 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
     },
     continue: "Continue",
     skip: "Skip",
-    finish: "Go to Today",
+    finish: "See my jobs",
     error: "Could not save. Try again.",
     summary: { searchGroup: "Goals and roles", seniority: "Level", education: "Education", situation: "Situation", searching: "Looking for", skills: "Skills", pay: "Minimum pay", undisclosed: "Prefer not to say", notice: "Notice period", schedules: "Schedules", schedulesNone: "None of these", companySizes: "Company", inclusive: "Inclusive employers", goal: "Goal", start: "Start", experience: "Experience", equipment: "Equipment", none: "Not answered", review: "Review answers", equipNone: "None of these", goals: "Goals", main: "main", workTypes: "Kinds of work", titles: "Roles", sectorsSeek: "Sectors I like", sectorsAvoid: "Sectors to avoid", workplaces: "Workplace", remoteScope: "Remote roles open to", tz: "Time zone", cities: "Cities", nationalities: "Nationalities", workCountries: "Can work in", move: "Would move", visa: "Work visa", remoteAbroad: "Remote for companies abroad", yes: "Yes", no: "No", profession: "Profession", areas: "Other areas" },
     today: { extra: "Goal: extra income. A few good roles a week are enough.", stable: "Goal: a stable job. Keep several applications going.", first: "Goal: a first job. Look at roles that say no experience needed.", grow: "Goal: grow in your field. Favour roles a step above your current one.", switch: "Goal: a new field. Look at roles that train you.", return: "Goal: getting back to work. Start with flexible roles and a fresh CV.", abroad: "Goal: work in or for another country. Check visa notes on each role.", explore: "Exploring: save the roles you like to compare them later.", now: "You want to start now: apply to the open jobs that fit you this week." },
@@ -301,6 +305,8 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
       countMany: "{n} vagas abertas encaixam no teu perfil",
       countNone: "Nenhuma vaga aberta encaixa no teu perfil neste momento",
       noRoles: "Escolhe pelo menos uma função para encontrarmos vagas para ti.",
+      failed: "Não conseguimos contar as tuas vagas agora.",
+      retry: "Tentar outra vez",
       loading: "A procurar vagas que encaixam…",
       bodyPaid: "Contadas agora nas vagas abertas da SOJI. {first}",
       firstOne: "Aqui tens a primeira.",
@@ -326,7 +332,7 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
     },
     continue: "Continuar",
     skip: "Saltar",
-    finish: "Ir para Hoje",
+    finish: "Ver as minhas vagas",
     error: "Não foi possível guardar. Tenta outra vez.",
     summary: { searchGroup: "Objetivos e funções", seniority: "Nível", education: "Formação", situation: "Situação", searching: "À procura há", skills: "Competências", pay: "Remuneração mínima", undisclosed: "Prefiro não dizer", notice: "Aviso prévio", schedules: "Horários", schedulesNone: "Nenhum destes", companySizes: "Empresa", inclusive: "Empresas inclusivas", goal: "Objetivo", start: "Começar", experience: "Experiência", equipment: "Equipamento", none: "Sem resposta", review: "Rever respostas", equipNone: "Nenhum destes", goals: "Objetivos", main: "principal", workTypes: "Tipos de trabalho", titles: "Funções", sectorsSeek: "Setores de que gosto", sectorsAvoid: "Setores a evitar", workplaces: "Modalidade", remoteScope: "Vagas remotas abertas a", tz: "Fuso horário", cities: "Cidades", nationalities: "Nacionalidades", workCountries: "Podes trabalhar em", move: "Mudavas de país", visa: "Visto de trabalho", remoteAbroad: "Remoto para empresas de fora", yes: "Sim", no: "Não", profession: "Profissão", areas: "Outras áreas" },
     today: { extra: "Objetivo: rendimento extra. Algumas boas vagas por semana chegam.", stable: "Objetivo: um emprego estável. Mantém várias candidaturas a andar.", first: "Objetivo: primeiro emprego. Procura vagas que digam que não é preciso experiência.", grow: "Objetivo: crescer na tua área. Dá prioridade a vagas um passo acima da tua função.", switch: "Objetivo: área nova. Procura vagas que te dão formação.", return: "Objetivo: voltar ao trabalho. Começa por vagas flexíveis e um CV atualizado.", abroad: "Objetivo: trabalhar de/para outro país. Vê as notas de visto em cada vaga.", explore: "A explorar: guarda as vagas de que gostas para as comparar depois.", now: "Queres começar já: candidata-te esta semana às vagas abertas que te servem." },
@@ -405,6 +411,8 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
       countMany: "{n} vacantes abiertas encajan con tu perfil",
       countNone: "Ninguna vacante abierta encaja con tu perfil ahora mismo",
       noRoles: "Elige al menos un puesto para encontrar vacantes para ti.",
+      failed: "No hemos podido contar tus ofertas ahora.",
+      retry: "Intentar de nuevo",
       loading: "Buscando vacantes que encajan…",
       bodyPaid: "Contadas ahora en las vacantes abiertas de SOJI. {first}",
       firstOne: "Aquí tienes la primera.",
@@ -430,7 +438,7 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
     },
     continue: "Continuar",
     skip: "Saltar",
-    finish: "Ir a Hoy",
+    finish: "Ver mis ofertas",
     error: "No se pudo guardar. Inténtalo de nuevo.",
     summary: { searchGroup: "Objetivos y puestos", seniority: "Nivel", education: "Formación", situation: "Situación", searching: "Buscando desde hace", skills: "Competencias", pay: "Remuneración mínima", undisclosed: "Prefiero no decirlo", notice: "Preaviso", schedules: "Horarios", schedulesNone: "Ninguno de estos", companySizes: "Empresa", inclusive: "Empresas inclusivas", goal: "Objetivo", start: "Empezar", experience: "Experiencia", equipment: "Equipo", none: "Sin respuesta", review: "Revisar respuestas", equipNone: "Ninguno de estos", goals: "Objetivos", main: "principal", workTypes: "Tipos de trabajo", titles: "Puestos", sectorsSeek: "Sectores que me gustan", sectorsAvoid: "Sectores a evitar", workplaces: "Modalidad", remoteScope: "Vacantes remotas abiertas a", tz: "Huso horario", cities: "Ciudades", nationalities: "Nacionalidades", workCountries: "Puedes trabajar en", move: "Te mudarías", visa: "Visado de trabajo", remoteAbroad: "Remoto para empresas de fuera", yes: "Sí", no: "No", profession: "Profesión", areas: "Otras áreas" },
     today: { extra: "Objetivo: ingreso extra. Unas pocas buenas vacantes por semana bastan.", stable: "Objetivo: un empleo estable. Mantén varias candidaturas en marcha.", first: "Objetivo: primer empleo. Busca vacantes que digan que no hace falta experiencia.", grow: "Objetivo: crecer en tu área. Prioriza vacantes un paso por encima de tu puesto.", switch: "Objetivo: área nueva. Busca vacantes que te formen.", return: "Objetivo: volver a trabajar. Empieza por vacantes flexibles y un CV actualizado.", abroad: "Objetivo: trabajar en/para otro país. Mira las notas de visado en cada vacante.", explore: "Explorando: guarda las vacantes que te gusten para compararlas después.", now: "Quieres empezar ya: postúlate esta semana a las vacantes abiertas que te sirven." },

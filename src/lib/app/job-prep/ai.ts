@@ -33,6 +33,8 @@ export type JobPrepInput = {
   doc: CvDoc;
   docLanguage: string;
   messageLanguage: string;
+  /** The app language: gap questions are written in it. */
+  uiLanguage?: string;
   job: { title: string; company: string; text: string };
   note: string | null;
   /** APP-552: "message" = only the message (the CV fields come back unchanged). */
@@ -67,6 +69,7 @@ export async function callJobPrep(input: JobPrepInput): Promise<JobPrepCall> {
     mode: input.mode ?? "full",
     docLanguage: input.docLanguage,
     messageLanguage: input.messageLanguage,
+    uiLanguage: input.uiLanguage ?? input.messageLanguage,
     note: input.note,
     job: input.job,
     cv: { headline: input.doc.headline, summary: input.doc.summary, skills: input.doc.skills, experience: input.doc.experience, education: input.doc.education, languages: input.doc.languages, certifications: input.doc.certifications },

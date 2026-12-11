@@ -11,6 +11,8 @@ import { GapCard, type GapValue } from "@/components/app/v2/ui/gap-card";
 import { AiCostConfirm } from "@/components/app/v2/ui/ai-cost-confirm";
 import { toast } from "@/components/app/v2/ui/toast";
 import { confirmAiFlag, decideCvChange, prepareForJob, saveJobPrepGaps, saveJobPrepText } from "@/app/actions/app-job-prep";
+import { buyPack, prepPackOffers } from "@/app/actions/app-plus";
+import { useUpgrade } from "@/components/app/v2/trial/trial-dialog";
 import { FlagNote, FlaggedText, NotVerifiedLine } from "@/components/app/v2/ui/flag-note";
 import { splitFlagged, type FlagView } from "@/lib/app/ai/flags";
 import { AI_UI_COPY, fillAi } from "@/lib/app/copy-ai-ui";
@@ -183,7 +185,11 @@ export function PrepCvReview({
         if (!r.errors[changed]) toast.success(ui.gaps.saved);
       })
       .catch(() => undefined);
-  const confirmed = Object.entries(answers).filter(([req, v]) => v.has === true && v.where.trim() && !gapErrors[req]).length;
+  const kindOfGap = new Map(prep.gaps.map((g) => [g.requirement, g.kind]));
+  const confirmed = Object.entries(answers).filter(([req, v]) => {
+    const k = kindOfGap.get(req);
+    return v.has === true && (k === "yesno" || k === "availability" || v.where.trim()) && !gapErrors[req];
+  }).length;
   const [asking, setAsking] = React.useState(false);
   const shownConsent = useShownConsent(consentVersion);
   const consent = shownConsent.checked;
@@ -213,6 +219,8 @@ export function PrepCvReview({
               key={g.requirement}
               question={g.question || fillAi(ui.gaps.ask, { req: g.requirement })}
               why={g.why}
+              kind={g.kind}
+              kindLabels={ui.gaps.kinds}
               value={answers[g.requirement] ?? { has: null, where: "" }}
               labels={ui.gaps}
               error={gapErrors[g.requirement]}
@@ -224,7 +232,9 @@ export function PrepCvReview({
               }}
             />
           ))}
-          {asking ? (
+          {!paused && (usage?.left ?? 0) <= 0 ? (
+            <NoCredits ui={ui} showPro={usage?.trial ?? true} />
+          ) : asking ? (
             <AiCostConfirm
               title={ui.gaps.regen}
               body={
@@ -251,6 +261,60 @@ export function PrepCvReview({
           )}
         </section>
       )}
+    </div>
+  );
+}
+
+/**
+ * No preparations left this week (funnel audit 2026-12-11): instead of a dead button, the ways to go on now: a pack of
+ * preparations (when on sale) and SOJI Pro (the free week, or the plan page). Credits from a pack count at once.
+ */
+function NoCredits({ ui, showPro }: { ui: UI; /** On the free week (or unknown): SOJI Pro is a way forward. On a paid plan only the packs are. */ showPro: boolean }) {
+  const c = ui.gaps.noCredits;
+  const upgrade = useUpgrade();
+  const [offers, setOffers] = React.useState<{ id: "prep3" | "prep10"; qty: number; price: string }[]>([]);
+  const [busy, setBusy] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    let alive = true;
+    void prepPackOffers()
+      .then((r) => alive && setOffers(r.offers))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const buy = (id: string) => {
+    setBusy(id);
+    void buyPack(id)
+      .then((r) => {
+        if (r.ok && r.url) return void window.location.assign(r.url);
+        setBusy(null);
+        if (!r.ok && r.error === "not_paid") return upgrade.gate();
+        toast.error(c.error);
+      })
+      .catch(() => {
+        setBusy(null);
+        toast.error(c.error);
+      });
+  };
+  return (
+    <div className="v2-ai-cost" role="group" aria-label={c.title}>
+      <p className="v2-label inline-flex items-center gap-1.5">
+        <Sparkles className="size-4 shrink-0 text-v2-brand" aria-hidden /> {c.title}
+      </p>
+      <p className="v2-body">{c.body}</p>
+      <div className="flex flex-wrap gap-2">
+        {offers.map((o) => (
+          <Button key={o.id} variant="secondary" size="sm" loading={busy === o.id} onClick={() => buy(o.id)}>
+            {fillAi(c.buy, { qty: String(o.qty), price: o.price })}
+          </Button>
+        ))}
+        {showPro && (
+          <Button size="sm" onClick={() => upgrade.gate()}>
+            {upgrade.trialAvailable ? c.trial : c.pro}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

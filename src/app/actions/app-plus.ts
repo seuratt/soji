@@ -28,6 +28,25 @@ async function stripeCustomer(account: { id: string; email: string; name: string
   return { stripe, customer };
 }
 
+/** The AI-preparation packs on sale, with their price from Stripe. Empty until payments, the pack switch and the price ids are set. */
+export async function prepPackOffers(): Promise<{ offers: { id: "prep3" | "prep10"; qty: number; price: string }[] }> {
+  if (!(await appVisible())) return { offers: [] };
+  const { account } = await currentAccess();
+  const s = await getAppSettings();
+  if (!account || !s.billingEnabled || !s.packsEnabled) return { offers: [] };
+  const { getStripe } = await import("@/lib/cv/stripe");
+  const { formatMoney } = await import("@/lib/app/money");
+  const stripe = getStripe();
+  if (!stripe) return { offers: [] };
+  const out: { id: "prep3" | "prep10"; qty: number; price: string }[] = [];
+  for (const id of ["prep3", "prep10"] as const) {
+    const priceId = packPriceId(id);
+    const p = priceId ? await stripe.prices.retrieve(priceId).catch(() => null) : null;
+    if (p?.unit_amount != null) out.push({ id, qty: id === "prep3" ? 3 : 10, price: formatMoney(p.unit_amount, p.currency.toUpperCase(), account.locale ?? "pt") });
+  }
+  return { offers: out };
+}
+
 export async function buyPack(pack: string): Promise<R> {
   if (!(await appVisible())) return { ok: false, error: "signed_out" };
   const { account, ent } = await currentAccess();

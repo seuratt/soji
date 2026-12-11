@@ -9,6 +9,9 @@ export const PACKS = {
   interview5: { kind: "INTERVIEW", qty: 5, env: "STRIPE_PRICE_PACK_INTERVIEW5" },
   cv5: { kind: "CV_REVIEW", qty: 5, env: "STRIPE_PRICE_PACK_CV5" },
   human1: { kind: "HUMAN_REVIEW", qty: 1, env: "STRIPE_PRICE_PACK_HUMAN1" },
+  /** AI preparations (CV + message for a job), shared with the weekly pool: bought when the week's ones run out. */
+  prep3: { kind: "JOB_PREP", qty: 3, env: "STRIPE_PRICE_PACK_PREP3" },
+  prep10: { kind: "JOB_PREP", qty: 10, env: "STRIPE_PRICE_PACK_PREP10" },
 } as const;
 export type PackId = keyof typeof PACKS;
 /** "MATCH" stays readable for credits bought before the Market Match pack was withdrawn (Pedro, 2026-11-25). */
@@ -27,7 +30,7 @@ export async function plusCapacity(): Promise<number> {
 
 export async function creditBalance(accountId: string): Promise<Record<CreditKind, number>> {
   const rows = await appDb().proCredit.groupBy({ by: ["kind"], where: { accountId }, _sum: { qty: true } });
-  const out = { INTERVIEW: 0, CV_REVIEW: 0, MATCH: 0, HUMAN_REVIEW: 0 } as Record<CreditKind, number>;
+  const out = { INTERVIEW: 0, CV_REVIEW: 0, MATCH: 0, HUMAN_REVIEW: 0, JOB_PREP: 0 } as Record<CreditKind, number>;
   for (const r of rows) if (r.kind in out) out[r.kind as CreditKind] = Math.max(0, r._sum.qty ?? 0);
   return out;
 }

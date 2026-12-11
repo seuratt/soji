@@ -1,4 +1,5 @@
 import { appDb } from "@/lib/app/db";
+import { noticeAiFailed } from "@/lib/app/ai/failure-notice";
 
 /**
  * APP-558 · Lead decision 6 + QA I3: the BASE version a "Criar o meu CV" request keeps as its source is internal. It is
@@ -35,6 +36,8 @@ async function dropIfDead(accountId: string, versionId: string): Promise<number>
  * Any other kind, or a request that is not FAILED, is ignored. Never throws (a failure here must not break the queue).
  */
 export async function dropFailedCreateSource(requestId: string): Promise<void> {
+  // F0.2 · every CV AI request that turns FAILED passes through here: the person gets one bell notice and one e-mail.
+  await noticeAiFailed("CV_AI", requestId);
   try {
     const r = await appDb().aiCvRequest.findUnique({ where: { id: requestId }, select: { accountId: true, versionId: true, kind: true, status: true } });
     if (r?.kind === "CREATE" && r.status === "FAILED") await dropIfDead(r.accountId, r.versionId);

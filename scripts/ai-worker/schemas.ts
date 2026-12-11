@@ -113,6 +113,10 @@ export function toContract(kind: TaskKind, parsed: Record<string, unknown>, item
 
 /** Same bound as the server's jobPrepOutputSchema (`gaps` max 8). */
 export const GAPS_MAX = 8;
+/** Same bounds as the server contract (job-prep `jobPrepOutputSchema`). */
+export const NOTES_MAX = 6;
+export const NOTE_CHARS_MAX = 240;
+export const CHANGES_LIMIT = 25;
 /**
  * Codex tuning (07/12) · Codex path only: gpt-6.1-sol sometimes lists every requirement of a long ad as a gap (12–21),
  * and the server rejects the whole answer as `schema` (gaps max 8). Gaps are questions to the person, never CV text,
@@ -121,7 +125,15 @@ export const GAPS_MAX = 8;
  */
 export function codexNormalize(kind: TaskKind, json: Record<string, unknown>): Record<string, unknown> {
   if (kind !== "JOB_PREP" && kind !== "MESSAGE" && kind !== "LETTER") return json;
-  return Array.isArray(json.gaps) && json.gaps.length > GAPS_MAX ? { ...json, gaps: json.gaps.slice(0, GAPS_MAX) } : json;
+  let out = json;
+  if (Array.isArray(out.gaps) && out.gaps.length > GAPS_MAX) out = { ...out, gaps: out.gaps.slice(0, GAPS_MAX) };
+  // F0.2 · tips and the change list are explanations, never CV text: over the server's bounds (6 notes of 240 characters, 25
+  // changes) the extra ones are dropped, so a chatty answer is not thrown away whole. Nothing is shortened mid-sentence.
+  if (Array.isArray(out.notes) && (out.notes.length > NOTES_MAX || out.notes.some((n) => typeof n === "string" && n.length > NOTE_CHARS_MAX))) {
+    out = { ...out, notes: out.notes.filter((n) => typeof n !== "string" || n.length <= NOTE_CHARS_MAX).slice(0, NOTES_MAX) };
+  }
+  if (kind === "JOB_PREP" && Array.isArray(out.changes) && out.changes.length > CHANGES_LIMIT) out = { ...out, changes: out.changes.slice(0, CHANGES_LIMIT) };
+  return out;
 }
 
 /** Round 9 · the verifier's answer: every claim of the output the source does not support. */

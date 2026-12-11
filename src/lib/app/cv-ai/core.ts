@@ -71,12 +71,16 @@ export function docForAgent(doc: CvDoc, names: (string | null | undefined)[] = [
 export const redactionsIn = (value: unknown, names: (string | null | undefined)[] = []) => countPIIIn(value, { names });
 
 /** One wording change with its reason (REVIEW, LANGUAGE and, since 02/12, the job-tailored CV). Bounded. */
+/** Longest `before`/`after` of a change: it quotes a whole field (summary up to 600, a skills line, a bullet up to 300). */
+export const CHANGE_TEXT_MAX = 900;
 export const cvChangeSchema = z.object({
   field: z.enum(["headline", "summary", "skills", "bullet"]),
   role: z.number().int().min(0).max(11).optional(),
   bullet: z.number().int().min(0).max(7).optional(),
-  before: z.string().max(300),
-  after: z.string().max(300),
+  // F0.2 · `before` is the exact original text of the field and `after` its new text: a summary is up to 600 characters and
+  // the skills line longer, so 300 rejected every summary or skills change of a normal CV as an unexplained "schema".
+  before: z.string().max(CHANGE_TEXT_MAX),
+  after: z.string().max(CHANGE_TEXT_MAX),
   why: z.string().max(240),
 });
 export type CvChange = z.infer<typeof cvChangeSchema>;

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { INJECTION_RE, numbersIn, stripTimeExpressions } from "@/lib/cv/validate";
 import type { CvDoc } from "@/lib/cv/render";
-import { CHANGES_MAX, cvChangeSchema, KNOWN_TOOLS, TECH_SHAPE, validateCvAiResult, type CvAiIssue, type CvChange } from "@/lib/app/cv-ai/core";
+import { CV_DOC_LIMITS as CL } from "@/lib/cv/cv-limits";
+import { CHANGES_MAX, cvChangeSchema, runnerCvAiResultSchema, KNOWN_TOOLS, TECH_SHAPE, validateCvAiResult, type CvAiIssue, type CvChange } from "@/lib/app/cv-ai/core";
 import { CURATED_TOOLS, foldText, LEADERSHIP_WORDS, normalizeFacts, PRAISE_WORDS, wordsIn } from "@/lib/app/cv-ai/create-facts";
 import { stringsIn } from "@/lib/cv/pii";
 import { unsupportedCredentialsAndSeniority, unsupportedLanguages, unsupportedLeadership } from "@/lib/app/cv-ai/claims";
@@ -146,11 +147,13 @@ export const messageLocaleOf = (raw: string | null | undefined): MessageLocale |
 
 /** What the model returns (structured output). Bounded so a bad answer cannot flood the database. */
 export const jobPrepOutputSchema = z.object({
-  headline: z.string().max(160),
-  summary: z.string().max(900),
-  skills: z.array(z.string().max(60)).max(30),
+  // F0.2 · the SAME limits as the CV document the answer becomes (CV_DOC_LIMITS): headline 120, summary 600. They were 160 and 900
+  // here, so a longer headline or summary passed this schema and then failed the CV document schema as an unexplained "schema".
+  headline: z.string().max(CL.headline),
+  summary: z.string().max(CL.summary),
+  skills: z.array(z.string().max(CL.skillLength)).max(CL.skills),
   /** One list per role, same order as the source experience. */
-  bullets: z.array(z.array(z.string().max(300)).max(8)).max(12),
+  bullets: z.array(z.array(z.string().max(CL.bulletLength)).max(CL.bullets)).max(CL.roles),
   message: z.string().max(LETTER_MAX_CHARS),
   notes: z.array(z.string().max(240)).max(6),
   /**
@@ -191,6 +194,25 @@ export function mergeJobPrep(source: CvDoc, out: JobPrepOutput): CvDoc {
     experience: source.experience.map((e, i) => ({ ...e, bullets: out.bullets[i] ?? e.bullets })),
   };
 }
+
+/**
+ * F0.2 · WHICH field broke WHICH rule, never the text: "summary:too_big<=600", "changes[3].before:too_big<=300". Used in the stored
+ * error, the structured log and the reasons the worker shows the model on the next attempt.
+ */
+export function schemaProblems(error: z.ZodError, max = 8): string[] {
+  const path = (p: PropertyKey[]) => p.reduce<string>((a, k) => (typeof k === "number" ? `${a}[${k}]` : a ? `${a}.${String(k)}` : String(k)), "") || "$";
+  const one = (i: z.ZodIssue) => {
+    const lim = "maximum" in i ? `<=${String(i.maximum)}` : "minimum" in i ? `>=${String(i.minimum)}` : "";
+    return `${path(i.path)}:${i.code}${lim}`;
+  };
+  return [...new Set(error.issues.map(one))].slice(0, max);
+}
+/** The same, as a sentence for the model (field names and limits only). */
+export const schemaProblemReasons = (problems: string[]) =>
+  problems.map((p) => {
+    const m = /^(.*):too_big<=(\d+)$/.exec(p);
+    return m ? `${m[1]} is too long: at most ${m[2]} characters or items` : `${p.replace(":", " ")} does not match the required shape`;
+  });
 
 export type JobPrepIssue = CvAiIssue | "bullets_shape" | "message_empty" | "message_link" | "message_number" | "message_long" | "message_new_name" | "message_claim";
 
@@ -242,7 +264,7 @@ export function unknownNames(message: string, known: string, allow: string[] = [
 }
 export type JobPrepValidation =
   | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[]; changes: CvChange[]; flags: FactFlag[]; injection: boolean }
-  | { ok: false; issues: JobPrepIssue[]; injection: boolean };
+  | { ok: false; issues: JobPrepIssue[]; injection: boolean; /** F0.2 · field:rule of a schema failure (no text). */ problems?: string[] };
 
 const URL_RE = /https?:\/\/\S+|www\.\S+/i;
 /** R12 · TODO / TBD / XX / XXX only in CAPITALS and as whole words ("todo el día", "sobre todo", "todo o dia" are words). */
@@ -270,7 +292,7 @@ export function validateJobPrep(
   } = {},
 ): JobPrepValidation {
   const parsed = jobPrepOutputSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, issues: ["schema"], injection: false };
+  if (!parsed.success) return { ok: false, issues: ["schema"], injection: false, problems: schemaProblems(parsed.error) };
   const out = parsed.data;
   // Confirmed facts count as source text for the checks (numbers, skills, names), never as CV fields themselves.
   const facts = factsSource(opts.facts);
@@ -327,8 +349,13 @@ export function validateJobPrep(
   const fknown = foldText(knownForNames);
   if (changes.some((c) => wordsIn(foldText(c.why), [...LEADERSHIP_WORDS, ...PRAISE_WORDS]).some((w) => !fknown.includes(` ${w} `)))) issues.add("ownership");
   const review = validateCvAiResult({ cv: { ...cv, links: [] }, changes, notes: out.notes, injectionSuspected: out.injectionSuspected }, checkSource, opts.translate ? "LANGUAGE" : "REVIEW", { allowDrop: !opts.translate });
+  let problems: string[] | undefined;
   if (!review.ok) {
     review.issues.forEach((x) => issues.add(x));
+    if (review.issues.includes("schema")) {
+      const again = runnerCvAiResultSchema.safeParse({ cv: { ...cv, links: [] }, changes, notes: out.notes, injectionSuspected: out.injectionSuspected });
+      if (!again.success) problems = schemaProblems(again.error);
+    }
   }
   const message = out.message.trim();
   // Round 9 (owner decision B): injection is a monitoring signal; the fact checks are the guard.
@@ -340,7 +367,7 @@ export function validateJobPrep(
   if (numbersIn(stripTimeExpressions(message)).some((n) => !known.has(n))) issues.add("message_number");
   if (unknownNames(message, knownForNames, opts.allowNames).length) issues.add("message_new_name");
   if (unsupportedClaims(message, claimSource, jobText).length) issues.add("message_claim");
-  if (issues.size) return { ok: false, issues: [...issues], injection };
+  if (issues.size) return { ok: false, issues: [...issues], injection, ...(problems ? { problems } : {}) };
   // The check ran on the source + facts; the stored CV keeps the real source fields (links included).
   // Round 6 · SOFT flags (accepted; the person confirms them): unknown names in the message and the change reasons.
   const flags = softFactFlags([message, ...changes.map((c) => c.why)].join("\n"), knownForNames, opts.allowNames, { message: true });

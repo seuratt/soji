@@ -22,7 +22,7 @@ import { sendTransactional } from "@/lib/mail/transactional";
 import { absoluteUrl } from "@/lib/site";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
-import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, consentProviders, requestProviders, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
+import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, consentProviders, requestProviders, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, schemaProblemReasons, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, IN_APP_WORST_CALL_MS, jobPrepConfigured } from "./ai";
 import { extendLease, issueClaimToken, paidUsageInClaim } from "@/lib/app/ai/worker-ops";
 import { LETTER_MAX_CHARS, MESSAGE_MAX_CHARS, cleanGapAnswers, confirmedFacts, gapFactProblem, type GapAnswer } from "./core";
@@ -31,6 +31,7 @@ import { alertInjection, injectionSnippet, snippetHash } from "@/lib/app/ai/moni
 import { applyVerification, verifierIssues, verifierReasons, type VerifierInput } from "@/lib/app/ai/verifier";
 import { jobPrepVerifierInput } from "@/lib/app/ai/verifier-input";
 import { INJECTION_RE } from "@/lib/cv/validate";
+import { noticeAiFailed } from "@/lib/app/ai/failure-notice";
 import { aiPoolCounts, countedItemWeeks } from "@/lib/app/ai/quota";
 import { redactPII } from "@/lib/cv/pii";
 import { aiPaused, aiRequestsPaused, noteCodexWorker, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
@@ -275,7 +276,7 @@ type PrepRow = NonNullable<Awaited<ReturnType<ReturnType<typeof appDb>["jobPrep"
 
 /** Loads what the executor needs for one claimed row, or fails the row (plan gone, CV with contacts, role closed). */
 async function itemFor(row: PrepRow, now: Date, codexOn = false): Promise<{ item: JobPrepItem; source: CvDoc; jobText: string } | null> {
-  const fail = (error: string) => appDb().jobPrep.update({ where: { id: row.id }, data: { status: "FAILED", error, leaseUntil: null, finishedAt: new Date() } });
+  const fail = (error: string) => appDb().jobPrep.update({ where: { id: row.id }, data: { status: "FAILED", error, leaseUntil: null, finishedAt: new Date() } }).then(() => noticeAiFailed("JOB_PREP", row.id));
   const acc = await appDb().academyLearner.findUnique({ where: { id: row.accountId } });
   if (!acc || acc.deletedAt || !getEntitlement(acc, now).paid) return void (await fail("plan_changed")), null;
   // APP-552: nothing goes to the AI provider without the account's stored consent (withdrawn or unknown text → stops here).
@@ -336,6 +337,7 @@ export async function claimJobPreps(limit: number, now = new Date(), offer: Clai
           ? { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, retryAfter: freeRetryAfter(now, e.freeRetries ?? 0) }
           : what === "fail" ? { status: "FAILED", error: "lease expired too many times", leaseUntil: null, finishedAt: now } : { status: "QUEUED", attempts: { increment: 1 }, leaseUntil: null },
     });
+    if (what === "fail") await noticeAiFailed("JOB_PREP", e.id);
   }
   const want = Math.min(Math.max(limit, 1), 5);
   const out: JobPrepItem[] = [];
@@ -365,7 +367,7 @@ export async function claimJobPreps(limit: number, now = new Date(), offer: Clai
  * spending on the verifier. 409 when the item is not leased, 410 when its source is gone, 422 with the issues, or 200 with
  * the verifier's input.
  */
-export async function precheckJobPrepResult(id: string, raw: unknown): Promise<{ ok: boolean; status: number; issues?: string[]; verifierInput?: VerifierInput }> {
+export async function precheckJobPrepResult(id: string, raw: unknown): Promise<{ ok: boolean; status: number; issues?: string[]; reasons?: string[]; verifierInput?: VerifierInput }> {
   const row = await appDb().jobPrep.findUnique({ where: { id } });
   if (!row || row.status !== "RUNNING") return { ok: false, status: 409 };
   const acc = await appDb().academyLearner.findUnique({ where: { id: row.accountId } });
@@ -379,7 +381,7 @@ export async function precheckJobPrepResult(id: string, raw: unknown): Promise<{
   const allowNames = (acc.name ?? "").split(/\s+/).filter((p) => p.length >= 2);
   const { aiSoftFlagsMode } = await getAppSettings();
   const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER", allowNames, softFlags: aiSoftFlagsMode });
-  if (!v.ok) return { ok: false, status: 422, issues: v.issues };
+  if (!v.ok) return { ok: false, status: 422, issues: v.issues, ...(v.problems?.length ? { reasons: schemaProblemReasons(v.problems) } : {}) };
   const note = row.note ? redactPII(row.note, { names: [acc.name] }) || null : null;
   return { ok: true, status: 200, verifierInput: jobPrepVerifierInput(source, job.text, raw, messageOnly, note) };
 }
@@ -411,6 +413,7 @@ export async function storeJobPrepResult(
         ? { status: "FAILED", attempts: { increment: 1 }, leaseUntil: null, error: error.slice(0, 500), finishedAt: new Date(), ...tokens }
         : { status: "RUNNING", attempts: { increment: 1 }, leaseUntil: new Date(now.getTime() + 10 * 60_000), error: error.slice(0, 500), ...tokens },
     });
+    if (failed) await noticeAiFailed("JOB_PREP", id);
     return !failed;
   };
   const acc = await appDb().academyLearner.findUnique({ where: { id: row.accountId } });
@@ -433,8 +436,11 @@ export async function storeJobPrepResult(
   const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER", translate: !messageOnly && docLocale !== src.locale, facts: asConfirmed(row.confirmed), allowNames, softFlags: aiSoftFlagsMode });
   if (!v.ok) {
     // Round 9 (owner decision B): a suspected injection no longer rejects by itself; only the fact checks do.
-    const retry = await back(`invalid: ${v.issues.join(",")}`);
-    return { ok: false, status: 422, issues: v.issues, retry };
+    // F0.2 · a schema failure says WHICH field broke WHICH rule (no text): in the stored error, the log and the next attempt's reasons.
+    const detail = v.problems?.length ? ` [${v.problems.join(" ")}]` : "";
+    console.warn(JSON.stringify({ evt: "job_prep_rejected", id, kind: row.kind ?? "FULL", attempt: row.attempts + 1, issues: v.issues, problems: v.problems ?? [] }));
+    const retry = await back(`invalid: ${v.issues.join(",")}${detail}`);
+    return { ok: false, status: 422, issues: v.issues, retry, ...(v.problems?.length ? { reasons: schemaProblemReasons(v.problems) } : {}) };
   }
 
   // Round 9 (owner decision A) · the verifier's verdict: HARD categories reject (an attempt, with its reasons); "other" and
@@ -676,6 +682,7 @@ export async function failJobPrep(id: string, reason: string, mode: { retry: boo
     where: { id },
     data: { status: failed ? "FAILED" : "QUEUED", attempts: { increment: 1 }, leaseUntil: null, error: reason.slice(0, 500), ...(failed ? { finishedAt: now } : {}) },
   });
+  if (failed) await noticeAiFailed("JOB_PREP", id);
   return { ok: true, status: 200, state: failed ? "FAILED" : "QUEUED", retry: false };
 }
 

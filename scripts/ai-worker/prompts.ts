@@ -26,6 +26,8 @@ The server checks every answer with code. An answer that breaks a rule is thrown
 
 const JOB_PREP = `TASK: tailor this person's CV to ONE job and write a short intro message (mode "full").
 
+Hard length limits (the server rejects the whole answer when one is exceeded): headline at most 120 characters; summary at most 600 characters; at most 30 skills of at most 60 characters; at most 8 bullets per role, each at most 300 characters; message at most 1500 characters; at most 6 notes of at most 240 characters; every change's before and after at most 900 characters and why at most 240.
+
 CV (in docLanguage):
 - Rewrite the headline and summary for this role, using only facts from the CV.
 - Reword and reorder the bullets of each role so the most relevant come first. Return exactly one bullets list per role, in the same order as cv.experience. A bullet that has nothing to do with the role may be left out, but never add a bullet, and never leave a role that had bullets with none.

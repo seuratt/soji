@@ -599,3 +599,21 @@ describe("round 9 · Lead decision: ordinary-word employer is SOFT, the verifier
     expect(JSON.parse(JSON.stringify(verifyRequests[0])).output).toContain("Clínica Animal Lagos");
   });
 });
+
+import { codexNormalize as normalizeF02 } from "./schemas";
+describe("F0.2 codexNormalize bounds on explanations", () => {
+  it("keeps 6 notes of at most 240 characters and 25 changes, and touches nothing else", () => {
+    const notes = [...Array.from({ length: 8 }, (_, i) => `tip ${i}`), "x".repeat(300)];
+    const changes = Array.from({ length: 30 }, (_, i) => ({ field: "headline", before: `b${i}`, after: `a${i}`, why: "w" }));
+    const out = normalizeF02("JOB_PREP", { headline: "H", message: "M", notes, changes }) as { notes: string[]; changes: unknown[]; headline: string; message: string };
+    expect(out.notes).toHaveLength(6);
+    expect(out.notes.every((n) => n.length <= 240)).toBe(true);
+    expect(out.changes).toHaveLength(25);
+    expect([out.headline, out.message]).toEqual(["H", "M"]);
+  });
+  it("leaves a valid answer and other kinds exactly as they are", () => {
+    const ok = { notes: ["a"], message: "m" };
+    expect(normalizeF02("JOB_PREP", ok)).toBe(ok);
+    expect(normalizeF02("REVIEW", { notes: new Array(9).fill("x") }).notes).toHaveLength(9);
+  });
+});

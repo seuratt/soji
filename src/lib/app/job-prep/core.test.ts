@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanGapAnswers, confirmedFacts, jobPrepAllowance, spendsExtra, mergeJobPrep, validateJobPrep, JOB_PREPS_PER_WEEK, TRIAL_JOB_PREPS } from "./core";
+import { cleanGapAnswers, confirmedFacts, schemaProblemReasons, jobPrepAllowance, spendsExtra, mergeJobPrep, validateJobPrep, JOB_PREPS_PER_WEEK, TRIAL_JOB_PREPS } from "./core";
 import type { CvDoc } from "@/lib/cv/render";
 
 const source: CvDoc = {
@@ -381,5 +381,43 @@ describe("R7-I4 · ai_soft_flags_mode: hard by default", () => {
     expect(run()).toMatchObject({ ok: false, issues: ["message_new_name"] });
     expect(run("hard")).toMatchObject({ ok: false });
     expect(run("soft")).toMatchObject({ ok: true, flags: [{ text: "Zalando", reason: "unknown_org" }] });
+  });
+});
+
+describe("F0.2 · schema failures name the field and the rule, and the limits match the CV document", () => {
+  it("a summary longer than the CV document allows is refused up front with the field and the limit, never the text", () => {
+    const v = validateJobPrep({ ...good, summary: "Five years testing spreadsheets and reports. ".repeat(16) }, source, job);
+    expect(v.ok).toBe(false);
+    if (v.ok) return;
+    expect(v.issues).toEqual(["schema"]);
+    expect(v.problems).toEqual(["summary:too_big<=600"]);
+    expect(JSON.stringify(v.problems)).not.toContain("spreadsheets");
+    expect(schemaProblemReasons(v.problems!)).toEqual(["summary is too long: at most 600 characters or items"]);
+  });
+  it("a headline over 120 characters names the headline", () => {
+    const v = validateJobPrep({ ...good, headline: "QA analyst ".repeat(13) }, source, job);
+    expect(!v.ok && v.problems).toEqual(["headline:too_big<=120"]);
+  });
+  it("a missing field and a wrong type are named too", () => {
+    const { notes: _n, ...rest } = good;
+    const v = validateJobPrep({ ...rest, injectionSuspected: "no" }, source, job);
+    expect(!v.ok && v.problems).toEqual(expect.arrayContaining(["notes:invalid_type", "injectionSuspected:invalid_type"]));
+  });
+  it("accepts a normal summary change whose original text is longer than 300 characters (was rejected as 'schema')", () => {
+    const longSummary = "Five years testing spreadsheets and reports for finance teams, writing test plans and checking totals by hand. ".repeat(3).trim();
+    const src = { ...source, summary: longSummary } as CvDoc;
+    const after = "Five years testing spreadsheets and reports for finance teams, writing test plans and checking totals. ".repeat(3).trim();
+    const out = { ...good, summary: after, changes: [{ field: "summary", before: longSummary, after, why: "The ad asks for accuracy checks." }] };
+    expect(longSummary.length).toBeGreaterThan(300);
+    const v = validateJobPrep(out, src, job);
+    expect(v.ok).toBe(true);
+  });
+  it("still blocks an invented employer or number: the facts-locked checks are untouched", () => {
+    expect(validateJobPrep({ ...good, summary: "12 years testing spreadsheets and reports." }, source, job).ok).toBe(false);
+    expect(validateJobPrep({ ...good, skills: ["Excel", "Python"] }, source, job).ok).toBe(false);
+  });
+  it("a change quoting a field over the new bound still names the field", () => {
+    const v = validateJobPrep({ ...good, changes: [{ field: "summary", before: "x".repeat(901), after: "ok", why: "r" }] }, source, job);
+    expect(!v.ok && v.problems).toEqual(["changes[0].before:too_big<=900"]);
   });
 });

@@ -1,5 +1,6 @@
 import { isAppAdmissionsOpen } from "@/lib/app/settings";
 import { entrySlug } from "@/lib/app/preparation";
+import { signupSrc } from "@/lib/app/signup-src";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { appLocale, appPath } from "@/lib/app/copy";
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return { title: { absolute: c.register.title } };
 }
 
-export default async function RegisterPage({ params, searchParams }: { searchParams: Promise<{ job?: string; ref?: string; plan?: string }>; params: Promise<{ locale: string }> }) {
+export default async function RegisterPage({ params, searchParams }: { searchParams: Promise<{ job?: string; ref?: string; plan?: string; src?: string }>; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const l = appLocale(locale);
   const sp = await searchParams;
@@ -42,7 +43,7 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
       <AuthHeading title={c.register.title} intro={intakeOpen ? v.registerIntro : undefined} />
       {intakeOpen ? <RegisterPlanSummary v={v} price={plan === "year" ? planPriceText(PRO_NORMAL.year, l, "perYear") : planPriceText(PRO_NORMAL.month, l, "perMonth")} /> : null}
       {intakeOpen ? (
-        <RegisterFormV2 c={c} v={v} locale={l} legalHref={legalHref} job={job} refCode={refCode} plan={plan} />
+        <RegisterFormV2 c={c} v={v} locale={l} legalHref={legalHref} job={job} refCode={refCode} plan={plan} src={signupSrc(sp.src)} />
       ) : (
         <p role="status" className="v2-body">
           {v.paused}

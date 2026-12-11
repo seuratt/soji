@@ -1,5 +1,6 @@
 "use server";
 
+import { signupSrc } from "@/lib/app/signup-src";
 import { clearInviteCookie, inviteCodeFromCookie, recordReferralSignup, signupDeviceHash } from "@/lib/app/invites/service";
 
 import { isAppAdmissionsOpen, lockAppAdmissions } from "@/lib/app/settings";
@@ -63,7 +64,7 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
     // with the form's device id as its HMAC only (invite device fix 2026-12-07: same hash as the legacy path below).
     const ref = clean(fd.get("ref"), 16) || (await inviteCodeFromCookie());
     const deviceHash = ref ? signupDeviceHash(fd.get("dev")) : null;
-    const sent = await signUpWithSupabase({ email, password, name, locale, entryJobSlug, area: "app", ref, deviceHash });
+    const sent = await signUpWithSupabase({ email, password, name, locale, entryJobSlug, signupSrc: signupSrc(fd.get("src")), area: "app", ref, deviceHash });
     if (sent) await countLandingConversionFromRequest("app_signup");
     return sent ? { ok: true, message: (await import("@/lib/academy/copy-auth")).AUTH_COPY[locale].verify.sent, values: { email } } : { error: "generic", values };
   }
@@ -72,7 +73,7 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
   const learner = await prisma.$transaction(async (tx) => {
     if (!(await lockAppAdmissions(tx))) return false;
     if (await tx.academyLearner.findUnique({ where: { email }, select: { id: true } })) return null;
-    return tx.academyLearner.create({ data: { email, name, locale, passwordHash, src: "app", entryJobSlug } });
+    return tx.academyLearner.create({ data: { email, name, locale, passwordHash, src: "app", entryJobSlug, signupSrc: signupSrc(fd.get("src")) } });
   });
   if (learner === false) return { error: "pilot_intake_paused", values };
   if (!learner) return { error: "exists", values };

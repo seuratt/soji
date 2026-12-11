@@ -234,7 +234,7 @@ function CheckEmailPanel({ v, email, locale, onBack }: { v: AuthV2Copy; email: s
   );
 }
 
-export function RegisterFormV2({ c, v, locale, legalHref, job, refCode, plan }: { c: AppAuthCopy; v: AuthV2Copy; locale: string; legalHref: string; job?: string | null; refCode?: string | null; plan?: "year" | "month" | null }) {
+export function RegisterFormV2({ c, v, locale, legalHref, job, refCode, plan, src }: { c: AppAuthCopy; v: AuthV2Copy; locale: string; legalHref: string; job?: string | null; refCode?: string | null; plan?: "year" | "month" | null; src?: string | null }) {
   const [state, action, pending] = useActionState(appSignup, {});
   const f = useAuthForm("register", state, c, v, { name: c.register.name, email: c.register.email, password: c.register.password });
   const id = (k: AuthField) => `register-${k}`;
@@ -247,6 +247,7 @@ export function RegisterFormV2({ c, v, locale, legalHref, job, refCode, plan }: 
       <ErrorSummary messages={f.messages} focusTick={f.focusTick} v={v} idFor={id} />
       {job ? <input type="hidden" name="job" value={job} /> : null}
       {plan ? <input type="hidden" name="plan" value={plan} /> : null}
+      {src ? <input type="hidden" name="src" value={src} /> : null}
       {refCode ? <InviteFields code={refCode} /> : null}
       <input type="hidden" name="locale" value={locale} />
       {/* Honeypot: hidden from people, filled by bots (same as v1). */}

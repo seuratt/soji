@@ -516,6 +516,8 @@ model AcademyQuestionTranslation {
 model AcademyLearner {
   entryJobSlug String? @db.VarChar(191)
   trialCoverage String? @db.VarChar(12)
+  /// Funnel audit 2026-12-11: where the sign-up came from (?src= on /app/register: apply, announce, pro, ...). Short slug, never free text.
+  signupSrc    String? @db.VarChar(24)
   id              String    @id @default(cuid())
   email           String    @unique
   name            String

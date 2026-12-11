@@ -1031,6 +1031,8 @@ model JobPrep {
   gapAnswers      Json?
   /// APP-557 (A3) · confirmed facts this preparation was asked with ("Gerar de novo com isto"): [{ requirement, where }]
   confirmed       Json?
+  /// Funnel audit 2026-12-11 · the first run after the person answered the gaps is free (the questions only exist after the analysis): not counted in the quota
+  freeRegen       Boolean   @default(false)
   /// APP-557 · soft flags (names to confirm) the person confirmed: [flag id]
   confirmedFlags  Json?
   model           String?   @db.VarChar(40)

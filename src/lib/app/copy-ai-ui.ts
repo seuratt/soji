@@ -61,6 +61,8 @@ type C = {
     regenNone: string;
     regenBody: string;
     regenOk: string;
+    /** The first run after answering the gaps is free: the questions only exist after the analysis. */
+    free: { button: string; body: string; cost: string; ok: string };
     used: string;
   };
   message: { title: string; hint: string; save: string; saved: string; letterTitle: string };
@@ -194,6 +196,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       regenNone: "Responde «Sim» a pelo menos uma para gerar de novo.",
       regenBody: "Fazemos um CV e uma mensagem novos para esta vaga com o que confirmaste. A versão atual fica guardada.",
       regenOk: "Gerar (1 preparação)",
+      free: { button: "Gerar de novo com isto (grátis)", body: "Esta primeira vez não gasta nenhuma preparação: estas perguntas só surgiram depois da análise da vaga. Fazemos um CV e uma mensagem novos com o que confirmaste. A versão atual fica guardada.", cost: "Grátis · não conta para o teu limite", ok: "Gerar grátis" },
       used: "Gerado com o que confirmaste: {list}",
     },
     message: { title: "Mensagem curta", hint: "Podes editar. Guardamos as alterações quando saíres da caixa.", save: "Guardar", saved: "Mensagem guardada", letterTitle: "Carta de apresentação" },
@@ -344,6 +347,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       regenNone: "Answer “Yes” to at least one to generate again.",
       regenBody: "We make a new CV and message for this role with what you confirmed. The current version stays saved.",
       regenOk: "Generate (1 preparation)",
+      free: { button: "Generate again with this (free)", body: "This first time uses no preparation: these questions only appeared after the job was analysed. We make a new CV and message with what you confirmed. The current version is kept.", cost: "Free · does not count against your limit", ok: "Generate free" },
       used: "Generated with what you confirmed: {list}",
     },
     message: { title: "Short message", hint: "You can edit it. We save your changes when you leave the box.", save: "Save", saved: "Message saved", letterTitle: "Cover letter" },
@@ -494,6 +498,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       regenNone: "Responde «Sí» al menos a una para generar de nuevo.",
       regenBody: "Hacemos un CV y un mensaje nuevos para esta oferta con lo que confirmaste. La versión actual queda guardada.",
       regenOk: "Generar (1 preparación)",
+      free: { button: "Generar de nuevo con esto (gratis)", body: "Esta primera vez no gasta ninguna preparación: estas preguntas solo surgieron después de analizar la oferta. Hacemos un CV y un mensaje nuevos con lo que confirmaste. La versión actual se guarda.", cost: "Gratis · no cuenta para tu límite", ok: "Generar gratis" },
       used: "Generado con lo que confirmaste: {list}",
     },
     message: { title: "Mensaje corto", hint: "Puedes editarlo. Guardamos los cambios al salir del cuadro.", save: "Guardar", saved: "Mensaje guardado", letterTitle: "Carta de presentación" },

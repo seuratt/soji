@@ -20,6 +20,7 @@ import { assertLocalTestBackends, prisma, testAppDb } from "@/test-support/dual-
 import { requestJobPrep, saveGapAnswers, storeJobPrepResult, jobPrepFor } from "@/lib/app/job-prep/service";
 import { createRequest, storeResult } from "@/lib/app/cv-ai/service";
 import { setChangeDecision } from "./decisions";
+import { aiPoolCounts } from "./quota";
 import type { Entitlement } from "@/lib/app/entitlements";
 /** R4-L5 · the tests need a live role: the first active one, or a fixture created here (removed afterwards). */
 async function seedJob(tag: string): Promise<{ slug: string; created: string | null }> {
@@ -115,11 +116,15 @@ describe.skipIf(!run)("APP-557/558 AI UI in local MySQL", () => {
     // QA M1: the answer with contact data is refused on its own; nothing else is lost.
     expect(await saveGapAnswers(accountId, r.id, [{ requirement: "SQL", has: true, where: "Email me at x@y.com" }])).toEqual({ answers: [], errors: { SQL: "contact_in_text" } });
     expect(await saveGapAnswers(accountId, r.id, [{ requirement: "SQL", has: true, where: "Weekly SQL reports at Acme" }, { requirement: "X", has: true, where: "y" }])).toEqual({ answers: [{ requirement: "SQL", has: true, where: "Weekly SQL reports at Acme" }], errors: {} });
+    const poolBefore = await aiPoolCounts(accountId, (await prisma.jobPrep.findUniqueOrThrow({ where: { id: r.id } })).weekOf);
     const again = await requestJobPrep({ id: accountId, locale: "pt" }, ent, { jobRef: jobSlug, regenerateFrom: r.id }, new Date());
     expect(again.ok && !again.existing).toBe(true);
     if (!again.ok) return;
     const row2 = await prisma.jobPrep.findUniqueOrThrow({ where: { id: again.id } });
     expect(row2).toMatchObject({ versionId: sourceId, language: "pt", confirmed: [{ requirement: "SQL", where: "Weekly SQL reports at Acme" }] });
+    // Funnel audit 2026-12-11: the first run with the answers is free: flagged, and not counted in the week nor in the trial total.
+    expect(row2.freeRegen).toBe(true);
+    expect(await aiPoolCounts(accountId, row2.weekOf)).toEqual(poolBefore);
     await prisma.jobPrep.update({ where: { id: again.id }, data: { status: "RUNNING", leaseUntil: new Date(Date.now() + 60_000) } });
     const withSql = { ...answer, skills: ["SQL", "Test plans", "Excel"], bullets: [["Wrote weekly SQL reports", "Tested workbooks for accuracy"]], gaps: [] };
     expect((await storeJobPrepResult(again.id, withSql)).ok).toBe(true);

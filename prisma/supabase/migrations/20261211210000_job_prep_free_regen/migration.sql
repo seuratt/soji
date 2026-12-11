@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "JobPrep" ADD COLUMN IF NOT EXISTS "freeRegen" BOOLEAN NOT NULL DEFAULT false;

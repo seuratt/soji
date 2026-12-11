@@ -191,6 +191,8 @@ export function PrepCvReview({
     return v.has === true && (k === "yesno" || k === "availability" || v.where.trim()) && !gapErrors[req];
   }).length;
   const [asking, setAsking] = React.useState(false);
+  // The first run after answering the gaps is free (the server decides the same way: only a preparation that is not itself a regeneration).
+  const freeRegen = prep.confirmed.length === 0;
   const shownConsent = useShownConsent(consentVersion);
   const consent = shownConsent.checked;
   const setConsent = shownConsent.set;
@@ -232,22 +234,22 @@ export function PrepCvReview({
               }}
             />
           ))}
-          {!paused && (usage?.left ?? 0) <= 0 ? (
+          {!paused && !freeRegen && (usage?.left ?? 0) <= 0 ? (
             <NoCredits ui={ui} showPro={usage?.trial ?? true} />
           ) : asking ? (
             <AiCostConfirm
-              title={ui.gaps.regen}
+              title={freeRegen ? ui.gaps.free.button : ui.gaps.regen}
               body={
                 <span className="flex flex-col gap-2">
-                  <span>{ui.gaps.regenBody}</span>
+                  <span>{freeRegen ? ui.gaps.free.body : ui.gaps.regenBody}</span>
                   <ConsentBox consented={consented} prepCopy={prepCopy} value={consent} onChange={setConsent} />
                 </span>
               }
-              cost={cost}
-              confirmLabel={ui.gaps.regenOk}
+              cost={freeRegen ? ui.gaps.free.cost : cost}
+              confirmLabel={freeRegen ? ui.gaps.free.ok : ui.gaps.regenOk}
               cancelLabel={ui.confirm.cancel}
               loading={pending}
-              disabledReason={paused ? ui.cost.paused : (usage?.left ?? 0) <= 0 ? ui.cost.none : consented || consent ? undefined : ui.confirm.consentNeeded}
+              disabledReason={paused ? ui.cost.paused : !freeRegen && (usage?.left ?? 0) <= 0 ? ui.cost.none : consented || consent ? undefined : ui.confirm.consentNeeded}
               onConfirm={regenerate}
               onCancel={() => {
                 setAsking(false);
@@ -256,7 +258,7 @@ export function PrepCvReview({
             />
           ) : (
             <Button ref={regenRef} variant="secondary" className="self-start" disabledReason={confirmed ? undefined : ui.gaps.regenNone} onClick={() => setAsking(true)}>
-              <Sparkles aria-hidden /> {ui.gaps.regen}
+              <Sparkles aria-hidden /> {freeRegen ? ui.gaps.free.button : ui.gaps.regen}
             </Button>
           )}
         </section>

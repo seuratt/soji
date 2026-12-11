@@ -22,8 +22,8 @@ export async function aiPoolCounts(accountId: string, weekOf: Date, db: PoolDb =
   const packPaid = await packPaidIds(accountId, db);
   const notPack = packPaid.length ? { id: { notIn: packPaid } } : {};
   const [pw, pt, cw, ct] = await Promise.all([
-    db.jobPrep.count({ where: { accountId, weekOf, status: { in: JOB_PREP_COUNTED } } }),
-    db.jobPrep.count({ where: { accountId, status: { in: JOB_PREP_COUNTED } } }),
+    db.jobPrep.count({ where: { accountId, weekOf, status: { in: JOB_PREP_COUNTED }, freeRegen: false } }),
+    db.jobPrep.count({ where: { accountId, status: { in: JOB_PREP_COUNTED }, freeRegen: false } }),
     db.aiCvRequest.count({ where: { accountId, weekOf, status: { in: CV_AI_COUNTED }, ...notPack } }),
     db.aiCvRequest.count({ where: { accountId, status: { in: CV_AI_COUNTED }, ...notPack } }),
   ]);

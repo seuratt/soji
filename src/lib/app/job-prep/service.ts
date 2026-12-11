@@ -226,8 +226,11 @@ export async function requestJobPrep(
     const { week, trial: total } = await aiPoolCounts(account.id, weekOf, tx);
     const extra = await extraPrepCredits(account.id, tx);
     const plan = { paid: ent.paid, trial: ent.trialLimited };
-    if (jobPrepAllowance(plan, { week, trial: total }, extra).left <= 0) return { ok: false as const, error: "quota" as const };
-    const useCredit = spendsExtra(plan, { week, trial: total }, extra);
+    // Funnel audit 2026-12-11: the questions of a preparation only exist after its analysis, so the FIRST run with their answers
+    // is free (not counted, no credit). A run from an earlier regeneration, or any run without answers, is paid as before.
+    const freeRegen = !!from && from.confirmed == null && !from.freeRegen;
+    if (!freeRegen && jobPrepAllowance(plan, { week, trial: total }, extra).left <= 0) return { ok: false as const, error: "quota" as const };
+    const useCredit = !freeRegen && spendsExtra(plan, { week, trial: total }, extra);
 
     // The role goes on the board as Saved right away, so the person finds it there while it is being prepared.
     let app = await tx.proApplication.findFirst({ where: { accountId: account.id, jobSlug: input.jobRef }, orderBy: { createdAt: "asc" } });
@@ -243,6 +246,7 @@ export async function requestJobPrep(
         language: isCvDocLocale(input.language) ? input.language : null,
         messageLocale: messageLocaleOf(input.messageLanguage),
         ...(confirmed.length ? { confirmed: confirmed as unknown as Prisma.InputJsonValue } : {}),
+        ...(freeRegen ? { freeRegen: true } : {}),
       },
     });
     // APP-554 G7: past the weekly quota, the preparation spends one extra credit (logged as -1 with the preparation id).

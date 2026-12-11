@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale, appPath } from "@/lib/app/copy";
-import { entrySlug } from "@/lib/app/preparation";
+import { entryJobRef } from "@/lib/app/preparation";
 import { toSearchParams, withQuery, type SearchInput } from "@/lib/app/v2-redirects";
 
 /**
@@ -13,6 +13,6 @@ export default async function PreparePage({ params, searchParams }: { params: Pr
   const l = appLocale((await params).locale);
   const { account } = await currentAccess();
   const search = toSearchParams(await searchParams);
-  const slug = entrySlug(search.get("job") ?? undefined) ?? account?.entryJobSlug ?? null;
+  const slug = entryJobRef(search.get("job") ?? undefined) ?? entryJobRef(account?.entryJobSlug) ?? null;
   redirect(withQuery(appPath(l, "/jobs"), search, slug ? { job: slug } : {}, ["job"]));
 }

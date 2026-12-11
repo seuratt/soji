@@ -8,6 +8,19 @@ export function entrySlug(value: unknown) {
     : null;
 }
 
+/**
+ * A job reference arriving from a link or stored at sign-up. The public site passes Worldwide roles as `world-<slug>`
+ * (hyphen) while the App addresses them as `world:<slug>`, and Tech roles as `tech:<slug>`; a plain SOJI slug is kept.
+ * Funnel audit 2026-12-11: without this a Worldwide role opened from the site said "this role does not exist".
+ */
+export function entryJobRef(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const world = /^world-([a-z0-9][a-z0-9-]{0,184})$/.exec(value);
+  if (world) return `world:${world[1]}`;
+  if (/^(tech|world):[a-z0-9][a-z0-9-]{0,184}$/.test(value)) return value;
+  return entrySlug(value);
+}
+
 export { rulesSchema } from "./eligibility";
 export const OUTLIER = {
   location: "https://outlier.ai/legal/flexible-working-guidelines",

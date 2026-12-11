@@ -1,7 +1,7 @@
 import { signupSrc } from "@/lib/app/signup-src";
 import { isAppAdmissionsOpen } from "./settings";
 import { pendingInviteMetadata } from "@/lib/app/gamification/invite-cookie";
-import { entrySlug } from "./preparation";
+import { entryJobRef } from "./preparation";
 import { cache } from "react";
 import { passwordProblem, verifyPassword } from "@/lib/academy/crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -95,7 +95,7 @@ export async function resolveAccount(user: User, fallbackLocale: Locale, area: A
     const name = (typeof metadata.name === "string" ? metadata.name.trim().slice(0, 120) : "") || email.split("@")[0];
     const locale = metadata.locale === "en" || metadata.locale === "es" || metadata.locale === "pt" ? metadata.locale : fallbackLocale;
     return tx.academyLearner.create({
-      data: { email, name, locale, src: area, entryJobSlug: area === "app" ? entrySlug(metadata.entryJobSlug) : null, signupSrc: area === "app" ? signupSrc(metadata.signupSrc) : null, authUserId: user.id, emailVerifiedAt: confirmedAt, newsletterOptIn: metadata.newsletter === true },
+      data: { email, name, locale, src: area, entryJobSlug: area === "app" ? entryJobRef(metadata.entryJobSlug) : null, signupSrc: area === "app" ? signupSrc(metadata.signupSrc) : null, authUserId: user.id, emailVerifiedAt: confirmedAt, newsletterOptIn: metadata.newsletter === true },
     });
   });
 }

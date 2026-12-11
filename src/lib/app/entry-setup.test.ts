@@ -37,3 +37,18 @@ describe("answers", () => {
     expect(validateEntryAnswers({ country: "XX", title: "Nurse" }, ok)).toEqual({ country: true });
   });
 });
+
+import { entryJobRef } from "./preparation";
+
+describe("entryJobRef (site links to App job refs)", () => {
+  it("maps the site's world-<slug> to world:<slug>", () => {
+    expect(entryJobRef("world-service-technician-i-serve-robotics-3a5a00")).toBe("world:service-technician-i-serve-robotics-3a5a00");
+  });
+  it("keeps prefixed refs and plain SOJI slugs, drops junk", () => {
+    expect(entryJobRef("world:abc-1")).toBe("world:abc-1");
+    expect(entryJobRef("tech:acme-dev")).toBe("tech:acme-dev");
+    expect(entryJobRef("english-language-expert-nigeria")).toBe("english-language-expert-nigeria");
+    expect(entryJobRef("Bad Slug!")).toBeNull();
+    expect(entryJobRef(undefined)).toBeNull();
+  });
+});

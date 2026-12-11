@@ -1,5 +1,5 @@
 import { isAppAdmissionsOpen } from "@/lib/app/settings";
-import { entrySlug } from "@/lib/app/preparation";
+import { entryJobRef } from "@/lib/app/preparation";
 import { signupSrc } from "@/lib/app/signup-src";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -24,7 +24,7 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
   const { locale } = await params;
   const l = appLocale(locale);
   const sp = await searchParams;
-  const job = entrySlug(sp.job);
+  const job = entryJobRef(sp.job);
   // APP-554 phase 2: invite code from the link (only the format is checked here; the server checks the rest).
   const refCode = typeof sp.ref === "string" && /^[A-Z2-9]{8}$/.test(sp.ref) ? sp.ref : null;
   // /pro v3 (2026-12-11): the plan picked on the price cards (`plan=yearly`); a signed-in person goes straight to the Plan page.

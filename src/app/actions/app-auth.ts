@@ -4,7 +4,7 @@ import { signupSrc } from "@/lib/app/signup-src";
 import { clearInviteCookie, inviteCodeFromCookie, recordReferralSignup, signupDeviceHash } from "@/lib/app/invites/service";
 
 import { isAppAdmissionsOpen, lockAppAdmissions } from "@/lib/app/settings";
-import { entrySlug } from "@/lib/app/preparation";
+import { entryJobRef } from "@/lib/app/preparation";
 import { PLAN_INTENT_COOKIE, PLAN_INTENT_MAX_AGE, parsePlanIntent } from "@/lib/pro/plan-intent";
 import { redirect } from "next/navigation";
 import { finishSupabaseRecovery, loginWithSupabase, requestSupabaseRecovery, resendSignupWithSupabase, signUpWithSupabase, supabasePasswordProblem, usingSupabaseAuth } from "@/lib/app/supabase-auth";
@@ -49,7 +49,7 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
   const email = clean(fd.get("email"), 190).toLowerCase();
   const password = String(fd.get("password") ?? "");
   const locale = appLocale(clean(fd.get("locale"), 8));
-  const entryJobSlug = entrySlug(fd.get("job"));
+  const entryJobSlug = entryJobRef(fd.get("job"));
   const values = { name, email, terms: fd.get("terms") === "on" };
   if (name.length < 2) return { error: "invalid_input", values };
   if (!EMAIL_RE.test(email)) return { error: "invalid_email", values };

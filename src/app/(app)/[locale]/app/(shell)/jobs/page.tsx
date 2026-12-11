@@ -9,6 +9,7 @@ import { BILLING_COPY } from "@/lib/app/copy-billing";
 import { workRights } from "@/lib/app/visa-status";
 import { withListTexts } from "@/lib/app/job-list-texts";
 import { profileIsEmpty } from "@/lib/app/entry-setup";
+import { entryJobRef } from "@/lib/app/preparation";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +73,7 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
         // Round 3 (Lead): residence alone is not a right to work; the panel asks about it for roles in that country.
         residence={profile?.country ? profile.country.toUpperCase() : null}
         // Funnel wave 0 (F1.1): signed up from this job and the profile is still empty → the panel asks 2 questions + the CV.
-        entrySlug={account.entryJobSlug && profileIsEmpty(profile) ? account.entryJobSlug : null}
+        entrySlug={account.entryJobSlug && profileIsEmpty(profile) ? entryJobRef(account.entryJobSlug) : null}
         worldBusy={!!jobs.worldBusy}
         worldScored={jobs.worldScored}
       />

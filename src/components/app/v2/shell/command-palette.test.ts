@@ -110,6 +110,12 @@ describe("shortcut guards (APP-514 QA F2)", () => {
     expect(modalLayerOpen(fakeRoot([palette]), ".v2-command")).toBe(false);
     expect(modalLayerOpen(fakeRoot([palette, dialog]), ".v2-command")).toBe(true);
   });
+  it("asks for a selector that leaves docked panels out (v3 list + detail is not a modal layer)", () => {
+    let seen = "";
+    const root = { querySelectorAll: (s: string) => ((seen = s), []) } as unknown as ParentNode;
+    modalLayerOpen(root);
+    expect(seen).toContain(":not(.v2-sheet--dock)");
+  });
   it("recognises ⌘K / Ctrl+K but not with Alt", () => {
     expect(isSearchShortcut({ key: "k", metaKey: true, ctrlKey: false, altKey: false })).toBe(true);
     expect(isSearchShortcut({ key: "K", metaKey: false, ctrlKey: true, altKey: false })).toBe(true);

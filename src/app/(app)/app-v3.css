@@ -7,7 +7,7 @@
  *   2. colour: the /pro dark palette (blue-black #0d0e14, indigo #6366f1 / #8b8ff7, amber #e0ab5a), layers of grey with
  *      near-invisible borders instead of boxes; light mode keeps v2's surfaces with the indigo brand;
  *   3. shell: animated sidebar collapse (icons never move), darker frame, soft /pro glow at the top of the page;
- *   4. list + detail: panels docked beside the list from 1180 px (body[data-v3-dock]);
+ *   4. list + detail: panels docked beside the list from 1024 px (body[data-v3-dock]);
  *   5. symmetric layers (menus and popovers leave the way they came), calm skeleton pulse, theme sweep;
  *   6. density: 14 px base on desktop, stats in one row on phones.
  * Selectors carry [data-v3] after [data-ui="v2"], so each rule outranks the v2 rule it replaces.
@@ -27,7 +27,7 @@
   --v2-ease-spring: cubic-bezier(.23, 1, .32, 1);
   --v2-stagger-step: 24ms;
   --v3-amber: #b7791f;
-  --v3-dock-w: clamp(420px, 36vw, 540px);
+  --v3-dock-w: clamp(360px, 36vw, 540px);
   /* Light: v2 surfaces, indigo brand (the /pro identity) instead of v2's blue. */
   --v2-brand: #4f46e5;
   --v2-brand-btn: #4f52e0;
@@ -116,13 +116,16 @@
 }
 .soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-side-item { justify-content: flex-start; padding: 0 15px; }
 .soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-side-label { display: inline; opacity: 0; }
+/* The Registar button is centred on its icon when collapsed: its label leaves the flow instead of fading in place. */
+.soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-side-register { justify-content: center; }
+.soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-side-register .v2-side-label { display: none; }
 .soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-side-brand { justify-content: flex-start; padding: 4px 9px 16px; }
 .soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-side-brand-text { display: flex; opacity: 0; }
 .soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-me { justify-content: flex-start; overflow: hidden; }
 .soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] :is(.v2-me-text) { display: flex; opacity: 0; }
 
-/* ───────── 4. List + detail (from 1180 px) ───────── */
-@media (min-width: 1180px) {
+/* ───────── 4. List + detail (from 1024 px, = DOCK_MIN_WIDTH in use-v3.tsx) ───────── */
+@media (min-width: 1024px) {
   .soji-app[data-ui="v2"][data-v3][data-v3-dock] .v2-main { padding-right: var(--v3-dock-w); }
 }
 .soji-app[data-ui="v2"][data-v3] .v2-sheet.v2-sheet--dock {

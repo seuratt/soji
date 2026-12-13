@@ -15,7 +15,7 @@ export const V3Provider = ({ on, children }: { on: boolean; children: React.Reac
 export const useV3 = () => React.useContext(V3Context);
 
 /** Width from which v3 shows an object panel docked beside its list instead of over it (sidebar + list + panel fit). */
-export const DOCK_MIN_WIDTH = 1180;
+export const DOCK_MIN_WIDTH = 1024;
 
 function subscribeWide(cb: () => void) {
   const mq = window.matchMedia(`(min-width: ${DOCK_MIN_WIDTH}px)`);

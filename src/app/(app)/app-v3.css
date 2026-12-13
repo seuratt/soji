@@ -1,0 +1,204 @@
+/*
+ * SOJI App v3 layer (Pedro, 2026-12-13 · AUDITORIA_MOTION_OPENBOT_PRO_V3_2026-12-13.md).
+ *
+ * Only under <body data-v3> (switch `app_v3`: off / preview / on). Same components and classes as v2 (the v2 library stays
+ * the only library); this file overrides v2 tokens and adds the OpenBot-like behaviour:
+ *   1. motion: OpenBot's scale (120 / 160 / 200 / 240 ms) and curve (.23, 1, .32, 1), hover colour changes at once;
+ *   2. colour: the /pro dark palette (blue-black #0d0e14, indigo #6366f1 / #8b8ff7, amber #e0ab5a), layers of grey with
+ *      near-invisible borders instead of boxes; light mode keeps v2's surfaces with the indigo brand;
+ *   3. shell: animated sidebar collapse (icons never move), darker frame, soft /pro glow at the top of the page;
+ *   4. list + detail: panels docked beside the list from 1024 px (body[data-v3-dock]);
+ *   5. symmetric layers (menus and popovers leave the way they came), calm skeleton pulse, theme sweep;
+ *   6. density: 14 px base on desktop, stats in one row on phones.
+ * Selectors carry [data-v3] after [data-ui="v2"], so each rule outranks the v2 rule it replaces.
+ */
+
+/* ───────── 1. Motion tokens ───────── */
+.soji-app[data-ui="v2"][data-v3] {
+  --v2-dur-instant: 60ms;
+  --v2-dur-quick: 120ms;
+  --v2-dur-base: 160ms;
+  --v2-dur-view: 200ms;
+  --v2-dur-slow: 240ms;
+  --v2-dur-exit: 150ms;
+  --v2-dur-toast-exit: 140ms;
+  --v2-dur-shimmer: 1.2s;
+  --v2-ease-out: cubic-bezier(.23, 1, .32, 1);
+  --v2-ease-spring: cubic-bezier(.23, 1, .32, 1);
+  --v2-stagger-step: 24ms;
+  --v3-amber: #b7791f;
+  --v3-dock-w: clamp(360px, 36vw, 540px);
+  /* Light: v2 surfaces, indigo brand (the /pro identity) instead of v2's blue. */
+  --v2-brand: #4f46e5;
+  --v2-brand-btn: #4f52e0;
+  --v2-brand-btn-hover: #4346d0;
+  --v2-brand-btn-press: #3a3cc0;
+  --v2-brand-soft: #eef0ff;
+  --v2-brand-text: #4338ca;
+}
+
+/* ───────── 2. Dark: the /pro palette ───────── */
+.dark .soji-app[data-ui="v2"][data-v3] {
+  --v2-bg: #0d0e14;
+  --v2-surface: #12131b;
+  --v2-surface-2: #191b25;
+  --v2-surface-3: #21232f;
+  --v2-surface-raised: #161822;
+  --v2-border: rgba(255, 255, 255, .06);
+  --v2-border-strong: rgba(255, 255, 255, .1);
+  --v2-border-control: #5f6378; /* ≥ 3:1 on bg and surface (WCAG 1.4.11) */
+  --v2-fg: #f3f4f7;
+  --v2-fg-2: #c9ccd8;
+  --v2-fg-3: #9ba0b4;
+  --v2-brand: #8b8ff7;
+  --v2-brand-btn: #5457e5;      /* white text 5.8:1 */
+  --v2-brand-btn-hover: #4b4ed8;
+  --v2-brand-btn-press: #4245c9;
+  --v2-brand-soft: rgba(99, 102, 241, .16);
+  --v2-brand-text: #a5a8ff;
+  --v2-success: #4ade80;
+  --v2-scrim: rgba(5, 6, 10, .62);
+  --v2-shadow-pop: 0 16px 40px -8px rgba(0, 0, 0, .72), 0 0 0 1px rgba(255, 255, 255, .06);
+  --v2-shadow-lift: 0 8px 22px -6px rgba(0, 0, 0, .6);
+  --v3-amber: #e0ab5a;
+  --v3-frame: #08090d;
+  --v3-glass: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012));
+}
+
+/* Hover and selection colours change at once (OpenBot: hover 0 ms); transforms keep their timing. */
+.soji-app[data-ui="v2"][data-v3] :is(.v2-side-item, .v2-menu-item, .v2-row, .v2-stat, .v2-me, .v2-tab) {
+  transition-duration: 0ms;
+}
+
+/* ───────── 2b. Surfaces: layers, not boxes (dark) ───────── */
+.dark .soji-app[data-ui="v2"][data-v3] :is(.v2-list, .v2-panel, .v2-stats, .v2-week) {
+  background: var(--v3-glass), var(--v2-surface);
+  border-color: var(--v2-border);
+}
+.dark .soji-app[data-ui="v2"][data-v3] .v2-row { border-top-color: rgba(255, 255, 255, .045); }
+.dark .soji-app[data-ui="v2"][data-v3] .v2-stat { border-left-color: rgba(255, 255, 255, .045); }
+.dark .soji-app[data-ui="v2"][data-v3] :is(.v2-menu, .v2-select-content, .v2-combobox-content, .v2-dialog, .v2-sheet) {
+  border-color: rgba(255, 255, 255, .07);
+}
+.dark .soji-app[data-ui="v2"][data-v3] .v2-btn--secondary { background: var(--v2-surface-2); border-color: rgba(255, 255, 255, .08); }
+/* Primary buttons: the /pro button's soft top light. */
+.soji-app[data-ui="v2"][data-v3] .v2-btn--primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
+
+/* ───────── 3. Shell ───────── */
+.soji-app[data-ui="v2"][data-v3] .v2-logo { background: linear-gradient(150deg, #6366f1, #8b5cf6); }
+.dark .soji-app[data-ui="v2"][data-v3] .v2-side { background: var(--v3-frame); border-right-color: rgba(255, 255, 255, .05); }
+.dark .soji-app[data-ui="v2"][data-v3] .v2-top { background: var(--v2-bg); border-bottom-color: rgba(255, 255, 255, .05); }
+.dark .soji-app[data-ui="v2"][data-v3] .v2-tabbar { background: color-mix(in srgb, var(--v3-frame) 92%, transparent); }
+
+/* Soft /pro glow at the top of the page: indigo left, amber right (the hero's two lights, much quieter). */
+.dark .soji-app[data-ui="v2"][data-v3] .v2-col {
+  background:
+    radial-gradient(900px 340px at 28% -140px, rgba(99, 102, 241, .14), transparent 70%),
+    radial-gradient(700px 300px at 88% -160px, rgba(224, 171, 90, .07), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+/* AI usage card: the /pro "Pro plan" wash. */
+.dark .soji-app[data-ui="v2"][data-v3] .v2-side-note.v2-glass {
+  background: linear-gradient(180deg, rgba(99, 102, 241, .16), rgba(99, 102, 241, .03) 70%), var(--v2-surface);
+  box-shadow: inset 0 0 0 1px rgba(139, 143, 247, .26);
+}
+.soji-app[data-ui="v2"][data-v3] .v2-side-note-bar > i { background: linear-gradient(90deg, #6366f1, #8b8ff7); }
+
+/* Sidebar collapse: the column width animates; icons keep their x, labels fade and are clipped. */
+@container shell (min-width: 900px) {
+  .soji-app[data-ui="v2"][data-v3] .v2-shell-grid { transition: grid-template-columns var(--v2-dur-view) var(--v2-ease-out); }
+}
+.soji-app[data-ui="v2"][data-v3] .v2-side { overflow-x: hidden; }
+.soji-app[data-ui="v2"][data-v3] .v2-side-item { padding: 0 15px; overflow: hidden; }
+.soji-app[data-ui="v2"][data-v3] :is(.v2-side-label, .v2-side-brand-text, .v2-me-text, .v2-me-chev) {
+  transition: opacity var(--v2-dur-base) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-side-item { justify-content: flex-start; padding: 0 15px; }
+.soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-side-label { display: inline; opacity: 0; }
+/* The Registar button is centred on its icon when collapsed: its label leaves the flow instead of fading in place. */
+.soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-side-register { justify-content: center; }
+.soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-side-register .v2-side-label { display: none; }
+.soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-side-brand { justify-content: flex-start; padding: 4px 9px 16px; }
+.soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-side-brand-text { display: flex; opacity: 0; }
+.soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v2-me { justify-content: flex-start; overflow: hidden; }
+.soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] :is(.v2-me-text) { display: flex; opacity: 0; }
+
+/* ───────── 4. List + detail (from 1024 px, = DOCK_MIN_WIDTH in use-v3.tsx) ───────── */
+@media (min-width: 1024px) {
+  .soji-app[data-ui="v2"][data-v3][data-v3-dock] .v2-main { padding-right: var(--v3-dock-w); }
+}
+.soji-app[data-ui="v2"][data-v3] .v2-sheet.v2-sheet--dock {
+  /* Below the 60 px top bar, so search, bell, theme and account stay reachable. */
+  top: 60px;
+  width: var(--v3-dock-w);
+  border-top: 1px solid var(--v2-border);
+  border-top-left-radius: var(--v2-r-lg);
+  box-shadow: none;
+  border-left: 1px solid var(--v2-border);
+  background: var(--v2-surface);
+}
+.dark .soji-app[data-ui="v2"][data-v3] .v2-sheet.v2-sheet--dock { background: var(--v3-glass), var(--v2-surface); }
+@keyframes v3-dock-in { from { opacity: 0; transform: translateX(12px); } }
+@keyframes v3-dock-out { to { opacity: 0; transform: translateX(12px); } }
+.soji-app[data-ui="v2"][data-v3] .v2-sheet.v2-sheet--dock[data-state="open"] { animation: v3-dock-in var(--v2-dur-slow) var(--v2-ease-out); }
+.soji-app[data-ui="v2"][data-v3] .v2-sheet.v2-sheet--dock[data-state="closed"] { animation: v3-dock-out var(--v2-dur-exit) var(--v2-ease-in) forwards; }
+/* The row whose panel is open (set by the panel while docked). */
+.soji-app[data-ui="v2"][data-v3] [data-v3-selected] { background: var(--v2-brand-soft); }
+.soji-app[data-ui="v2"][data-v3] [data-v3-selected]::before {
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: var(--v2-brand);
+}
+
+/* Panel header place: short label, tap for the full list (job-panel WherePlace). */
+.soji-app[data-ui="v2"][data-v3] .v3-where {
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  text-decoration: underline dotted; text-decoration-color: var(--v2-fg-3); text-underline-offset: 3px;
+}
+.soji-app[data-ui="v2"][data-v3] .v3-where:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; border-radius: 4px; }
+
+/* ───────── 5. Layers leave the way they came ───────── */
+@keyframes v3-pop-out { to { opacity: 0; transform: scale(.96) translateY(-4px); } }
+.soji-app[data-ui="v2"][data-v3] :is(.v2-menu, .v2-select-content, .v2-combobox-content)[data-state="closed"] {
+  animation: v3-pop-out var(--v2-dur-exit) var(--v2-ease-in) forwards;
+}
+@keyframes v3-pop { from { opacity: 0; transform: scale(.95); } }
+.soji-app[data-ui="v2"][data-v3] .v2-menu[data-state="open"] { animation: v3-pop var(--v2-dur-quick) var(--v2-ease-out); }
+
+/* Skeleton: a calm opacity pulse instead of the sweeping shimmer. */
+@keyframes v3-pulse { 50% { opacity: .56; } }
+.soji-app[data-ui="v2"][data-v3] .v2-shim {
+  background: var(--v2-surface-2);
+  animation: v3-pulse var(--v2-dur-shimmer) ease-in-out infinite;
+}
+
+/* Theme sweep (use-v3.tsx sweepTheme): only the circle moves; nothing else cross-fades meanwhile. */
+html.v3-sweeping::view-transition-group(*),
+html.v3-sweeping::view-transition-old(*),
+html.v3-sweeping::view-transition-new(*) { animation: none; }
+html.v3-sweeping::view-transition-old(root),
+html.v3-sweeping::view-transition-new(root) { mix-blend-mode: normal; }
+html.v3-sweeping::view-transition-new(root) { z-index: 1; }
+
+/* ───────── 6. Density ───────── */
+@media (min-width: 900px) {
+  .soji-app[data-ui="v2"][data-v3] { font-size: 14px; line-height: 20px; }
+  .soji-app[data-ui="v2"][data-v3] .v2-row { min-height: 58px; padding: 10px 16px; }
+}
+/* Phones: the three numbers stay in one row and scroll sideways instead of breaking 2 + 1. */
+@container app (max-width: 560px) {
+  .soji-app[data-ui="v2"][data-v3] .v2-stats {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(148px, 1fr);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .soji-app[data-ui="v2"][data-v3] .v2-stats::-webkit-scrollbar { display: none; }
+  .soji-app[data-ui="v2"][data-v3] .v2-stat { scroll-snap-align: start; border-top: 0; }
+  .soji-app[data-ui="v2"][data-v3] .v2-stat:nth-child(odd) { border-left: 1px solid var(--v2-border); }
+  .soji-app[data-ui="v2"][data-v3] .v2-stat:first-child { border-left: 0; }
+  .soji-app[data-ui="v2"][data-v3] .v2-stat:last-child:nth-child(odd) { grid-column: auto; }
+}
+
+/* Reduced motion: v2's global rule already brings every animation and transition to 1 ms; the sweep is skipped in JS. */

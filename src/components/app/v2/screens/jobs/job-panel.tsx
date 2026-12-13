@@ -58,6 +58,7 @@ import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 import { VisaTag } from "@/components/app/v2/ui/visa-tag";
 import { JOB_FILTERS_COPY } from "@/lib/app/copy-job-filters";
 import { countryList, countryPhrase } from "@/lib/app/country-grammar";
+import { useDockSpace, useDockedPanels, useSelectedRow, useV3 } from "@/components/app/v2/hooks/use-v3";
 
 type C = (typeof JOBS_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
@@ -148,6 +149,10 @@ export function JobPanel(props: JobPanelProps) {
   const job = useLast(current);
   const open = current !== null;
   const slug = job?.slug ?? null;
+  // App v3 (2026-12-13): beside the list on wide screens, not over it.
+  const docked = useDockedPanels();
+  useDockSpace(docked && open);
+  useSelectedRow(docked && open && slug ? `[data-job="${CSS.escape(slug)}"]` : null);
 
   const { onReturnFocus } = props;
   const onCloseAutoFocus = React.useCallback(
@@ -168,8 +173,8 @@ export function JobPanel(props: JobPanelProps) {
   );
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus}>
+    <Sheet open={open} modal={!docked} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent dock={docked} aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus}>
         {job && <PanelBody key={job.slug} {...props} job={job} onStatus={onStatus} />}
       </SheetContent>
     </Sheet>
@@ -536,8 +541,9 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-[550] text-v2-fg-2">{job.company}</span>
             <span aria-hidden>·</span>
-            {/* Full country list here (APP-537, O7): the row shows "A, B +40"; the panel is the keyboard/touch path to it. */}
-            <span>{where.full ?? where.label}</span>
+            {/* Full country list here (APP-537, O7): the row shows "A, B +40"; the panel is the keyboard/touch path to it.
+                v3 (2026-12-13): the short label first, the full list one tap away (a 100-country list filled the phone screen). */}
+            <WherePlace label={where.label} full={where.full} />
             <span aria-hidden>·</span>
             <span>{fmtRelative(job.createdAt, locale, { now: at })}</span>
           </div>
@@ -988,6 +994,19 @@ function ApplyPrimary({
       );
     }
   }
+}
+
+/** The place in the panel header: v2 shows the full list; v3 shows the short label and expands it on demand. */
+function WherePlace({ label, full }: { label: string; full?: string | null }) {
+  const v3 = useV3();
+  const [open, setOpen] = React.useState(false);
+  if (!full || full === label) return <span>{label}</span>;
+  if (!v3) return <span>{full}</span>;
+  return (
+    <button type="button" className="v3-where" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      {open ? full : label}
+    </button>
+  );
 }
 
 /** Markdown description, cut at 12 lines with "Ler tudo" when longer (expands in place, the scroll does not jump). */

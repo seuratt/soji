@@ -4,7 +4,9 @@
  * from a form. Pure DOM helpers, unit tested.
  */
 
-const MODAL_OPEN = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
+// A docked panel (v3 list + detail, `.v2-sheet--dock`) is part of the page, not a modal layer: shortcuts still work beside it.
+const MODAL_OPEN =
+  '[role="dialog"][data-state="open"]:not(.v2-sheet--dock), [role="alertdialog"][data-state="open"]';
 
 /** An open modal layer other than the ones matching `except` (e.g. the ⌘K itself, so ⌘K can close it). */
 export function modalLayerOpen(root: ParentNode = document, except?: string): boolean {

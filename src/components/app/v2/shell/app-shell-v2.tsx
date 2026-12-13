@@ -50,6 +50,7 @@ import { Tip } from "../ui/tip";
 import { TIPS_COPY, cmdkLabel } from "@/lib/app/copy-tips-v2";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 import { syncProMember } from "@/lib/pro/gate-storage";
+import { V3Provider, centerOf, sweepTheme, useV3 } from "../hooks/use-v3";
 
 /**
  * v2 shell (PLANO_REDESIGN_UX_UI.md §5.1, APP-511). Docs: docs/design-system/SOJI_APP_UI.md §5 "Shell".
@@ -98,6 +99,8 @@ export type AppShellV2Props = {
    * and clears the mark otherwise (the v1 shell did this; v2 had dropped it, so old marks stayed for good — fixed 2026-12-09).
    */
   paid?: boolean;
+  /** App v3 (2026-12-13): no first-visit tips (no TipsProvider), docked panels and the theme sweep. */
+  v3?: boolean;
   children: React.ReactNode;
 };
 
@@ -180,15 +183,25 @@ export function AppShellV2(props: AppShellV2Props) {
   React.useEffect(() => {
     syncProMember(paid);
   }, [paid]);
+  const frame = (
+    <>
+      <ShellFrame {...props} />
+      <CelebrationHost locale={props.locale} />
+    </>
+  );
   return (
-    <UpgradeProvider config={props.upgrade ?? null}>
-      <CaptureProvider labels={c.capture}>
-        <TipsProvider seen={props.tips?.seen ?? []} accountKey={props.tips?.accountKey ?? "anon"} todayPath={props.base}>
-          <ShellFrame {...props} />
-          <CelebrationHost locale={props.locale} />
-        </TipsProvider>
-      </CaptureProvider>
-    </UpgradeProvider>
+    <V3Provider on={props.v3 === true}>
+      <UpgradeProvider config={props.upgrade ?? null}>
+        <CaptureProvider labels={c.capture}>
+          {/* v3 (Pedro, 2026-12-13): no first-visit tips. Without a provider, useTip never opens one. */}
+          {props.v3 ? frame : (
+            <TipsProvider seen={props.tips?.seen ?? []} accountKey={props.tips?.accountKey ?? "anon"} todayPath={props.base}>
+              {frame}
+            </TipsProvider>
+          )}
+        </CaptureProvider>
+      </UpgradeProvider>
+    </V3Provider>
   );
 }
 
@@ -429,12 +442,21 @@ function SideNote({ note, c }: { note: ShellNote; c: (typeof SHELL_COPY)["en"] }
   );
 }
 
-function ThemeMenu({ c }: { c: (typeof SHELL_COPY)["en"] }) {
+/** v3: the theme changes with a circle growing from `origin`; v2: at once. */
+function useThemeSetter(origin: React.RefObject<HTMLElement | null>) {
   const { theme, setTheme } = useTheme();
+  const v3 = useV3();
+  const set = React.useCallback((value: string) => (v3 ? sweepTheme(value, setTheme, centerOf(origin.current)) : setTheme(value)), [v3, setTheme, origin]);
+  return { theme, set };
+}
+
+function ThemeMenu({ c }: { c: (typeof SHELL_COPY)["en"] }) {
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  const { theme, set: setTheme } = useThemeSetter(trigger);
   return (
     <Menu>
       <MenuTrigger asChild>
-        <Button variant="icon" aria-label={c.me.theme}>
+        <Button ref={trigger} variant="icon" aria-label={c.me.theme}>
           <Sun aria-hidden="true" className="v2-theme-light" />
           <Moon aria-hidden="true" className="v2-theme-dark" />
         </Button>
@@ -464,7 +486,8 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
   const nav = useNavigate();
   // Calendar is not in the phone bottom bar (five items fit at 320 px, six do not): below 900 px it opens from here.
   const extraDestinations = accountMenuDestinations(base, useAppWidth());
-  const { theme, setTheme } = useTheme();
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  const { theme, set: setTheme } = useThemeSetter(trigger);
   const ini = initials(user.name, user.email);
   const go = (p: string) => {
     nav.push(`${base}/${p}`);
@@ -473,7 +496,7 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
     <Menu>
       <MenuTrigger asChild>
         {variant === "side" ? (
-          <button type="button" className="v2-me">
+          <button ref={trigger} type="button" className="v2-me">
             <span className="v2-avatar" aria-hidden="true">{ini}</span>
             <span className="v2-me-text">
               <span className="v2-me-name">{user.name || user.email}</span>
@@ -484,7 +507,7 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
           </button>
         ) : (
           // Name = visible initials + "Account menu" (WCAG 2.5.3 label in name: the visible text is part of the name).
-          <button type="button" className="v2-me-top">
+          <button ref={trigger} type="button" className="v2-me-top">
             <span className="v2-avatar">{ini}</span>
             <span className="sr-only">{c.me.open}</span>
           </button>

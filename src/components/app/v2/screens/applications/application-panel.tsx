@@ -48,6 +48,7 @@ import type { ApplicationStatus } from "@/lib/app/profile-schema";
 import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { StatusMenuContent, type AppRowData } from "./application-row";
 import { NOTE_MAX } from "./applications-dialogs";
+import { useDockSpace, useDockedPanels, useSelectedRow } from "@/components/app/v2/hooks/use-v3";
 
 type C = (typeof APPLICATIONS_COPY)["en"];
 
@@ -101,6 +102,10 @@ export function ApplicationPanel(props: ApplicationPanelProps) {
   const row = useLast(current);
   const open = current !== null;
   const id = row?.id ?? null;
+  // App v3 (2026-12-13): beside the list on wide screens, not over it.
+  const docked = useDockedPanels();
+  useDockSpace(docked && open);
+  useSelectedRow(docked && open && id ? `[data-app-id="${CSS.escape(id)}"], [data-bcard="${CSS.escape(id)}"]` : null);
 
   const onCloseAutoFocus = React.useCallback(
     (e: Event) => {
@@ -118,8 +123,8 @@ export function ApplicationPanel(props: ApplicationPanelProps) {
   );
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent
+    <Sheet open={open} modal={!docked} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent dock={docked}
         aria-describedby={undefined}
         onCloseAutoFocus={onCloseAutoFocus}
       >

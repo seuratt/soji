@@ -30,3 +30,16 @@ export function RegisterPlanSummary({ v, price, ondaB }: { v: AuthV2Copy; price:
     </section>
   );
 }
+
+/**
+ * Code sign-in (Pedro 2026-12-13): the compact version, one line under the form, only when the person came from /pro with a
+ * plan picked (`?plan=`): "Grátis para sempre · Pro desde 6,90 €".
+ */
+export function RegisterPlanLine({ v, from }: { v: AuthV2Copy; from: string }) {
+  return (
+    <p className="v2-meta v3-auth-plan-line" data-slot="v3-auth-plan-line">
+      <Check aria-hidden="true" />
+      <span>{v.planLine.replace("{price}", from)}</span>
+    </p>
+  );
+}

@@ -7,7 +7,9 @@ import { isAppAdmissionsOpen, lockAppAdmissions } from "@/lib/app/settings";
 import { entryJobRef } from "@/lib/app/preparation";
 import { PLAN_INTENT_COOKIE, PLAN_INTENT_MAX_AGE, parsePlanIntent } from "@/lib/pro/plan-intent";
 import { redirect } from "next/navigation";
-import { finishSupabaseRecovery, loginWithSupabase, requestSupabaseRecovery, resendSignupWithSupabase, signUpWithSupabase, supabasePasswordProblem, usingSupabaseAuth } from "@/lib/app/supabase-auth";
+import { finishSupabaseRecovery, loginWithSupabase, requestSupabaseRecovery, resendSignupWithSupabase, sendEmailCode, signUpWithSupabase, supabasePasswordProblem, usingSupabaseAuth, verifyEmailCode } from "@/lib/app/supabase-auth";
+import { codeLanding, isOtp, nameFromEmail, normalizeOtp } from "@/lib/app/auth-otp";
+import { inviteCodeFromMetadata, inviteDeviceFromMetadata } from "@/lib/app/gamification/invite-cookie";
 import { usingAppPostgres } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -38,6 +40,9 @@ const signupLimit = createRateLimiter({ limit: 5, windowMs: 3_600_000, globalLim
 const loginLimit = createRateLimiter({ limit: 20, windowMs: 15 * 60_000, globalLimit: 3000 });
 const forgotLimit = createRateLimiter({ limit: 5, windowMs: 3_600_000, globalLimit: 300 });
 const resendLimit = createRateLimiter({ limit: 4, windowMs: 3_600_000, globalLimit: 600 });
+// Code sign-in (2026-12-13): sends per sender (sign-in and sign-up share it), checks per sender+address (6 digits).
+const codeLimit = createRateLimiter({ limit: 10, windowMs: 3_600_000, globalLimit: 1000 });
+const verifyLimit = createRateLimiter({ limit: 10, windowMs: 15 * 60_000, globalLimit: 3000 });
 
 const clean = (v: FormDataEntryValue | null, max = 200) => String(v ?? "").trim().slice(0, max);
 
@@ -97,6 +102,80 @@ export async function appResendConfirmation(emailRaw: string, localeRaw: string)
   if (!resendLimit.check(`${await senderIp()}|${email}`).ok) return { ok: false, wait: true };
   await resendSignupWithSupabase(email, appLocale(clean(localeRaw, 8)), "app").catch(() => false);
   return { ok: true };
+}
+
+/**
+ * Sign-in by e-mail code (Pedro 2026-12-13): one form, two steps. `intent=send|resend` asks Supabase for a code (and
+ * creates the account for a new address while sign-ups are open); `intent=verify` checks it and lands like the e-mail
+ * callback (invite attribution, App hint, saved jobs, /prepare or /onboarding for a new account). Same gate, honeypot and
+ * per-sender limits as sign-up; sends are also limited per sender+address, checks per sender+address.
+ * Terms: the footer line ("By continuing, you accept the Terms…") is shown next to the button; the form posts
+ * `terms=notice` with it and the server refuses a send without it (same gate as the sign-up checkbox), and the time is
+ * kept on the new Auth user (`termsAt`).
+ */
+export type AppCodeState = AppAuthState & { step?: "email" | "code"; sentAt?: number };
+
+export async function appCodeAuth(prev: AppCodeState, fd: FormData): Promise<AppCodeState> {
+  if (!(await appVisible())) return { error: "unavailable" };
+  if (!usingSupabaseAuth()) return { error: "unavailable" };
+  const intent = clean(fd.get("intent"), 10);
+  const email = clean(fd.get("email"), 190).toLowerCase();
+  if (clean(fd.get("website"))) return { ok: true, values: { email }, step: "code", sentAt: Date.now() }; // honeypot: looks sent
+  const locale = appLocale(clean(fd.get("locale"), 8));
+  const values = { email };
+  if (!EMAIL_RE.test(email)) return { error: "invalid_email", values, step: "email" };
+  const ip = await senderIp();
+
+  if (intent === "verify") {
+    const code = normalizeOtp(fd.get("code"));
+    if (!isOtp(code)) return { error: "bad_code", values, step: "code", sentAt: prev.sentAt };
+    if (!verifyLimit.check(`${ip}|${email}`).ok) return { error: "rate_limited", values, step: "code", sentAt: prev.sentAt };
+    const started = Date.now();
+    const done = await verifyEmailCode(email, code, locale, "app");
+    if (!done) return { error: "bad_code", values, step: "code", sentAt: prev.sentAt };
+    const { account, metadata } = done;
+    // New = created by this check (a minute of slack for clocks): count the sign-up, attribute the invite.
+    const isNew = account.createdAt.getTime() >= started - 60_000;
+    if (isNew) {
+      await countLandingConversionFromRequest("app_signup");
+      const ref = (await inviteCodeFromCookie()) ?? inviteCodeFromMetadata(metadata);
+      const attributed = await recordReferralSignup(account.id, ref, { ip, device: null, deviceHash: inviteDeviceFromMetadata(metadata) }).catch(() => false);
+      if (attributed) await clearInviteCookie();
+    }
+    await setAppHint();
+    await importSavedJobs(account).catch(() => console.error("[app] saved import failed"));
+    const l = appLocale(account.locale ?? locale);
+    redirect(codeLanding({
+      next: safeNext(clean(fd.get("next"), 300)),
+      isNew,
+      entryJobSlug: account.entryJobSlug ?? null,
+      setupDone: setupDone(account),
+      home: appPath(l),
+      onboarding: appPath(l, "/onboarding"),
+      prepare: appPath(l, "/prepare"),
+    }));
+  }
+
+  // send / resend
+  if (fd.get("terms") !== "notice") return { error: "consent", values, step: "email" };
+  if (!codeLimit.check(ip).ok || !resendLimit.check(`${ip}|${email}`).ok) return { error: "rate_limited", values, step: intent === "resend" ? "code" : "email", sentAt: prev.sentAt };
+  await keepPlanIntent(fd.get("plan"));
+  const ref = clean(fd.get("ref"), 16) || (await inviteCodeFromCookie());
+  const sent = await sendEmailCode({
+    email,
+    locale,
+    area: "app",
+    create: await isAppAdmissionsOpen(),
+    name: nameFromEmail(email),
+    entryJobSlug: entryJobRef(fd.get("job")),
+    signupSrc: signupSrc(fd.get("src")),
+    ref,
+    deviceHash: ref ? signupDeviceHash(fd.get("dev")) : null,
+    termsAt: new Date().toISOString(),
+  }).catch(() => false);
+  if (sent === "rate_limited") return { error: "rate_limited", values, step: intent === "resend" ? "code" : "email", sentAt: prev.sentAt };
+  if (!sent) return { error: "generic", values, step: intent === "resend" ? "code" : "email", sentAt: prev.sentAt };
+  return { ok: true, values, step: "code", sentAt: Date.now() };
 }
 
 export async function appLogin(_prev: AppAuthState, fd: FormData): Promise<AppAuthState> {

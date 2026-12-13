@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { preparedViewRedirect } from "./prepared-redirect";
 import { appDb } from "@/lib/app/db";
 import { ondaBFor, trialOfferedFor } from "@/lib/pro/onda-b-server";
 import { panelOndaBCopy } from "@/lib/pro/onda-b-copy";
@@ -28,8 +30,13 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /** "SOJI jobs" (spec 2026-11-12 §4): every open job for everyone; score, eligibility, order by profile and alerts for paid plans. */
-export default async function JobsPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function JobsPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const l = appLocale((await params).locale);
+  // Distill 2026-12-13: "Preparadas" left Vagas for Candidaturas. Old links (`?view=prepared`, also the v3 shell's
+  // preparation card) go there; with a job in the link, that job's panel opens in Vagas instead. `?view=ai|remote` need
+  // nothing here: the bar shows them as Todas with the toggle on.
+  const preparedRedirect = preparedViewRedirect(await searchParams, appPath(l, "/jobs"), appPath(l, "/applications"));
+  if (preparedRedirect) redirect(preparedRedirect);
   const c = JOBS_COPY[l];
   const { account, ent } = await currentAccess();
   if (!account) return null;

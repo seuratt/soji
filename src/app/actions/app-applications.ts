@@ -1,5 +1,6 @@
 "use server";
 
+import { appliedWeek } from "@/lib/app/applied-week";
 import { appDb, appJobReader } from "@/lib/app/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -25,7 +26,7 @@ async function gameMove(g: GameCtx, app: Parameters<typeof gameOnMove>[1], from:
  * Applications board actions (APP-070). Every action: signed in + `applications:edit` (paid plans) + the row belongs to the account.
  * Results are plain objects so client components can show a toast; nothing throws to the browser.
  */
-export type ActionResult = { ok: true; id?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" | "date_too_far" | "date_too_old" };
+export type ActionResult = { ok: true; id?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" | "week_limit" | "date_too_far" | "date_too_old" };
 /**
  * createApplication's result (APP-517 QA I2): `created` says whether THIS call made the row, so an "Undo" only ever
  * deletes what it created; `status` is the row's status after the call (the real one when it already existed).
@@ -63,6 +64,11 @@ const done = (id?: string): ActionResult => {
   return { ok: true, id };
 };
 
+/** Free plan: room for one more "Candidatei-me" this week (10 a week, Pedro 2026-12-13). Pro: always. */
+async function appliedRoom(paid: boolean, accountId: string): Promise<boolean> {
+  return paid || (await appliedWeek(accountId)).left > 0;
+}
+
 /** From a job on the site (jobSlug) or an external link with a title. Status SAVED or APPLIED. */
 export async function createApplication(input: {
   jobSlug?: string;
@@ -81,6 +87,11 @@ export async function createApplication(input: {
     const known = await appDb().proApplication.findFirst({ where: { accountId: g.accountId, jobSlug: input.jobSlug }, select: { id: true } });
     if (!known && !applicationRoom({ paid: false }, await activeApplications(g.accountId))) return { ok: false, error: "free_limit" };
   } else if (!g.paid && !applicationRoom({ paid: false }, await activeApplications(g.accountId))) return { ok: false, error: "free_limit" };
+  if (input.status === "APPLIED" && !(await appliedRoom(g.paid, g.accountId))) {
+    // An application already marked applied never counts twice (already() keeps it as it is).
+    const known = input.jobSlug ? await appDb().proApplication.findFirst({ where: { accountId: g.accountId, jobSlug: input.jobSlug, appliedAt: { not: null } }, select: { id: true } }) : null;
+    if (!known) return { ok: false, error: "week_limit" };
+  }
   const cvVersionId =
     input.cvVersionId && (await appDb().cvVersion.findFirst({ where: { id: input.cvVersionId, accountId: g.accountId }, select: { id: true } })) ? input.cvVersionId : null;
   const status: ApplicationStatus = input.status === "APPLIED" ? "APPLIED" : "SAVED";
@@ -180,6 +191,7 @@ export async function changeStatus(id: string, to: string): Promise<ActionResult
   if (!isStatus(to)) return { ok: false, error: "invalid" };
   const row = await own(g.accountId, id);
   if (!row) return { ok: false, error: "not_found" };
+  if (to === "APPLIED" && !row.appliedAt && !(await appliedRoom(g.paid, g.accountId))) return { ok: false, error: "week_limit" };
   const patch = statusPatch(row, to, new Date());
   if (!patch) return { ok: true, id };
   const [, ev] = await appDb().$transaction([
@@ -329,6 +341,7 @@ export async function moveApplication(id: string, to: string): Promise<UndoableR
   if (!g.paid && isClosed(row.status) && !isClosed(to) && !applicationRoom({ paid: false }, await activeApplications(g.accountId))) {
     return { ok: false, error: "free_limit" };
   }
+  if (to === "APPLIED" && !row.appliedAt && !(await appliedRoom(g.paid, g.accountId))) return { ok: false, error: "week_limit" };
   const patch = statusPatch(row, to, new Date());
   if (!patch) return { ok: true, id };
   const [, event] = await appDb().$transaction([

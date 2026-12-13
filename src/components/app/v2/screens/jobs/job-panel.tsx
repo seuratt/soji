@@ -7,7 +7,7 @@ import Link from "next/link";
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Banknote, BookmarkCheck, Bookmark, CircleCheck, Clock, Copy, Ellipsis, ExternalLink, Link2, Quote, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Banknote, BookmarkCheck, Bookmark, CircleCheck, Clock, Copy, Ellipsis, ExternalLink, Link2, Quote, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/app/v2/ui/sheet";
 import { Button } from "@/components/app/v2/ui/button";
 import { Chip } from "@/components/app/v2/ui/chip";
@@ -48,6 +48,8 @@ import { applyCopyFor, type APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import { CV_V2_COPY } from "@/lib/app/copy-cv-v2";
 import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
 import { MatchLevel } from "@/components/app/v2/ui/match-level";
+import { ApplyDoneDialog } from "./apply-done";
+import { PRO_CARD_COPY } from "@/lib/app/copy-apply-done";
 import { Panel } from "@/components/app/v2/ui/panel";
 import { COUNTER_WARN_LEFT } from "@/lib/pro/onda-b";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
@@ -194,6 +196,8 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
   type Data = { state: "loading" } | { state: "ok"; detail: JobDetail } | { state: "error" } | { state: "closed"; closed: ClosedJob | null } | { state: "limited"; limited: { applyHref: string | null; used: number; limit: number } };
   // Onda B: jobs opened this week on the free plan (null on paid plans or with the switch off).
   const [week, setWeek] = React.useState<{ used: number; limit: number; left: number } | null>(null);
+  // Free plan: applications marked this week (10 a week); null on Pro.
+  const [appliedWk, setAppliedWk] = React.useState<{ used: number; limit: number; left: number } | null>(null);
   const [data, setData] = React.useState<Data>({ state: "loading" });
   const [seed, setSeed] = React.useState<JobPrepState | null | undefined>(undefined);
   // APP-544: what this posting asks that the person said (wizard) they don't have.
@@ -212,6 +216,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
       .then((d) => {
         if (!alive) return;
         setWeek(d.week ?? null);
+        setAppliedWk(d.applied ?? null);
         if (d.limited) setData({ state: "limited", limited: d.limited });
         else if (d.detail) {
           setData({ state: "ok", detail: d.detail });
@@ -416,8 +421,10 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
       setStatus("APPLIED");
       onStatus(job.slug, "APPLIED");
       toast.success(t.appliedToast);
-      if (r.created) void celebrate("first-application", null, locale);
-    } else toast.error(r.error === "free_limit" ? appsCopy.errors.free_limit : c.v2.bar.alertErrors.default);
+      setAppliedWk((w) => (w ? { ...w, used: w.used + 1, left: Math.max(0, w.left - 1) } : w));
+      celebrateLater.current = !!r.created;
+      setDoneOpen(true);
+    } else toast.error(r.error === "free_limit" || r.error === "week_limit" ? appsCopy.errors[r.error] : c.v2.bar.alertErrors.default);
   };
 
   // "Sim, candidatei-me" → Candidatada (with the CV used, linked at "Abrir anúncio"), with Desfazer. "Ainda não" → stays,
@@ -443,9 +450,14 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
         setStatus("APPLIED");
         setApp((a) => (a ? { ...a, status: "APPLIED", applyAskedAt: new Date().toISOString() } : a));
         onStatus(job.slug, "APPLIED");
-        void celebrate("first-application", null, locale);
+        setAppliedWk((w) => (w ? { ...w, used: w.used + 1, left: Math.max(0, w.left - 1) } : w));
+        // The milestone waits for "Candidatura registada" to close (two dialogs never stack).
+        celebrateLater.current = true;
+        setDoneOpen(true);
       },
       undo: async () => {
+        setDoneOpen(false);
+        celebrateLater.current = false;
         const u = token ? await undoApplyAnswer({ id, token }) : null;
         if (!u || !u.ok) throw new Error(u ? u.error : "invalid");
         setStatus("SAVED");
@@ -460,6 +472,9 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
     });
   };
   const applyBtnRef = React.useRef<HTMLButtonElement>(null);
+  // Pedro 13/12: "Candidatura registada" (4-tap wizard) right after the person says they applied, never before.
+  const [doneOpen, setDoneOpen] = React.useState(false);
+  const celebrateLater = React.useRef(false);
 
   const copyLink = () => {
     const href = `${window.location.origin}${window.location.pathname}?job=${encodeURIComponent(job.slug)}`;
@@ -585,12 +600,29 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
               locale={locale}
               names={names}
               onLater={() => setEntryOpen(false)}
-              onDone={(draft) => {
-                entryDraft.current = paid ? null : draft;
+              onDone={() => {
+                // The whole CV is saved on every plan now (Pedro 13/12), so nothing waits for the free week.
+                entryDraft.current = null;
                 setEntryOpen(false);
                 // Eligibility and the match are computed on the server from the new profile; then straight into "Candidatar".
                 router.refresh();
-                if (detail) openApply();
+                // Bug 13/12: the dialog read the CVs loaded before the upload and asked for the CV again. Read the panel's data
+                // again first, so "Candidatar" opens with the CV just added already chosen.
+                void jobPanelData(locale, job.slug, { prep: prepOn })
+                  .then((d) => {
+                    if (d.applied) setAppliedWk(d.applied);
+                    if (d.apply) {
+                      setApplyData(d.apply);
+                      setApp(d.apply.app ?? null);
+                    }
+                    if (d.levelHint !== undefined) setLevelHint(d.levelHint);
+                    if (d.hints) setHints(d.hints);
+                  })
+                  .catch(() => undefined)
+                  .finally(() => {
+                    if (prepOn) void reload();
+                    if (detail) openApply();
+                  });
               }}
             />
           )}
@@ -652,16 +684,24 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
                   </Button>
                 </p>
               )}
-            </section>
-          ) : !paid ? (
-            <section className="flex items-start gap-3">
-              <EligibilityIcon status="locked" label={c.v2.eligLocked} />
-              <div className="min-w-0">
-                <p className="v2-label">{t.lockedTitle}</p>
-                <p className="v2-meta">{t.lockedBody}</p>
+              {/* Pedro 13/12: the sale comes right after the free analysis — the tailored version, blurred. */}
+              <div className="v2-procard" data-testid="panel-procard">
+                <div className="v2-grain" aria-hidden />
+                <p className="v2-label">{PRO_CARD_COPY[l].title}</p>
+                <div className="v2-procard-doc" role="img" aria-label={PRO_CARD_COPY[l].docLabel}>
+                  {[92, 70, 84, 55, 78].map((w) => (
+                    <span key={w} style={{ width: `${w}%` }} />
+                  ))}
+                </div>
+                <p className="v2-meta">{PRO_CARD_COPY[l].body}</p>
+                <Button size="sm" className="self-start" asChild>
+                  <Link href={billingHref}>
+                    <Sparkles aria-hidden /> {PRO_CARD_COPY[l].cta}
+                  </Link>
+                </Button>
               </div>
             </section>
-          ) : null}
+          ) : null /* Test 13/12: the free "Podes candidatar-te? · Porque te serve" padlock row is gone (read as a locked job). */}
 
           {(paid ? [...(job.fitText ?? []), ...shownHints] : shownHints).length > 0 && (
             <ul className="flex flex-col gap-1.5" aria-label={c.elig.title}>
@@ -809,21 +849,25 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
             <p id="jp-ask" ref={askRef} tabIndex={-1} className="v2-label outline-none" aria-live="polite">
               {ac.ask.question.replace("{title}", job.title)}
             </p>
-            <div className="flex gap-2">
-              <Button className="flex-1" onClick={() => void answer(true)}>
-                <CircleCheck aria-hidden /> {ac.ask.yes}
-              </Button>
-              <Button variant="secondary" className="flex-1" onClick={() => void answer(false)}>
-                {ac.ask.no}
-              </Button>
-            </div>
+            {/* Test 13/12: "Ainda não" is gone (it confused and the question simply waits); only the real answer stays. */}
+            <Button block onClick={() => void answer(true)}>
+              <CircleCheck aria-hidden /> {ac.ask.yes}
+            </Button>
           </div>
         ) : (
           <ApplyPrimary
             stage={stage}
             ac={ac}
             t={t}
-            quotaText={ai === "ok" || ai === "check" || ai === "retry" ? quotaText : ""}
+            quotaText={
+              appliedWk
+                ? appliedWk.left > 0
+                  ? t.appliedLeft.replace("{left}", String(appliedWk.left)).replace("{limit}", String(appliedWk.limit))
+                  : t.appliedNone
+                : ai === "ok" || ai === "check" || ai === "retry"
+                  ? quotaText
+                  : ""
+            }
             messageOnly={prep?.prep?.kind === "MESSAGE"}
             statusLabel={appsCopy.status[(app?.status ?? status ?? "SAVED") as keyof typeof appsCopy.status] ?? t.saved}
             appsHref={appsHref}
@@ -883,6 +927,22 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
         </div>
       </SheetFooter>
 
+      <ApplyDoneDialog
+        open={doneOpen}
+        onOpenChange={(o) => {
+          setDoneOpen(o);
+          if (!o && celebrateLater.current) {
+            celebrateLater.current = false;
+            void celebrate("first-application", null, locale);
+          }
+        }}
+        locale={locale}
+        job={{ title: job.title, company: job.company }}
+        jobsHref={appPath(l, "/jobs")}
+        appsHref={appsHref}
+        profileHref={appPath(l, "/profile")}
+        billingHref={billingHref}
+      />
       {detail && (
         <ApplyDialog
           key={applyKey}
@@ -900,8 +960,8 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
           cvs={applyData?.cvs ?? []}
           sourceLabels={CV_V2_COPY[l].source}
           cvBase={cvBase}
-          profileHref={appPath(l, "/profile")}
-          cvStartHref={{ upload: `${appPath(l, "/profile")}?cv-start=upload#cvs`, create: `${appPath(l, "/profile")}?cv-start=create#cvs` }}
+          profileHref={`${appPath(l, "/profile")}?job=${encodeURIComponent(job.slug)}`}
+          cvStartHref={{ upload: `${appPath(l, "/profile")}?cv-start=upload&job=${encodeURIComponent(job.slug)}#cvs`, create: `${appPath(l, "/profile")}?cv-start=create&job=${encodeURIComponent(job.slug)}#cvs` }}
           onUpgrade={() => {
             setApplyOpen(false);
             if (trialAvailable)

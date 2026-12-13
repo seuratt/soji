@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { TextArrow } from "@/components/text-arrow";
 import { Link } from "@/i18n/navigation";
 import type { ProcessRow } from "@/lib/platform-process";
 import { ProcessFacts } from "@/components/platform-process-facts";
@@ -31,7 +32,7 @@ export async function TrustBlock({ locale, data }: { locale: string; data: AiTru
         <h2 id="trust-block" className="text-sm font-semibold text-text">{t("trustTitleCompany")}</h2>
         <p className="mt-2 text-sm text-text-muted">{t("trustCareers", { company: data.company, ats: data.ats, date: data.checked })}</p>
         <p className="mt-3 text-sm">
-          <Link href="/tools/scam-check" className="font-medium text-accent-strong hover:underline">{t("trustScam")} →</Link>
+          <Link href="/tools/scam-check" className="font-medium text-accent-strong hover:underline">{t("trustScam")}<TextArrow className="ml-1.5" /></Link>
         </p>
       </section>
     );
@@ -49,15 +50,15 @@ export async function TrustBlock({ locale, data }: { locale: string; data: AiTru
       <ProcessFacts locale={locale} rows={data.process} className="mt-4" />
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
         {data.review && (
-          <li><Link href={`/blog/${data.review.slug}`} className="font-medium text-accent-strong hover:underline">{t("trustReview", { platform: data.platform })} →</Link></li>
+          <li><Link href={`/blog/${data.review.slug}`} className="font-medium text-accent-strong hover:underline">{t("trustReview", { platform: data.platform })}<TextArrow className="ml-1.5" /></Link></li>
         )}
         {data.dataPage && (
-          <li><Link href={data.dataPage} className="font-medium text-accent-strong hover:underline">{tp("title", { name: data.platform })} →</Link></li>
+          <li><Link href={data.dataPage} className="font-medium text-accent-strong hover:underline">{tp("title", { name: data.platform })}<TextArrow className="ml-1.5" /></Link></li>
         )}
         {data.hub && (
-          <li><Link href={data.hub} className="font-medium text-accent-strong hover:underline">{t("trustHub", { platform: data.platform })} →</Link></li>
+          <li><Link href={data.hub} className="font-medium text-accent-strong hover:underline">{t("trustHub", { platform: data.platform })}<TextArrow className="ml-1.5" /></Link></li>
         )}
-        <li><Link href="/tools/scam-check" className="font-medium text-accent-strong hover:underline">{t("trustScam")} →</Link></li>
+        <li><Link href="/tools/scam-check" className="font-medium text-accent-strong hover:underline">{t("trustScam")}<TextArrow className="ml-1.5" /></Link></li>
       </ul>
     </section>
   );

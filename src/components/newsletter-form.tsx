@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
+import { TextArrow } from "@/components/text-arrow";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { subscribeToNewsletter, type SubscribeState } from "@/app/actions/newsletter";
@@ -56,8 +57,9 @@ export function NewsletterForm({
         <div className="w-full py-3.5 text-sm">
           <p className="font-medium text-accent-strong">{state.already ? tc("already") : successMessage}</p>
           {state.token && (
-            <Link href={`/alerts/${state.token}`} className="mt-2 inline-block font-semibold text-text underline hover:text-accent-strong">
+            <Link href={`/alerts/${state.token}`} className="mt-2 inline-flex items-center gap-1.5 font-semibold text-text underline hover:text-accent-strong">
               {ta("customizeCta")}
+              <TextArrow />
             </Link>
           )}
         </div>

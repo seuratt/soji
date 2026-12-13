@@ -15,8 +15,8 @@ import { CV_DOC_LOCALES, type CvDoc, type CvDocLocale } from "@/lib/cv/render";
  * whatever passes here is delivered, so every check that protects the person is blocking.
  */
 /**
- * @deprecated APP-559: there is no separate CV AI quota any more; every AI kind uses the one weekly pool (`aiPoolCounts`,
- * job-prep `jobPrepAllowance`). Kept only so older references compile.
+ * @deprecated APP-559: there is no separate CV AI quota any more. Since 2026-12-13 every AI kind spends CREDITS from one
+ * balance (a review, a translation or "create my CV" costs 2; src/lib/app/ai/credits.ts). Kept only so older references compile.
  */
 export const AI_REQUESTS_PER_WEEK = 10;
 export const LEASE_MS = 30 * 60_000;
@@ -28,7 +28,7 @@ export const AI_KINDS = ["REVIEW", "LANGUAGE", "CREATE"] as const;
 export type AiKind = (typeof AI_KINDS)[number];
 export const AI_STATUSES = ["QUEUED", "CLAIMED", "READY", "FAILED"] as const;
 export type AiStatus = (typeof AI_STATUSES)[number];
-/** Statuses that use one of the week's requests. FAILED never counts: a failure on our side does not cost the person anything. */
+/** Statuses whose request costs its credits. FAILED never counts: a failure on our side does not cost the person anything. */
 export const COUNTED: AiStatus[] = ["QUEUED", "CLAIMED", "READY"];
 /** Target languages for "other language": Latin script only, the PDF font has no other glyphs (spec §8.3). */
 export const AI_TARGET_LOCALES: readonly CvDocLocale[] = CV_DOC_LOCALES;

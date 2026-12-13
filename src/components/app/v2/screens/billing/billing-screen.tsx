@@ -13,7 +13,6 @@ import { Button } from "@/components/app/v2/ui/button";
 import { Field, Input } from "@/components/app/v2/ui/field";
 import { toast } from "@/components/app/v2/ui/toast";
 import { buyPass, joinWaitlist, openPortal, startCheckout, startTrial } from "@/app/actions/app-billing";
-import { PriceTag } from "@/components/app/v2/ui/price-tag";
 import { pauseSubscription, resumeSubscription } from "@/app/actions/app-pause";
 import type { OndaCCopy } from "@/lib/app/copy-onda-c";
 import type { OndaBBilling } from "@/lib/pro/onda-b-billing";
@@ -25,6 +24,7 @@ import type { BILLING_COPY } from "@/lib/app/copy-billing";
 import type { FOUNDER_COPY } from "@/lib/app/copy-founder";
 import type { PLUS_COPY } from "@/lib/app/copy-plus";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
+import { PlanPickerApp } from "@/components/pricing/plan-picker-app";
 
 type V1 = (typeof BILLING_COPY)[keyof typeof BILLING_COPY];
 type Founder = (typeof FOUNDER_COPY)[keyof typeof FOUNDER_COPY];
@@ -404,20 +404,8 @@ function OndaBPlans({ b, onCheckout, pending, run, errors }: { b: OndaBBilling; 
       {b.rows.length > 0 && (
         <Section title={b.title}>
           <p className="v2-body mb-3">{b.lead}</p>
-          <List>
-            {b.rows.map((r) => (
-              <Row
-                key={r.plan}
-                title={r.name}
-                meta={[<PriceTag key="p" price={r.price} unit={r.unit} was={r.was} wasLabel={r.wasLabel ?? undefined} save={r.save} />, r.note]}
-                actionLabel={r.buyable ? (r.plan === "pass" ? b.buyPass : b.subscribe) : undefined}
-                onClick={r.buyable && !pending ? () => (r.plan === "pass" ? onPass() : onCheckout(r.plan)) : undefined}
-                data-onda-b-plan={r.plan}
-              />
-            ))}
-          </List>
-          <p className="v2-body mt-3">{b.guarantee}</p>
-          <p className="v2-caption mt-1">{b.applyFree}</p>
+          {/* Pedro 2026-12-13: OpenBot-style picker (same actions: buyPass / startCheckout). */}
+          <PlanPickerApp b={b} pending={pending} onPass={onPass} onCheckout={onCheckout} />
         </Section>
       )}
     </>

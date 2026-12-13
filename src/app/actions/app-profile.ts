@@ -8,7 +8,6 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { PROFILE_LIMITS as L } from "@/lib/app/profile-limits";
 import { currentAccess } from "@/lib/app/entitlements-server";
-import { ondaAFor } from "@/lib/app/onda-a-server";
 import { PASTE_MAX, PASTE_MIN } from "@/lib/app/onda-a";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { extractFile, ExtractError } from "@/lib/cv/extract";
@@ -206,13 +205,13 @@ export async function readCvText(text: string): Promise<{ ok: true; draft: Profi
   }
 }
 
-/** Saves a confirmed draft. Paid plans: everything (replaces experience/education/skills). Free plan: languages only (basics). */
+/** Saves a confirmed draft: everything (replaces experience/education/skills), on every plan. */
 export async function applyProfileDraft(draft: ProfileDraft, opts: SaveOpts = {}): Promise<ProfileResult> {
-  const { account, ent } = await currentAccess();
+  const { account } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
-  // Onda A (Pedro 2026-12-13): with the switch on, the free plan saves the whole CV too (the match needs it); editing the
-  // full profile by hand stays Pro.
-  const paid = ent.can("profile", "edit") || (await ondaAFor(account));
+  // Pedro 2026-12-13 (end-to-end test): the free plan keeps the whole CV it imports (the match, the jobs for you and the
+  // profile need it). Editing the full profile by hand stays Pro (saveProfileSection checks that on its own).
+  const paid = true;
   const saveProfileSection = (section: ProfileSection, payload: unknown, o: SaveOpts) => saveSectionFor(account, paid, section, payload, o);
   const langs = languagesSchema.safeParse(uniqueLanguages(draft.languages));
   if (!langs.success) return { ok: false, error: "invalid" };

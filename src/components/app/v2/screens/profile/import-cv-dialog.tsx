@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 import { Button } from "@/components/app/v2/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
 import { FileDrop } from "@/components/app/v2/ui/file-drop";
@@ -20,8 +21,13 @@ const ACCEPT = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-office
  * "Importar do CV" (APP-529, kept from the v1 Perfil): upload → read → show what was found → save. Same actions as v1
  * (`readCvForProfile`, `applyProfileDraft`); nothing is saved until the person confirms.
  */
-export function ImportCvDialog({ open, onOpenChange, c, pc, paid }: { open: boolean; onOpenChange: (o: boolean) => void; c: ProfileV2Copy; pc: P; paid: boolean }) {
+export function ImportCvDialog({ open, onOpenChange, c, pc }: { open: boolean; onOpenChange: (o: boolean) => void; c: ProfileV2Copy; pc: P; paid: boolean }) {
   const router = useRouter();
+  const nav = useNavigate();
+  const pathname = usePathname();
+  const q = useSearchParams();
+  // Came from a job (the Candidatar dialog's links carry ?job=): after saving, straight back to that job, never a dead end.
+  const fromJob = q?.get("job")?.match(/^[a-z0-9][a-z0-9-]{0,160}$/i)?.[0] ?? null;
   const [file, setFile] = React.useState<File | null>(null);
   const [fileError, setFileError] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState<ProfileDraft | null>(null);
@@ -61,7 +67,8 @@ export function ImportCvDialog({ open, onOpenChange, c, pc, paid }: { open: bool
     if (!r.ok) return setError(pc.errors[r.error]);
     toast.success(pc.saved);
     change(false);
-    router.refresh();
+    if (fromJob && pathname) nav.push(`${pathname.replace(/\/profile\/?$/, "/jobs")}?job=${encodeURIComponent(fromJob)}&apply=1`);
+    else router.refresh();
   }
 
   return (
@@ -69,7 +76,7 @@ export function ImportCvDialog({ open, onOpenChange, c, pc, paid }: { open: bool
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{draft ? k.review : k.title}</DialogTitle>
-          <DialogDescription>{draft ? (paid ? k.replaces : k.freeOnly) : k.intro}</DialogDescription>
+          <DialogDescription>{draft ? k.replaces : k.intro}</DialogDescription>
         </DialogHeader>
         {!draft ? (
           <form id="pf-import" onSubmit={read} className="grid gap-3" noValidate>

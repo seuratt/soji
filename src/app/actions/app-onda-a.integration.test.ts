@@ -54,11 +54,10 @@ describe.skipIf(!run)("Onda A in a local database", () => {
     await prisma.proProfile.deleteMany({ where: { accountId: account } });
   });
 
-  it("switch off: the free plan keeps only the CV's languages (as before)", async () => {
+  it("switch off: the free plan also saves the whole CV (Pedro 2026-12-13: every plan keeps the imported CV)", async () => {
     user.onda = false;
     expect(await applyProfileDraft(draft, { quiet: true })).toEqual({ ok: true });
-    expect(await prisma.proExperience.count({ where: { accountId: account } })).toBe(0);
-    expect(await prisma.proSkill.count({ where: { accountId: account } })).toBe(0);
+    expect((await prisma.proExperience.findMany({ where: { accountId: account } })).map((e) => e.title)).toEqual(["Customer Support Specialist"]);
     expect((await prisma.proProfile.findUnique({ where: { accountId: account } }))?.languages).toEqual([{ code: "en", level: "C1" }]);
   });
 

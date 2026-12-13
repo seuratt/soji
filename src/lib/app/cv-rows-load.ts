@@ -32,15 +32,13 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
   // APP-558 I3: failed "Criar o meu CV" sources are removed; the internal source of a CREATE is never listed (Lead 6).
   await cleanupFailedCreateSources(account.id).catch(() => 0);
   const hidden = await createSourceIds(account.id);
-  const [allVersions, usage, requests, settings, pool, packCredits, file] = await Promise.all([
+  const [allVersions, usage, requests, settings, pool, file] = await Promise.all([
     appDb().cvVersion.findMany({ where: { accountId: account.id }, orderBy: { updatedAt: "desc" } }),
     appDb().proApplication.groupBy({ by: ["cvVersionId"], where: { accountId: account.id, cvVersionId: { not: null } }, _count: true }),
     appDb().aiCvRequest.findMany({ where: { accountId: account.id, createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } }, orderBy: { createdAt: "desc" } }),
     getAppSettings(),
     // APP-559: the one weekly AI pool (preparations + CV AI), not a separate CV quota.
     jobPrepUsage(account.id, ent as Entitlement, now),
-    // M9: CV_REVIEW pack credits still pass a CV AI request once the pool is used (same rule as createRequest).
-    appDb().proCredit.aggregate({ where: { accountId: account.id, kind: "CV_REVIEW" }, _sum: { qty: true } }).then((r) => Math.max(0, r._sum.qty ?? 0)),
     appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } }),
   ]);
   // R2-m3 · paused for THIS account: what a new review/translation of it may use (switch on → Codex too).
@@ -135,7 +133,8 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
     enabled: settings.cvAiEnabled,
     can: ent.can("cvAi", "edit"),
     trialBlocked: ent.aiTrialBlocked,
-    quotaLeft: pool.left + packCredits,
+    // Credits (13/12): pool.left already counts the pack credits (CV_REVIEW ×2, JOB_PREP ×3), net of what was spent.
+    quotaLeft: pool.left,
     quotaLimit: pool.limit,
     consented: hasCvAiConsent(account, settings.aiCodexConsent),
     /** Codex provider · the switch "ai_codex_consent": the consent dialog names Anthropic and OpenAI. */

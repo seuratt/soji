@@ -99,6 +99,9 @@
   --v2-shadow-pop: 0 12px 32px rgba(0, 0, 0, .48), 0 0 0 1px rgba(255, 255, 255, .08);
   --v2-shadow-lift: 0 12px 32px rgba(0, 0, 0, .1), 0 0 0 1px rgba(255, 255, 255, .045);
   --v2-toast-bg: #2a2a2a;
+  --v2-toast-fg: #f5f5f6;          /* v2 dark inverts the toast (light bg, dark text); v3 keeps it dark */
+  --v2-toast-action: #a5a8ff;
+  --v2-toast-action-hover: rgba(255, 255, 255, .08);
   --v2-layer-hover: #2a2a2a;
   --v2-layer-press: #303030;
   /* Accent: SOJI indigo + amber (/pro), not OpenBot's blue. */
@@ -494,3 +497,132 @@ html.v3-sweeping::view-transition-new(root) { z-index: 1; }
 .soji-app[data-ui="v2"] .v3-keys { gap: 12px; }
 .soji-app[data-ui="v2"] .v3-keys .v2-kbd { min-width: 24px; text-align: center; color: var(--v2-fg-2); }
 .soji-app[data-ui="v2"] .v3-settings-scope section[hidden] { display: none !important; }
+
+/* ───────── 10. Shell round 2 (Pedro, 2026-12-13): quieter tabs and dock, joined shapes, mascot, credits ─────────
+ * Tabs: the active tab takes the canvas colour and flows into the page with concave outer corners (OpenBot); the
+ * others are quiet text. Dock: glued to the right edge with concave corners, a compact mascot pill while nothing runs.
+ * The header line is drawn as a 1 px background stripe so the active tab can cover it. */
+.soji-app[data-ui="v2"][data-v3] { --v3-dock-bg: var(--v2-surface); --v3-join-r: 10px; }
+.dark .soji-app[data-ui="v2"][data-v3] { --v3-dock-bg: #262628; }
+@container shell (min-width: 900px) {
+  .soji-app[data-ui="v2"][data-v3] .v2-top {
+    border-bottom-color: transparent;
+    background: linear-gradient(to top, var(--v2-border-strong) 1px, var(--v3-tabs-bar) 1px);
+  }
+  .soji-app[data-ui="v2"][data-v3] .v3-tabs { align-items: flex-end; gap: 2px; padding: 0 var(--v3-join-r); overflow-y: hidden; }
+}
+.soji-app[data-ui="v2"][data-v3] .v3-tab { height: 26px; margin-bottom: 7px; border-radius: 7px; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"][data-v3] .v3-tab:not([data-active]) .v3-tab-main { font-weight: 450; }
+.soji-app[data-ui="v2"][data-v3] .v3-tab:not([data-active]):hover { background: color-mix(in srgb, var(--v2-fg) 5%, transparent); }
+.soji-app[data-ui="v2"][data-v3] .v3-tab[data-active] {
+  height: 34px; margin-bottom: 0; border-radius: var(--v3-join-r) var(--v3-join-r) 0 0; background: var(--v2-bg); color: var(--v2-fg);
+}
+.soji-app[data-ui="v2"][data-v3] .v3-tab[data-active] .v3-tab-main { padding-bottom: 2px; }
+.soji-app[data-ui="v2"][data-v3] .v3-tab[data-active]::before,
+.soji-app[data-ui="v2"][data-v3] .v3-tab[data-active]::after {
+  content: ""; display: block; position: absolute; bottom: 0; top: auto; width: var(--v3-join-r); height: var(--v3-join-r); pointer-events: none;
+}
+.soji-app[data-ui="v2"][data-v3] .v3-tab[data-active]::before {
+  left: calc(-1 * var(--v3-join-r));
+  background: radial-gradient(circle at 0 0, transparent calc(var(--v3-join-r) - .5px), var(--v2-bg) var(--v3-join-r));
+}
+.soji-app[data-ui="v2"][data-v3] .v3-tab[data-active]::after {
+  right: calc(-1 * var(--v3-join-r));
+  background: radial-gradient(circle at 100% 0, transparent calc(var(--v3-join-r) - .5px), var(--v2-bg) var(--v3-join-r));
+}
+.soji-app[data-ui="v2"][data-v3] .v3-tab-add { width: 26px; height: 26px; margin-bottom: 7px; align-self: flex-end; }
+
+/* Dock: glued to the right edge, rounded only on the left, concave corners above and below. */
+.soji-app[data-ui="v2"][data-v3] .v3-dock,
+.dark .soji-app[data-ui="v2"][data-v3] .v3-dock {
+  right: 0; gap: 4px; padding: 6px 4px 6px 6px; border: 0; border-radius: 16px 0 0 16px;
+  background: var(--v3-dock-bg); -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: -1px 0 0 var(--v2-border), -8px 0 24px -14px rgba(0, 0, 0, .28);
+  transition: padding var(--v2-dur-base) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"][data-v3] .v3-dock::before,
+.soji-app[data-ui="v2"][data-v3] .v3-dock::after {
+  content: ""; position: absolute; right: 0; width: 14px; height: 14px; pointer-events: none;
+}
+.soji-app[data-ui="v2"][data-v3] .v3-dock::before { top: -14px; background: radial-gradient(circle at 0 0, transparent 13.5px, var(--v3-dock-bg) 14px); }
+.soji-app[data-ui="v2"][data-v3] .v3-dock::after { bottom: -14px; background: radial-gradient(circle at 0 100%, transparent 13.5px, var(--v3-dock-bg) 14px); }
+.soji-app[data-ui="v2"][data-v3] .v3-dock[data-compact] { padding: 4px 3px 4px 4px; border-radius: 14px 0 0 14px; }
+@container shell (min-width: 900px) {
+  .soji-app[data-ui="v2"][data-v3] .v2-main { padding-right: 56px; }
+}
+
+/* Mascot button: asleep / thinking / celebrating (decorative image; the button's name says it in words). */
+.soji-app[data-ui="v2"][data-v3] .v3-dock-mascot {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px;
+  background: none; cursor: pointer;
+}
+.soji-app[data-ui="v2"][data-v3] .v3-dock[data-compact] .v3-dock-mascot { width: 36px; height: 36px; }
+.soji-app[data-ui="v2"][data-v3] .v3-dock-mascot:hover,
+.soji-app[data-ui="v2"][data-v3] .v3-dock-mascot[data-state="open"] { background: var(--v2-surface-2); }
+.dark .soji-app[data-ui="v2"][data-v3] .v3-dock-mascot:is(:hover, [data-state="open"]) { background: rgba(255, 255, 255, .06); }
+.soji-app[data-ui="v2"][data-v3] .v3-dock-mascot:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 1px; }
+.soji-app[data-ui="v2"][data-v3] .v3-dock-mascot-pose { display: grid; place-items: center; animation: v3-mascot-in var(--v2-dur-base) var(--v2-ease-out); }
+.soji-app[data-ui="v2"][data-v3] .v3-dock-mascot-img { width: 28px; height: 28px; object-fit: contain; }
+.soji-app[data-ui="v2"][data-v3] .v3-dock[data-compact] .v3-dock-mascot-img { width: 26px; height: 26px; }
+.soji-app[data-ui="v2"][data-v3] .v3-dock[data-mood="dormir"] .v3-dock-mascot-img { opacity: .82; }
+.soji-app[data-ui="v2"][data-v3] .v3-dock[data-mood="pensar"] .v3-dock-mascot-pose { animation: v3-mascot-bob 1.8s var(--v2-ease-out) infinite alternate; }
+.soji-app[data-ui="v2"][data-v3] .v3-dock[data-mood="celebrar"] .v3-dock-mascot-pose { animation: v3-mascot-pop 480ms var(--v2-ease-out); }
+@keyframes v3-mascot-in { from { opacity: 0; transform: scale(.8); } }
+@keyframes v3-mascot-bob { to { transform: translateY(-2px); } }
+@keyframes v3-mascot-pop { 40% { transform: scale(1.18) rotate(-6deg); } }
+
+/* Dock items and activity rows enter one after the other (50 ms apart). */
+@keyframes v3-act-in { from { opacity: 0; transform: translateX(6px); } }
+.soji-app[data-ui="v2"][data-v3] .v3-dock-item,
+.soji-app[data-ui="v2"][data-v3] .v3-activity :is(.v3-activity-group-title, .v3-activity-row) {
+  animation: v3-act-in var(--v2-dur-base) var(--v2-ease-out) both; animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+/* Activity list (opens to the left of the dock). */
+.soji-app[data-ui="v2"][data-v3] .v3-activity { min-width: 248px; max-width: 300px; }
+.soji-app[data-ui="v2"][data-v3] .v3-activity-title { color: var(--v2-fg); font-size: 13px; font-weight: 600; }
+.soji-app[data-ui="v2"][data-v3] .v3-activity-group + .v3-activity-group { margin-top: 4px; }
+.soji-app[data-ui="v2"][data-v3] .v3-activity-group-title { display: flex; align-items: center; gap: 8px; padding-top: 8px; }
+.soji-app[data-ui="v2"][data-v3] .v3-activity-pose { width: 24px; height: 24px; flex-shrink: 0; object-fit: contain; }
+.soji-app[data-ui="v2"][data-v3] .v3-activity-row .v2-menu-text { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.soji-app[data-ui="v2"][data-v3] .v3-activity-row-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"][data-v3] .v3-activity-n { color: var(--v2-fg-3); font-size: 12px; }
+.soji-app[data-ui="v2"][data-v3] .v3-activity-empty { display: flex; align-items: center; gap: 10px; padding: 6px 10px 10px; color: var(--v2-fg-2); font-size: 13px; line-height: 18px; }
+.soji-app[data-ui="v2"][data-v3] .v3-activity-empty .v3-activity-pose { width: 32px; height: 32px; }
+
+/* Credits: ✦ counter in the rail, balance + "Obter" at the top of the account menu. */
+.soji-app[data-ui="v2"][data-v3] .v3-credits {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; width: 40px; padding: 5px 0; border-radius: 10px;
+  color: var(--v2-fg-2); font-size: 11px; font-weight: 600; line-height: 14px; text-decoration: none;
+}
+.soji-app[data-ui="v2"][data-v3] .v3-credits svg { width: 15px; height: 15px; color: var(--v3-amber); }
+.soji-app[data-ui="v2"][data-v3] .v3-credits:hover { background: var(--v2-surface-2); color: var(--v2-fg); }
+.soji-app[data-ui="v2"][data-v3] .v3-credits:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 1px; }
+.soji-app[data-ui="v2"][data-v3] .v3-credits[data-empty] { color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"][data-v3] .v3-credits[data-empty] svg { color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"][data-v3] .v3-credits-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px 4px; font-size: 13px; color: var(--v2-fg-2);
+}
+.soji-app[data-ui="v2"][data-v3] .v3-credits-n { display: inline-flex; align-items: center; gap: 4px; color: var(--v2-fg); font-weight: 600; }
+.soji-app[data-ui="v2"][data-v3] .v3-credits-n svg { width: 14px; height: 14px; color: var(--v3-amber); }
+.soji-app[data-ui="v2"][data-v3] .v3-credits-buy { margin-bottom: 4px; }
+.soji-app[data-ui="v2"][data-v3] .v3-credits-buy .v2-menu-text { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.soji-app[data-ui="v2"][data-v3] .v3-credits-get {
+  padding: 2px 10px; border-radius: 999px; background: var(--v2-brand-btn); color: #fff; font-size: 12px; font-weight: 600; line-height: 18px;
+}
+
+/* Phones and tablets: "+ Registar" in the top bar on Candidaturas and Dinheiro (no floating +); the rail has it on desktop. */
+.soji-app[data-ui="v2"][data-v3] .v3-top-register { gap: 4px; padding: 0 10px; }
+.soji-app[data-ui="v2"][data-v3] .v3-top-register svg { width: 16px; height: 16px; }
+@container shell (min-width: 900px) {
+  .soji-app[data-ui="v2"][data-v3] .v3-top-register { display: none; }
+}
+/* Without the floating +, phones need less room under the page. */
+@container shell (max-width: 899px) {
+  .soji-app[data-ui="v2"][data-v3] .v2-col { --v2-fab-clearance: 108px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"][data-v3] :is(.v3-dock-mascot-pose, .v3-dock-item, .v3-activity-group-title, .v3-activity-row) { animation: none !important; }
+  .soji-app[data-ui="v2"][data-v3] .v3-dock { transition: none; }
+}

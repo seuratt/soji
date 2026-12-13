@@ -57,6 +57,10 @@ import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { Lock } from "lucide-react";
 import { ActivityProvider, AiRing, Dock, TabStrip, useShellActivity, useV3Keys } from "./shell-v3-extras";
+import { CreditsCounter, CreditsMenuBlock, CreditsProvider } from "./shell-credits";
+
+/** v3 (Pedro, 2026-12-13): "+ Registar" only where applications and money are logged; no floating + on phones. */
+export const REGISTER_DESTINATIONS: readonly DestinationKey[] = ["applications", "money"];
 
 /**
  * v2 shell (PLANO_REDESIGN_UX_UI.md §5.1, APP-511). Docs: docs/design-system/SOJI_APP_UI.md §5 "Shell".
@@ -128,7 +132,7 @@ export const initials = (name: string, email: string) =>
     .join("");
 
 /** Writes the device class on <body> while the shell is mounted (layers are portalled there). */
-function useDeviceClass(ref: React.RefObject<HTMLDivElement | null>) {
+function useDeviceClass(ref: React.RefObject<HTMLDivElement | null>, noFab = false) {
   React.useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -136,7 +140,7 @@ function useDeviceClass(ref: React.RefObject<HTMLDivElement | null>) {
     const write = (w: number) => {
       const cls = appWidthFor(w);
       if (body.dataset.appW !== cls) body.dataset.appW = cls;
-      const fab = cls === "wide" ? "0" : "1";
+      const fab = cls === "wide" || noFab ? "0" : "1";
       if (body.dataset.appFab !== fab) body.dataset.appFab = fab;
     };
     write(el.getBoundingClientRect().width);
@@ -147,7 +151,7 @@ function useDeviceClass(ref: React.RefObject<HTMLDivElement | null>) {
       delete body.dataset.appW;
       delete body.dataset.appFab;
     };
-  }, [ref]);
+  }, [ref, noFab]);
 }
 
 /** Sidebar collapsed to icons, remembered per browser (a per-viewer convenience; expanded when storage is blocked). */
@@ -198,6 +202,7 @@ export function AppShellV2(props: AppShellV2Props) {
   return (
     <V3Provider on={props.v3 === true}>
       <ActivityProvider on={props.v3 === true}>
+      <CreditsProvider on={props.v3 === true}>
       <UpgradeProvider config={props.upgrade ?? null}>
         <CaptureProvider labels={c.capture}>
           {/* v3 (Pedro, 2026-12-13): no first-visit tips. Without a provider, useTip never opens one. */}
@@ -208,6 +213,7 @@ export function AppShellV2(props: AppShellV2Props) {
           )}
         </CaptureProvider>
       </UpgradeProvider>
+      </CreditsProvider>
       </ActivityProvider>
     </V3Provider>
   );
@@ -236,7 +242,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
   const mainRef = React.useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useCollapsed();
   const { openCapture } = useCapture();
-  useDeviceClass(shellRef);
+  useDeviceClass(shellRef, v3 === true);
   // APP-545: link clicks and programmatic pushes dim the page at once and show the target's skeleton after 300 ms.
   const navPending = useNavPending(base, mainRef);
   useAuraFollow(); // motion M11
@@ -246,6 +252,8 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
   const viewDir = viewDirection(lastPath.from, lastPath.to);
   // While another page is on its way, the navigation already shows where you are going (optimistic active item).
   const active = activeDestination(navPending?.intent === "page" ? navPending.target.pathname : pathname, base);
+  // Distill 2026-12-13 (Pedro): Hoje is one centred column; on its home the context column (Resumo/Calendário) is not shown.
+  const homeNoCtx = v3 && active === "today" && pathname.replace(/\/$/, "") === base.replace(/\/$/, "");
   const jobsNew = useJobsNewCount(counts.jobsNew === true, locale);
   useV3Keys(v3 === true, base, collapsed, setCollapsed);
   // APP-536: shell-wide tips — "N para registar" on the 2nd visit to Hoje, "⌘K" from the 3rd session (desktop keyboard only).
@@ -287,7 +295,9 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
   // APP-545: while another page is on its way, the top bar shows the destination (never the old page's title).
   const titlePath = navPending?.intent === "page" ? navPending.target.pathname : pathname;
   const title = shellTitle({ destinationLabel: active ? label(active) : null, atDestinationRoot: !!root && titlePath.replace(/\/$/, "") === root.replace(/\/$/, ""), pageTitle: navPending?.intent === "page" ? null : pageTitle });
-  const meProps = { c, base, user, hidden, signOut, planLabel };
+  const meProps = { c, base, user, hidden, signOut, planLabel, locale };
+  // v3: "+ Registar" only on Candidaturas and Dinheiro (rail on desktop, top bar on phones).
+  const canRegister = !v3 || (!!active && REGISTER_DESTINATIONS.includes(active));
   const sp = useSearchParams();
   const search = sp?.toString() ?? "";
 
@@ -295,7 +305,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
     <PageTitleProvider value={titleCtx}>
     <div ref={shellRef} className="v2-shell">
       <a href="#app-main" className="v2-skip">{c.top.skip}</a>
-      <div className="v2-shell-grid" data-collapsed={collapsed ? "" : undefined}>
+      <div className="v2-shell-grid" data-collapsed={collapsed || homeNoCtx ? "" : undefined}>
         {v3 ? (
           <RailV3
             locale={locale}
@@ -385,7 +395,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
               <PanelLeft aria-hidden="true" />
             </Button>
             <span className="v2-top-title">{title}</span>
-            {v3 && <TabStrip locale={locale} base={base} href={`${pathname}${search ? `?${search}` : ""}`} title={title} />}
+            {v3 && <TabStrip locale={locale} base={base} href={`${pathname}${search ? `?${search}` : ""}`} title={title} pending={!!navPending} />}
             <Tip open={cmdkTip.open} onClose={cmdkTip.close} onShow={cmdkTip.announce} text={tipsCopy.tips.cmdk.replace("{key}", cmdkTip.open ? cmdkLabel() : "⌘K")} closeLabel={tipsCopy.close} side="bottom" align="start">
               <button type="button" className="v2-search" onClick={() => window.dispatchEvent(new Event("soji:palette"))}>
                 <Search aria-hidden="true" />
@@ -397,9 +407,16 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
             <Button variant="icon" className="v2-top-search" aria-label={c.top.searchShort} onClick={() => window.dispatchEvent(new Event("soji:palette"))}>
               <Search aria-hidden="true" />
             </Button>
+            {v3 && canRegister && (
+              <Button size="sm" className="v3-top-register" onClick={() => openCapture()}>
+                <Plus aria-hidden="true" />
+                <span>{c.capture.register}</span>
+              </Button>
+            )}
             {game && <GameBarChip locale={locale} href={`${base}/progress`} bar={game} />}
             <NotificationsBellV2 locale={locale} />
-            <ThemeMenu c={c} />
+            {/* v3: theme and help live in the account menu (Pedro, 2026-12-13). */}
+            {!v3 && <ThemeMenu c={c} />}
             <AccountMenu {...meProps} variant="top" />
           </header>
           <main ref={mainRef} id="app-main" tabIndex={-1} className="v2-main" data-nav-pending={navPending?.intent} aria-busy={navPending ? true : undefined} aria-label={pendingPage ? c.top.loadingTo.replace("{d}", title || c.top.loading) : undefined}>
@@ -423,9 +440,11 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
           );
         })}
       </nav>
-      <button type="button" className="v2-fab" aria-label={c.capture.registerShort} onClick={() => openCapture()}>
-        <Plus aria-hidden="true" />
-      </button>
+      {!v3 && (
+        <button type="button" className="v2-fab" aria-label={c.capture.registerShort} onClick={() => openCapture()}>
+          <Plus aria-hidden="true" />
+        </button>
+      )}
       <CommandPaletteV2 locale={locale} base={base} hidden={hidden} locked={upgrade?.lockedTools} />
     </div>
     </PageTitleProvider>
@@ -511,10 +530,11 @@ type MeProps = {
   hidden: string[];
   signOut: () => Promise<void>;
   planLabel: string;
+  locale: string;
   variant: "side" | "top" | "rail";
 };
 
-function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeProps) {
+function AccountMenu({ c, base, user, hidden, signOut, planLabel, locale, variant }: MeProps) {
   const nav = useNavigate();
   // Calendar is not in the phone bottom bar (five items fit at 320 px, six do not): below 900 px it opens from here.
   const extraDestinations = accountMenuDestinations(base, useAppWidth());
@@ -551,6 +571,8 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
         )}
       </MenuTrigger>
       <MenuContent align={variant === "top" ? "end" : variant === "rail" ? "end" : "start"} side={variant === "side" ? "top" : variant === "rail" ? "right" : "bottom"} className="v2-me-menu">
+        {/* v3: AI credits first (null while off or before the first read). */}
+        <CreditsMenuBlock locale={locale} onBuy={() => go("billing")} />
         <MenuLabel>
           <span className="v2-me-menu-name">{user.name || user.email}</span>
           <span className="v2-me-menu-plan">{planLabel}</span>
@@ -653,11 +675,13 @@ function RailV3({ locale, base, pathname, active, collapsed, jobsNew, applicatio
         <Link href={base} className="v3-rail-logo" aria-label="SOJI">
           <span className="v2-logo" aria-hidden="true">S</span>
         </Link>
-        <SideTip label={c.capture.register} show>
-          <button type="button" className="v3-rail-add" onClick={() => openCapture()} aria-label={c.capture.register}>
-            <Plus aria-hidden="true" />
-          </button>
-        </SideTip>
+        {active && REGISTER_DESTINATIONS.includes(active) && (
+          <SideTip label={c.capture.register} show>
+            <button type="button" className="v3-rail-add" onClick={() => openCapture()} aria-label={c.capture.register}>
+              <Plus aria-hidden="true" />
+            </button>
+          </SideTip>
+        )}
         <nav className="v3-rail-nav" aria-label={c.nav.label}>
           {destinations(base).map((d) => {
             const Icon = ICONS[d.key];
@@ -688,11 +712,8 @@ function RailV3({ locale, base, pathname, active, collapsed, jobsNew, applicatio
           )}
         </nav>
         <div className="v3-rail-foot">
-          <SideTip label={c.me.help} show>
-            <Link href={`${base}/help`} className="v3-rail-item" aria-label={c.me.help} aria-current={pathname.startsWith(`${base}/help`) ? "page" : undefined}>
-              <LifeBuoy aria-hidden="true" />
-            </Link>
-          </SideTip>
+          {/* Help moved into the account menu (Pedro, 2026-12-13); the rail shows the AI credits instead. */}
+          <CreditsCounter locale={locale} base={base} />
           <AccountMenu {...meProps} variant="rail" />
         </div>
       </div>

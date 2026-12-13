@@ -24,11 +24,17 @@ describe("v3 context column", () => {
     expect(g[0]!.links[0]!.href).toBe(`${base}/jobs`);
     expect(g[0]!.links[1]!.href).toBe(`${base}/jobs?view=all`);
   });
-  it("Vagas: the view in the URL is active; free plans get no Para ti / Preparadas", () => {
-    expect(active(run({ active: "jobs", pathname: `${base}/jobs`, search: new URLSearchParams("view=remote") }))).toEqual(["remote"]);
+  it("Vagas: three views (distill 2026-12-13); free plans get no Para ti", () => {
+    const g = run({ active: "jobs", pathname: `${base}/jobs` });
+    expect(g[0]!.links.map((l) => l.id)).toEqual(["foryou", "all", "saved"]);
+    expect(active(run({ active: "jobs", pathname: `${base}/jobs`, search: new URLSearchParams("view=saved") }))).toEqual(["saved"]);
     const free = run({ active: "jobs", pathname: `${base}/jobs`, scored: false });
-    expect(free[0]!.links.map((l) => l.id)).toEqual(["all", "ai", "remote", "saved"]);
+    expect(free[0]!.links.map((l) => l.id)).toEqual(["all", "saved"]);
     expect(active(free)).toEqual(["all"]);
+  });
+  it("Vagas: old ?view=ai / ?view=remote links mark Todas (the toggle is on in the bar)", () => {
+    expect(active(run({ active: "jobs", pathname: `${base}/jobs`, search: new URLSearchParams("view=remote") }))).toEqual(["all"]);
+    expect(active(run({ active: "jobs", pathname: `${base}/jobs`, search: new URLSearchParams("view=ai") }))).toEqual(["all"]);
   });
   it("Candidaturas: ?st= marks the stage; no stage marks All", () => {
     expect(active(run({ active: "applications", pathname: `${base}/applications` }))).toEqual(["all"]);

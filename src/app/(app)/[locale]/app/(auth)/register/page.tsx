@@ -13,7 +13,10 @@ import { getLearner } from "@/lib/academy/session";
 import { AUTH_V2_COPY } from "@/lib/app/copy-auth-v2";
 import { AuthHeading } from "@/components/app/v2/screens/auth/auth-shell";
 import { RegisterFormV2 } from "@/components/app/v2/screens/auth/auth-forms";
-import { RegisterPlanSummary } from "@/components/app/v2/screens/auth/plan-summary";
+import { RegisterPlanLine, RegisterPlanSummary } from "@/components/app/v2/screens/auth/plan-summary";
+import { CodeAuthForm } from "@/components/app/v2/screens/auth/code-auth";
+import { usingSupabaseAuth } from "@/lib/app/supabase-auth";
+import { invitesOn } from "@/lib/app/invites/service";
 import { PRO_NORMAL } from "@/lib/pro/waves";
 import { planPriceText } from "@/lib/pro/account-price";
 import { parsePlanIntent } from "@/lib/pro/plan-intent";
@@ -57,6 +60,40 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
   const loginHref = job ? appPath(l, `/login?next=${encodeURIComponent(next)}`) : appPath(l, "/login");
   // APP-534: v2 card, no upsell (the intro says what the account is for). Same action and honeypot.
   const v = AUTH_V2_COPY[l];
+  // Code sign-in (Pedro 2026-12-13): the same e-mail → code form as the login (the code creates the account); the plan only
+  // as one line, and only when coming from /pro with a plan picked.
+  if (usingSupabaseAuth() && intakeOpen) {
+    const prefix = l === "en" ? "" : `/${l}`;
+    const b = plan ? await ondaBSite() : null;
+    const from = b ? (b.on ? eur(ONDA_B_PRICE.pass, intlOf(l)) : planPriceText(PRO_NORMAL.month, l, "perMonth")) : null;
+    return (
+      <>
+        <AuthHeading title={v.codeRegisterTitle} intro={v.codeIntro} />
+        <CodeAuthForm
+          c={c}
+          v={v}
+          locale={l}
+          job={job}
+          plan={plan}
+          src={signupSrc(sp.src)}
+          refCode={refCode}
+          invites={await invitesOn().catch(() => false)}
+          termsHref={legalHref}
+          privacyHref={`${prefix}/privacy`}
+          forgotHref={appPath(l, "/forgot")}
+        />
+        {from ? <RegisterPlanLine v={v} from={from} /> : null}
+        <nav className="v2-auth-foot v3-auth-foot" aria-label={c.register.have}>
+          <p className="v2-meta">
+            {c.register.have}{" "}
+            <Link className="v2-btn v2-btn--link" href={loginHref}>
+              {c.register.login}
+            </Link>
+          </p>
+        </nav>
+      </>
+    );
+  }
   return (
     <>
       <AuthHeading title={c.register.title} intro={intakeOpen ? v.registerIntro : undefined} />

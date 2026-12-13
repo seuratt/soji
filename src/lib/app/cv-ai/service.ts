@@ -12,9 +12,9 @@ import { engineBrief, type EngineBrief } from "@/lib/cv/queue";
 import { docToText, isCvDocLocale, type CvDoc } from "@/lib/cv/render";
 import { aiPaused, aiRequestsPaused, noteCodexWorker } from "@/lib/app/ai/cost";
 import { claimOpen, freeRetryAfter, itemProviders, leaseExpiry, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
-import { aiPoolCounts } from "@/lib/app/ai/quota";
-import { extraPrepCredits } from "@/lib/app/job-prep/service";
-import { consentDecision, currentJobPrepConsentVersion, cvAiConsentProviders, cvRequestProviders, jobPrepAllowance, requestProviders, spendsExtra, type AiProvider } from "@/lib/app/job-prep/core";
+import { aiCreditState, type CreditEnt } from "@/lib/app/ai/quota";
+import { chargeCredits, creditCost, SPEND_KIND } from "@/lib/app/ai/credits";
+import { consentDecision, currentJobPrepConsentVersion, cvAiConsentProviders, cvRequestProviders, requestProviders, type AiProvider } from "@/lib/app/job-prep/core";
 import { queuedCvAiIds } from "@/lib/app/ai/claim-query";
 import { buildBaseDoc } from "@/lib/app/base-cv";
 import { findPIIIn, redactPIIIn } from "@/lib/cv/pii";
@@ -50,6 +50,7 @@ const MAX_VERSIONS = 20;
 
 export type RequestError = "disabled" | "paused" | "not_found" | "not_reviewable" | "already_pending" | "quota" | "limit" | "same_language" | "bad_language" | "contact_in_text" | "consent";
 
+/** @deprecated 2026-12-13: AI usage is in credits (`aiCreditState`); this counts this week's CV AI requests only. */
 export async function quotaUsed(accountId: string, now: Date) {
   return appDb().aiCvRequest.count({ where: { accountId, weekOf: asDate(quotaWeek(now)), status: { in: COUNTED } } });
 }
@@ -68,8 +69,11 @@ export async function createRequest(
     answers?: { question: string; answer: string }[];
   },
   now: Date,
-  /** Lead decision 7: the free week's one preparation can pay for a review or a translation too (same pool rule). */
-  plan: { paid: boolean; trial: boolean } = { paid: true, trial: false },
+  /**
+   * Lead decision 7: the free week's credits can pay for a review or a translation too. 2026-12-13: pass `freePrep`/`granted`
+   * too when known (free plan / offered access); without `granted` an active 7-day pass is looked up.
+   */
+  plan: { paid: boolean; trial: boolean; freePrep?: boolean; granted?: boolean } = { paid: true, trial: false },
 ): Promise<{ ok: true; id: string } | { ok: false; error: RequestError }> {
   const settings = await getAppSettings();
   if (!settings.cvAiEnabled) return { ok: false, error: "disabled" };
@@ -107,25 +111,17 @@ export async function createRequest(
     else await tx.$queryRaw`SELECT id FROM AcademyLearner WHERE id = ${account.id} FOR UPDATE`;
     const pending = await tx.aiCvRequest.count({ where: { accountId: account.id, versionId: v.id, status: { in: ["QUEUED", "CLAIMED"] } } });
     if (pending) return { ok: false as const, error: "already_pending" as const };
-    // APP-559: the one weekly AI pool (preparations + CV AI) with the gamification credits; only CV AI is reachable here,
-    // and only on a fully paid plan (entitlement cvAi), so the plan is paid and not the free week.
-    const used = await aiPoolCounts(account.id, weekOf, tx);
-    const extra = await extraPrepCredits(account.id, tx);
-    const useCredit = spendsExtra(plan, used, extra);
-    // Past the pool and the credits: spend one CV_REVIEW credit from a pack, if there is one (spec 2026-11-18 §11).
-    const overQuota = jobPrepAllowance(plan, used, extra).left <= 0;
-    if (overQuota) {
-      const credits = (await tx.proCredit.aggregate({ where: { accountId: account.id, kind: "CV_REVIEW" }, _sum: { qty: true } }))._sum.qty ?? 0;
-      if (credits <= 0) return { ok: false as const, error: "quota" as const };
-    }
+    // 2026-12-13 · one credit balance for every AI kind (a review or a translation costs 2): plan credits first, then extras
+    // (JOB_PREP packs ×3, CV_REVIEW packs ×2, rewards ×3); refused when what is left is less than the cost.
+    const charge = chargeCredits(await aiCreditState(account.id, { paid: plan.paid, trialLimited: plan.trial, freePrep: plan.freePrep, granted: plan.granted }, now, tx), creditCost(input.kind));
+    if (!charge.ok) return { ok: false as const, error: "quota" as const };
     const versions = await tx.cvVersion.count({ where: { accountId: account.id } });
     const open = await tx.aiCvRequest.count({ where: { accountId: account.id, status: { in: ["QUEUED", "CLAIMED"] } } });
     if (versions + open >= MAX_VERSIONS) return { ok: false as const, error: "limit" as const };
     const row = await tx.aiCvRequest.create({
       data: { accountId: account.id, versionId: v.id, kind: input.kind, targetLocale, status: "QUEUED", weekOf, ...(answers.length ? { input: { targetRole: "", answers } as unknown as Prisma.InputJsonValue } : {}) },
     });
-    if (overQuota) await tx.proCredit.create({ data: { accountId: account.id, kind: "CV_REVIEW", qty: -1, ref: row.id } });
-    else if (useCredit) await tx.proCredit.create({ data: { accountId: account.id, kind: "JOB_PREP", qty: -1, ref: row.id } });
+    if (charge.fromExtra > 0) await tx.proCredit.create({ data: { accountId: account.id, kind: SPEND_KIND, qty: -charge.fromExtra, ref: row.id } });
     return { ok: true as const, id: row.id };
   });
   return result;
@@ -413,13 +409,13 @@ export async function failRequest(id: string, reason: string, mode: { retry: boo
 
 /**
  * APP-556 (A5) · "Criar o meu CV": queues a CREATE request from the guided answers (the page itself is APP-558).
- * Same rules as a job preparation (fix round 1, I1): the plan's AI pool (Pro 10/week, the free week its 1, free none, plus
- * gamification credits), the AI consent once per account (ticked now → stored), the version limit, and no personal data
+ * Same rules as a job preparation (fix round 1, I1): the plan's AI credits (2026-12-13: costs 2; Pro 40/month, the free week 3,
+ * free none, plus pack/reward credits), the AI consent once per account (ticked now → stored), the version limit, and no personal data
  * in the answers. The new CV arrives as a MANUAL version.
  */
 export async function createCvFromAnswers(
   account: { id: string; locale: string },
-  ent: Pick<Entitlement, "paid" | "trialLimited" | "readOnly">,
+  ent: Pick<Entitlement, "paid" | "trialLimited" | "readOnly"> & Partial<Pick<Entitlement, "freePrep" | "granted">>,
   rawAnswers: unknown,
   now: Date,
   opts: { consentVersion?: string | null } = {},
@@ -444,17 +440,16 @@ export async function createCvFromAnswers(
   return appDb().$transaction(async (tx) => {
     if (usingAppPostgres()) await tx.$queryRaw`SELECT id FROM "AcademyLearner" WHERE id = ${account.id} FOR UPDATE`;
     else await tx.$queryRaw`SELECT id FROM AcademyLearner WHERE id = ${account.id} FOR UPDATE`;
-    const used = await aiPoolCounts(account.id, weekOf, tx);
-    const extra = await extraPrepCredits(account.id, tx);
-    const plan = { paid: ent.paid, trial: ent.trialLimited };
-    if (jobPrepAllowance(plan, used, extra).left <= 0) return { ok: false as const, error: "quota" as const };
+    // 2026-12-13 · credits: "Criar o meu CV" costs 2, plan credits first, then extras; refused when left < cost.
+    const charge = chargeCredits(await aiCreditState(account.id, ent as CreditEnt, now, tx), creditCost("CREATE"));
+    if (!charge.ok) return { ok: false as const, error: "quota" as const };
     // The CREATE request holds a BASE version (its source) and will add the created one: two versions within the limit.
     const versions = await tx.cvVersion.count({ where: { accountId: account.id } });
     const open = await tx.aiCvRequest.count({ where: { accountId: account.id, status: { in: ["QUEUED", "CLAIMED"] } } });
     if (versions + open + 2 > MAX_VERSIONS) return { ok: false as const, error: "limit" as const };
     const version = await tx.cvVersion.create({ data: { accountId: account.id, label: "CV", source: "BASE", locale: l, doc: base as unknown as Prisma.InputJsonValue } });
     const row = await tx.aiCvRequest.create({ data: { accountId: account.id, versionId: version.id, kind: "CREATE", status: "QUEUED", weekOf, input: answers as unknown as Prisma.InputJsonValue } });
-    if (spendsExtra(plan, used, extra)) await tx.proCredit.create({ data: { accountId: account.id, kind: "JOB_PREP", qty: -1, ref: row.id } });
+    if (charge.fromExtra > 0) await tx.proCredit.create({ data: { accountId: account.id, kind: SPEND_KIND, qty: -charge.fromExtra, ref: row.id } });
     return { ok: true as const, id: row.id };
   });
 }

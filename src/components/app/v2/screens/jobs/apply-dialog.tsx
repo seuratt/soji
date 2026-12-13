@@ -347,7 +347,8 @@ function ChooseStep(
           <Sparkles aria-hidden /> {ai === "trial" ? t.choose.trialCta : trialUsed ? ui.trial.cta : t.choose.proCta}
         </Button>
       )}
-      {aiUsable(ai) && noCv && !ready && (
+      {/* Test 13/12: only under the AI option; with "Um CV que já tens" chosen it contradicted the list below. */}
+      {choice === "ai" && aiUsable(ai) && noCv && !ready && (
         <div className="v2-ai-cost" role="group" aria-label={ui.noCv.title}>
           <p className="v2-label">{ui.noCv.title}</p>
           <p className="v2-body">{ui.noCv.body}</p>

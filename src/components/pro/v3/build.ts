@@ -16,6 +16,9 @@ import { fillTemplate, type ProofCell } from "./fill";
 import { ONDA_B_PRICE } from "@/lib/pro/onda-b";
 import { ondaBBills, ondaBV3Copy, ondaBV3Html } from "./onda-b-v3";
 import { PRO_V3_TEMPLATE } from "./template";
+import { pickerModel } from "@/components/pricing/plan-model";
+import { pickerCopy } from "@/components/pricing/picker-copy";
+import { proPickerHtml, withHeroGrain, withPlanPicker } from "@/components/pricing/pro-picker-html";
 import type { ProV3Copy, ProV3Payload } from "./types";
 
 const COPY: Record<string, ProV3Copy> = { en, pt, es, fr, de, it, hi } as Record<string, ProV3Copy>;
@@ -72,7 +75,13 @@ export async function buildProV3(locale: string, ipCountry: string | null, regio
   ];
   if (ondaB) payload.bills = ondaBBills(locale, intl, ondaB.anchor, copy);
   let html = fillTemplate(PRO_V3_TEMPLATE, payload, proof);
-  if (ondaB) html = ondaBV3Html(html, locale, intl, ondaB.anchor);
+  if (ondaB) {
+    html = ondaBV3Html(html, locale, intl, ondaB.anchor);
+    // Pedro 2026-12-13: OpenBot-style picker (period switch, rows with corner brackets, summary, terms box) in place of the cards.
+    const pc = pickerCopy(locale);
+    html = withPlanPicker(html, proPickerHtml(pickerModel({ locale, intl, anchor: ondaB.anchor, copy: pc }), pc, { locale, appPrefix: payload.appPrefix }));
+  }
+  html = withHeroGrain(html);
   // No snapshot (Worldwide off or unreadable): the map section is left out rather than drawn empty.
   if (!payload.map.countries.length) html = html.replace(/<section class="s" id="map">[\s\S]*?<\/section>/, "");
   if (!proof.length) html = html.replace(/<section class="proof">[\s\S]*?<\/section>/, "");

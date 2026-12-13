@@ -184,7 +184,17 @@ export function LoginFormV2({ c, v, locale, next, notice, pageError }: { c: AppA
 }
 
 /** APP-554 phase 2 · invite sign-up: the code and a random per-browser id (hashed on the server; never a raw IP). */
-function InviteFields({ code }: { code: string }) {
+export function InviteFields({ code }: { code: string }) {
+  return (
+    <>
+      <input type="hidden" name="ref" value={code} />
+      <DeviceField />
+    </>
+  );
+}
+
+/** The random per-browser id (`dev`) that goes with an invite code (hashed on the server). */
+export function DeviceField() {
   const [dev, setDev] = React.useState("");
   React.useEffect(() => {
     try {
@@ -197,12 +207,7 @@ function InviteFields({ code }: { code: string }) {
       setDev(d);
     } catch {}
   }, []);
-  return (
-    <>
-      <input type="hidden" name="ref" value={code} />
-      <input type="hidden" name="dev" value={dev} />
-    </>
-  );
+  return <input type="hidden" name="dev" value={dev} />;
 }
 
 /** Funnel audit F0.4: what the person sees after sign-up: where the email went, resend, spam hint, a way back if the address was wrong. */

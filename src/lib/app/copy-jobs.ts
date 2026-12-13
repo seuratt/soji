@@ -5,7 +5,6 @@ type C = {
   title: string;
   intro: string;
   /** APP-549 · v2 lead: the list also carries hybrid / on-site roles around the world (v1 keeps `intro`). */
-  introAll: string;
   search: string;
   filter: { all: string; ok: string; check: string; no: string; new: string; match: string; tech: string; prepared: string };
   /** APP-549: "world" = Worldwide hybrid / on-site roles. */
@@ -97,6 +96,10 @@ type C = {
       clearSearch: string;
       filters: string;
       filtersCount: string;
+      /** Distill 2026-12-13: the quick filters in the bar (País, Novas esta semana, Vagas IA, Remotas). */
+      quickLabel: string;
+      countryAll: string;
+      countryMore: string;
       can: string;
       canLocked: string;
       fresh: string;
@@ -168,6 +171,9 @@ type C = {
       copyLink: string;
       linkCopied: string;
       appliedToast: string;
+      /** Free plan: applications left this week (10 a week, Pedro 2026-12-13). */
+      appliedLeft: string;
+      appliedNone: string;
       readMore: string;
       readLess: string;
       checked: string;
@@ -185,7 +191,6 @@ type C = {
       entry: { title: string; body: string; countryLabel: string; titleLabel: string; titleHint: string; titlePlaceholder: string; cvTitle: string; cvBody: string; cvPrivacy: string; cvButton: string; saving: string; reading: string; retry: string; later: string; continue: string; needCountry: string; needTitle: string; saveError: string };
     };
     /** APP-518 · compare jobs: floating bar and dialog. "Verificar uma proposta" in the page ⋯. */
-    scamCheck: string;
     compareUi: {
       bar: string;
       count: string;
@@ -210,7 +215,6 @@ export const JOBS_COPY: Record<AppLocale, C> = {
   en: {
     title: "Jobs",
     intro: "Remote roles on SOJI and at tech companies and startups. Open one to see it and prepare your CV and message with AI.",
-    introAll: "AI roles on SOJI, tech and startup roles, and jobs around the world. Open one to apply with a CV you have or one the AI tailors to the role.",
     search: "Search title or company…",
     filter: { all: "All", ok: "You can apply", check: "Check first", no: "Not eligible", new: "New this week", match: "For you", tech: "Tech & Startups", prepared: "Prepared" },
     prep: { ready: "CV + message ready", readyMessage: "Message ready", running: "Preparing…" },
@@ -294,6 +298,9 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         clearSearch: "Clear search",
         filters: "Filters",
         filtersCount: "Filters · {n}",
+        quickLabel: "Quick filters",
+        countryAll: "All countries",
+        countryMore: "More countries…",
         can: "Only the ones I can apply to",
         canLocked: "with Pro",
         fresh: "New this week",
@@ -356,6 +363,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         copyLink: "Copy link",
         linkCopied: "Link copied",
         appliedToast: "Marked as applied",
+        appliedLeft: "{left} of {limit} applications left this week",
+        appliedNone: "No applications left this week · they come back on Monday",
         readMore: "Read all",
         readLess: "Show less",
         checked: "Checked open on {date}",
@@ -389,7 +398,6 @@ export const JOBS_COPY: Record<AppLocale, C> = {
           saveError: "We could not save your answers. Try again.",
         },
       },
-      scamCheck: "Check an offer",
       compareUi: {
         bar: "Roles to compare",
         count: "{n} of 3 selected",
@@ -412,7 +420,6 @@ export const JOBS_COPY: Record<AppLocale, C> = {
   pt: {
     title: "Vagas",
     intro: "Vagas remotas da SOJI e de empresas tech e startups. Abre uma para a ver e preparar o CV e a mensagem com IA.",
-    introAll: "Vagas IA da SOJI, de empresas tech e startups e pelo mundo. Abre uma para te candidatares com um CV que já tens ou ajustado pela IA.",
     search: "Procurar título ou empresa…",
     filter: { all: "Todas", ok: "Podes candidatar-te", check: "Confirma primeiro", no: "Não elegível", new: "Novas esta semana", match: "Para ti", tech: "Tech & Startups", prepared: "Preparadas" },
     prep: { ready: "CV + mensagem prontos", readyMessage: "Mensagem pronta", running: "A preparar…" },
@@ -496,6 +503,9 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         clearSearch: "Limpar pesquisa",
         filters: "Filtros",
         filtersCount: "Filtros · {n}",
+        quickLabel: "Filtros rápidos",
+        countryAll: "Todos os países",
+        countryMore: "Mais países…",
         can: "Só as que posso",
         canLocked: "no Pro",
         fresh: "Novas esta semana",
@@ -558,6 +568,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         copyLink: "Copiar ligação",
         linkCopied: "Ligação copiada",
         appliedToast: "Marcada como candidatada",
+        appliedLeft: "Faltam {left} de {limit} candidaturas esta semana",
+        appliedNone: "Já não tens candidaturas esta semana · voltam na segunda-feira",
         readMore: "Ler tudo",
         readLess: "Mostrar menos",
         checked: "Confirmada aberta a {date}",
@@ -591,7 +603,6 @@ export const JOBS_COPY: Record<AppLocale, C> = {
           saveError: "Não conseguimos guardar as tuas respostas. Tenta outra vez.",
         },
       },
-      scamCheck: "Verificar uma proposta",
       compareUi: {
         bar: "Vagas para comparar",
         count: "{n} de 3 selecionadas",
@@ -614,7 +625,6 @@ export const JOBS_COPY: Record<AppLocale, C> = {
   es: {
     title: "Ofertas",
     intro: "Ofertas remotas de SOJI y de empresas tech y startups. Abre una para verla y preparar el CV y el mensaje con IA.",
-    introAll: "Empleos IA de SOJI, de empresas tech y startups y por el mundo. Abre uno para postularte con un CV que ya tienes o uno ajustado por la IA.",
     search: "Buscar título o empresa…",
     filter: { all: "Todas", ok: "Puedes presentarte", check: "Revisa primero", no: "No elegible", new: "Nuevas esta semana", match: "Para ti", tech: "Tech & Startups", prepared: "Preparadas" },
     prep: { ready: "CV + mensaje listos", readyMessage: "Mensaje listo", running: "Preparando…" },
@@ -698,6 +708,9 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         clearSearch: "Borrar búsqueda",
         filters: "Filtros",
         filtersCount: "Filtros · {n}",
+        quickLabel: "Filtros rápidos",
+        countryAll: "Todos los países",
+        countryMore: "Más países…",
         can: "Solo las que puedo",
         canLocked: "con Pro",
         fresh: "Nuevas esta semana",
@@ -760,6 +773,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         copyLink: "Copiar enlace",
         linkCopied: "Enlace copiado",
         appliedToast: "Marcada como presentada",
+        appliedLeft: "Te quedan {left} de {limit} candidaturas esta semana",
+        appliedNone: "Ya no te quedan candidaturas esta semana · vuelven el lunes",
         readMore: "Leer todo",
         readLess: "Mostrar menos",
         checked: "Comprobada abierta el {date}",
@@ -793,7 +808,6 @@ export const JOBS_COPY: Record<AppLocale, C> = {
           saveError: "No pudimos guardar tus respuestas. Inténtalo de nuevo.",
         },
       },
-      scamCheck: "Verificar una oferta",
       compareUi: {
         bar: "Ofertas para comparar",
         count: "{n} de 3 seleccionadas",

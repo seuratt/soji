@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { TextArrow } from "@/components/text-arrow";
 import type { ApplyScope } from "@/lib/job-extras/apply-scope";
 import type { JobSection } from "@/lib/job-extras/similar";
 import { VisitorFit } from "./visitor-fit";
@@ -45,7 +46,7 @@ export async function CanApplyLive({ locale, section, slug }: { locale: string; 
       countryBase={CAN_APPLY_BASE}
     />
     {/* SEO-28: the "Can I apply from…?" tool, in the cached page for everyone (the visitor's own country page is linked above once known). */}
-    <p className="mt-3 text-sm"><Link href={CAN_APPLY_BASE} className="font-medium text-accent-strong hover:underline">{ca.jobLink} →</Link></p>
+    <p className="mt-3 text-sm"><Link href={CAN_APPLY_BASE} className="font-medium text-accent-strong hover:underline">{ca.jobLink}<TextArrow className="ml-1.5" /></Link></p>
     </>
   );
 }

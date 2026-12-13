@@ -3,7 +3,7 @@
 import * as React from "react";
 import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
 import { useSearchParams } from "next/navigation";
-import { BellRing, ShieldCheck } from "lucide-react";
+import { BellRing } from "lucide-react";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
 import { Button } from "@/components/app/v2/ui/button";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
@@ -30,7 +30,7 @@ import {
 import { parseCompare, toggleCompare, writeCompare } from "@/lib/app/jobs-compare";
 import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { JobsList, type JobsEmptyKind } from "./jobs-list";
-import { JobsToolbar, type JobsAlerts } from "./jobs-toolbar";
+import { JobsToolbar, type JobsAlerts, type JobsKind, type JobsQuickFilters } from "./jobs-toolbar";
 import { CompareBar, CompareDialog } from "./compare";
 import { JobsFilters } from "./jobs-filters";
 import { Segmented } from "@/components/app/v2/ui/segmented";
@@ -45,6 +45,8 @@ type C = (typeof JOBS_COPY)["en"];
 type AlertFreq = "DAILY" | "WEEKLY" | "OFF";
 
 export const JOBS_SEARCH_DEBOUNCE = 250;
+/** Countries listed in the bar's País menu (the panel has them all). */
+const QUICK_COUNTRIES = 12;
 
 export type JobsScreenProps = {
   jobs: SojiJob[];
@@ -63,8 +65,6 @@ export type JobsScreenProps = {
   /** A locked Pro tool was chosen on the free plan (opens the plan page). */
   onLocked: () => void;
   onOpen: (slug: string) => void;
-  /** "Verificar uma proposta" in the page ⋯ (the v1 section tab leaves once Vagas v2 is live, APP-518). */
-  scamHref?: string;
   /** "Abrir" in the compare dialog: the client pushes the panel entry (QA M7). Defaults to `onOpen`. */
   onOpenFromCompare?: (slug: string) => void;
   /**
@@ -121,7 +121,7 @@ function setUrl(search: string, mode: "push" | "replace") {
  * list (APP-515). The panel (APP-517) and the compare bar (APP-518) plug in here. The selection to compare (max 3)
  * lives here so the compare bar can read it.
  */
-export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = false, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld, fitMore, remote }: JobsScreenProps) {
+export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = false, hasProfile, prepared = {}, alerts, onLocked, onOpen, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld, fitMore, remote }: JobsScreenProps) {
   const params = useSearchParams();
   const jobs = allJobs;
   const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, teaser, forYou: hasForYou(jobs, scored, hasProfile, teaser) }), [jobs, scored, hasProfile, teaser]);
@@ -134,7 +134,9 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = fal
   const filters = React.useMemo(() => parseJobFilters(params), [params]);
   const filtersQS = React.useMemo(() => writeJobFilters("", filters), [filters]);
   const v = JOB_FILTERS_COPY[appLocale(locale)];
-  const views = jobsViews(ctx);
+  // Distill 2026-12-13 (Pedro): three views. Vagas IA and Remotas stay lists of their own underneath (paging, empty
+  // states) but read as Todas + a toggle in the bar; Preparadas moved to Candidaturas (page.tsx redirects old links).
+  const views = jobsViews(ctx).filter((x) => x !== "ai" && x !== "remote" && x !== "prepared");
   const t = c.v2.bar;
 
   // The box shows what is typed at once; the URL (and the list) follow 250 ms later.
@@ -170,6 +172,8 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = fal
   };
   // Changing the view keeps the search and the filters (acceptance criterion).
   const onView = (view: JobsView) => commit({ ...current(), q: typed.current, view }, "push");
+  /** Vagas IA / Remotas toggles: one at a time; off = Todas. Keeps the search and the filters. */
+  const onKind = (kind: JobsKind | null) => commit({ ...current(), q: typed.current, view: kind ?? "all" }, "push");
   const onFilters = (patch: Partial<Pick<JobsQuery, "can" | "fresh" | "origin">>) => commit({ ...current(), q: typed.current, ...patch }, "push");
   const clearFilters = () => commit({ ...current(), q: typed.current, can: false, fresh: false, origin: null }, "push", EMPTY_FILTERS);
   /** APP-553: one change in the panel (a history entry, so "back" undoes it). */
@@ -203,6 +207,9 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = fal
   }, [rows, focusList]);
   const panelCount = jobFiltersCount(filters);
   const filterCount = jobsFilterCount(query, ctx) + panelCount;
+  // "Filtros · N" counts only what lives behind the button: the quick filters in the bar (País, Novas, IA, Remotas) show
+  // their own pressed state.
+  const hiddenCount = jobFiltersCount({ ...filters, countries: [], city: null }) + (query.can ? 1 : 0) + (query.origin ? 1 : 0);
   // APP-549 · counts per origin for the Filtros menu (QA I3): what each origin would show with the current view, filters
   // and search. Pelo mundo in Todas (without "Só as que posso") counts in the database with the same search and "Novas",
   // since "Ver mais" reaches all of them; elsewhere it counts the loaded rows like the other origins.
@@ -409,6 +416,28 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = fal
     if (after !== before) window.history.replaceState(null, "", `${window.location.pathname}${after ? `?${after}` : ""}`);
   }, [scored, allowed]);
 
+  // Distill 2026-12-13 · the quick filters of the bar. País lists the countries with roles under the current view, search
+  // and filters (most first), plus any chosen one; "Mais países…" opens the panel (city, several countries).
+  const quick: JobsQuickFilters = {
+    country: {
+      label: v.sections.country,
+      value: filters.countries.length === 1 ? filters.countries[0]! : null,
+      multi: filters.countries.length,
+      options: (() => {
+        const top = Object.entries(counts.country)
+          .filter(([, n]) => n > 0)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, QUICK_COUNTRIES)
+          .map(([code]) => code);
+        for (const code of filters.countries) if (!top.includes(code)) top.push(code);
+        return top.map((code) => ({ value: code, label: countryName(code), count: fmtN(counts.country[code] ?? 0) }));
+      })(),
+      onChange: (code) => onPanelFilters({ ...filters, countries: code ? [code] : [], city: null }),
+    },
+    onFresh: (on) => onFilters({ fresh: on }),
+    onKind,
+  };
+
   const alertChoices: JobsAlerts | undefined = alerts
     ? {
         value: alerts.value,
@@ -421,7 +450,6 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = fal
     <>
       <PageHeader
         title={c.title}
-        description={c.introAll}
         secondary={
           alertChoices
             ? {
@@ -432,10 +460,10 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = fal
               }
             : undefined
         }
-        menu={scamHref ? [{ label: c.v2.scamCheck, icon: <ShieldCheck />, href: scamHref }] : undefined}
       />
-      <div ref={bodyRef} className="flex flex-col gap-3">
-        <JobsToolbar c={c} views={views} query={query} search={search} onSearch={onSearch} onView={onView} filterCount={filterCount} onOpenFilters={() => setFiltersOpen(true)} />
+      {/* data-compare: every row shows its compare box while one is ticked (job-row.tsx). */}
+      <div ref={bodyRef} className="flex flex-col gap-3" data-compare={picked.length ? "on" : undefined}>
+        <JobsToolbar c={c} views={views} query={query} search={search} onSearch={onSearch} onView={onView} filterCount={hiddenCount} onOpenFilters={() => setFiltersOpen(true)} quick={quick} />
         {/* APP-553: the active filters, each removable, above the list. */}
         <FilterChips
           items={chips.map((ch) => ({ key: ch.key, label: ch.label }))}
@@ -567,7 +595,7 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = fal
         countryName={countryName}
         top={
           <>
-            <FilterSection title={v.show} active={(query.can ? 1 : 0) + (query.fresh ? 1 : 0)}>
+            <FilterSection title={v.show} active={query.can ? 1 : 0}>
               {scored ? (
                 <FilterOption label={t.can} checked={query.can} onCheckedChange={(on) => onFilters({ can: on })} />
               ) : (
@@ -577,7 +605,6 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = fal
                   </Button>
                 </div>
               )}
-              <FilterOption label={t.fresh} checked={query.fresh} onCheckedChange={(on) => onFilters({ fresh: on })} />
             </FilterSection>
             {showOrigins && (
               <FilterSection title={t.origin} active={query.origin ? 1 : 0}>

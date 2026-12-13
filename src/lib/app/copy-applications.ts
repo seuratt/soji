@@ -20,7 +20,7 @@ type C = {
   form: { title: string; heading: string; company: string; url: string; urlHint: string; statusLabel: string; create: string; cancel: string; added: string; titleRequired: string; urlInvalid: string };
   locked: { title: string; body: string };
   readOnly: string;
-  errors: Record<"signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" | "date_too_far" | "date_too_old", string>;
+  errors: Record<"signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" | "week_limit" | "date_too_far" | "date_too_old", string>;
   /** The "hired" moment (council 2026-11-18). */
   hired: { title: string; body: string; rate: string; currency: string; payType: string; hourly: string; task: string; cadence: string; payDay: string; payDayHint: string; save: string; skip: string; saved: string };
   /** Spec CV IA §10.1: which CV version went with the application. */
@@ -151,7 +151,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     locked: { title: "Organise your applications", body: "Status per job, a reminder after 7 days without reply, interviews in the calendar." },
     cv: { label: "CV used", none: "None", deleted: "CV deleted", ask: "Which CV did you apply with?", askBody: "Pick the version you sent, so you can see later which CV gets replies.", skip: "Not now", saved: "CV saved on the application", filtered: "Applications sent with “{cv}”", clearFilter: "Show all", manage: "Manage CVs" },
     readOnly: "Read-only: renew to edit your applications again.",
-    errors: { signed_out: "Sign in again.", forbidden: "This needs SOJI Pro.", not_found: "That application no longer exists.", invalid: "Check the fields and try again.", free_limit: "The free plan tracks up to 15 active applications. Close one (rejected, no reply) or try SOJI Pro.", date_too_far: "Pick a date within the next 12 months.", date_too_old: "Pick a date within the last 12 months." },
+    errors: { signed_out: "Sign in again.", forbidden: "This needs SOJI Pro.", not_found: "That application no longer exists.", invalid: "Check the fields and try again.", free_limit: "The free plan tracks up to 15 active applications. Close one (rejected, no reply) or try SOJI Pro.", week_limit: "You used your 10 applications this week on the free plan. They come back on Monday, or apply without limits with SOJI Pro.", date_too_far: "Pick a date within the next 12 months.", date_too_old: "Pick a date within the last 12 months." },
     sample: ["Example · AI trainer", "Example · Response rating", "Example · Annotation", "Example · Translation"],
     v2: {
       intro: "Everything you saved or applied to.",
@@ -288,7 +288,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     locked: { title: "Organiza as tuas candidaturas", body: "Estado de cada vaga, lembrete aos 7 dias sem resposta e entrevistas no calendário." },
     cv: { label: "CV usado", none: "Nenhum", deleted: "CV apagado", ask: "Com que CV te candidataste?", askBody: "Escolhe a versão que enviaste, para veres depois que CV tem mais respostas.", skip: "Agora não", saved: "CV guardado na candidatura", filtered: "Candidaturas enviadas com “{cv}”", clearFilter: "Mostrar todas", manage: "Gerir CVs" },
     readOnly: "Só leitura: renova para voltar a editar as candidaturas.",
-    errors: { signed_out: "Entra outra vez.", forbidden: "Isto precisa do SOJI Pro.", not_found: "Essa candidatura já não existe.", invalid: "Verifica os campos e tenta outra vez.", free_limit: "O plano grátis acompanha até 15 candidaturas ativas. Fecha uma (rejeitada, sem resposta) ou experimenta o SOJI Pro.", date_too_far: "Escolhe uma data nos próximos 12 meses.", date_too_old: "Escolhe uma data nos últimos 12 meses." },
+    errors: { signed_out: "Entra outra vez.", forbidden: "Isto precisa do SOJI Pro.", not_found: "Essa candidatura já não existe.", invalid: "Verifica os campos e tenta outra vez.", free_limit: "O plano grátis acompanha até 15 candidaturas ativas. Fecha uma (rejeitada, sem resposta) ou experimenta o SOJI Pro.", week_limit: "Já usaste as 10 candidaturas desta semana no plano grátis. Voltam na segunda-feira, ou candidata-te sem limite com o SOJI Pro.", date_too_far: "Escolhe uma data nos próximos 12 meses.", date_too_old: "Escolhe uma data nos últimos 12 meses." },
     sample: ["Exemplo · AI trainer", "Exemplo · Avaliação de respostas", "Exemplo · Anotação", "Exemplo · Tradução"],
     v2: {
       intro: "Tudo o que guardaste ou a que te candidataste.",
@@ -425,7 +425,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     locked: { title: "Organiza tus candidaturas", body: "Estado de cada oferta, recordatorio a los 7 días sin respuesta y entrevistas en el calendario." },
     cv: { label: "CV usado", none: "Ninguno", deleted: "CV eliminado", ask: "¿Con qué CV te presentaste?", askBody: "Elige la versión que enviaste, para ver después qué CV recibe más respuestas.", skip: "Ahora no", saved: "CV guardado en la candidatura", filtered: "Candidaturas enviadas con “{cv}”", clearFilter: "Mostrar todas", manage: "Gestionar CVs" },
     readOnly: "Solo lectura: renueva para volver a editar tus candidaturas.",
-    errors: { signed_out: "Vuelve a entrar.", forbidden: "Esto necesita SOJI Pro.", not_found: "Esa candidatura ya no existe.", invalid: "Revisa los campos e inténtalo de nuevo.", free_limit: "El plan gratis sigue hasta 15 candidaturas activas. Cierra una (rechazada, sin respuesta) o prueba SOJI Pro.", date_too_far: "Elige una fecha en los próximos 12 meses.", date_too_old: "Elige una fecha de los últimos 12 meses." },
+    errors: { signed_out: "Vuelve a entrar.", forbidden: "Esto necesita SOJI Pro.", not_found: "Esa candidatura ya no existe.", invalid: "Revisa los campos e inténtalo de nuevo.", free_limit: "El plan gratis sigue hasta 15 candidaturas activas. Cierra una (rechazada, sin respuesta) o prueba SOJI Pro.", week_limit: "Ya usaste las 10 candidaturas de esta semana en el plan gratis. Vuelven el lunes, o postúlate sin límite con SOJI Pro.", date_too_far: "Elige una fecha en los próximos 12 meses.", date_too_old: "Elige una fecha de los últimos 12 meses." },
     sample: ["Ejemplo · AI trainer", "Ejemplo · Evaluación de respuestas", "Ejemplo · Anotación", "Ejemplo · Traducción"],
     v2: {
       intro: "Todo lo que guardaste o a lo que te presentaste.",

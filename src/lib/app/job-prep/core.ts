@@ -7,14 +7,16 @@ import { CURATED_TOOLS, foldText, LEADERSHIP_WORDS, normalizeFacts, PRAISE_WORDS
 import { redactPIIWithKinds, stringsIn, type PiiKind } from "@/lib/cv/pii";
 import { unsupportedCredentialsAndSeniority, unsupportedLanguages, unsupportedLeadership } from "@/lib/app/cv-ai/claims";
 import { softFactFlags, unsupportedFacts, type FactFlag } from "@/lib/app/cv-ai/fact-mentions";
+import { creditCost } from "@/lib/app/ai/credits";
 
 /**
  * "Prepare CV and message with AI" for one role (audit 2026-11-25, step 4). Pure: allowance, the answer contract and the blocking
  * checks. The model only rewrites text (headline, summary, skills, bullets) and writes the message; employers, titles, dates,
  * education and links come from the source version, so they cannot change. Everything then goes through the CV AI checks.
  */
+/** @deprecated 2026-12-13: Pro has 40 AI credits a month (PLAN_CREDITS.pro in src/lib/app/ai/credits.ts). */
 export const JOB_PREPS_PER_WEEK = 10;
-/** APP-559 (Pedro A8, 02/12): the free week gets 1 AI preparation in total, shared by every kind (was 2). */
+/** @deprecated 2026-12-13: the free week has 3 credits in total (PLAN_CREDITS.free). APP-559 (Pedro A8, 02/12): the free week gets 1 AI preparation in total, shared by every kind (was 2). */
 export const TRIAL_JOB_PREPS = 1;
 export const JOB_PREP_STATUSES = ["QUEUED", "RUNNING", "READY", "FAILED"] as const;
 export type JobPrepStatus = (typeof JOB_PREP_STATUSES)[number];
@@ -117,7 +119,12 @@ export const prepKind = (k: string | null | undefined): JobPrepKind => (k === "M
 /** Kinds that never touch the CV (the person applies with their own version). */
 export const keepsCv = (k: JobPrepKind) => k !== "FULL";
 
+/** Credits one preparation of this kind costs (2026-12-13: full 3, message 1, cover letter 1; see src/lib/app/ai/credits.ts). */
+export const prepCredits = (k: JobPrepKind) => creditCost(k);
+
 /**
+ * @deprecated 2026-12-13: AI usage is enforced in CREDITS (src/lib/app/ai/credits.ts, quota.ts `aiCreditState`). This old
+ * weekly-uses rule is kept only so older references and tests compile; nothing enforces with it.
  * Pro (paid or offered) 10 a week, the free week 1 in total (APP-559), free plan none. Since APP-559 `used` counts BOTH queues
  * (JobPrep and AiCvRequest): it is the one AI pool (`aiPoolCounts`), so this is the allowance of every AI kind.
  */
@@ -135,7 +142,7 @@ export function jobPrepAllowance(plan: { paid: boolean; trial: boolean; packs?: 
   return { limit: JOB_PREPS_PER_WEEK, left: Math.max(0, JOB_PREPS_PER_WEEK - used.week) + bonus, extra: bonus };
 }
 
-/** Whether the next preparation spends an extra credit (the weekly quota is used up and a credit is left). */
+/** @deprecated 2026-12-13 (credits). Whether the next preparation spends an extra credit (the weekly quota is used up and a credit is left). */
 export const spendsExtra = (plan: { paid: boolean; trial: boolean; packs?: boolean }, used: { week: number; trial: number }, extra: number) =>
   plan.paid && extra > 0 && (plan.trial ? !!plan.packs && TRIAL_JOB_PREPS - used.trial <= 0 : JOB_PREPS_PER_WEEK - used.week <= 0);
 

@@ -1,6 +1,5 @@
-import { aiPoolCounts } from "@/lib/app/ai/quota";
-import { JOB_PREPS_PER_WEEK } from "@/lib/app/job-prep/core";
-import { quotaWeek } from "@/lib/app/cv-ai/core";
+import { aiCreditState } from "@/lib/app/ai/quota";
+import { getEntitlement } from "@/lib/app/entitlements";
 import { PER_WEEK as INTERVIEWS_PER_WEEK } from "@/lib/app/interview/core";
 import { appDb } from "@/lib/app/db";
 
@@ -38,8 +37,9 @@ export async function readModuleDiagnostics(accountId: string, now = new Date())
       where: { accountId }, orderBy: { createdAt: "desc" }, take: 5,
       select: { id: true, kind: true, targetLocale: true, status: true, attempts: true, leaseUntil: true, createdAt: true, finishedAt: true, error: true, redactions: true, report: true },
     }),
-    // APP-559: one AI pool for every kind (job preparations + CV AI), Lisbon week, pack-paid rows outside it.
-    aiPoolCounts(accountId, new Date(`${quotaWeek(now)}T00:00:00Z`), db).then((c) => c.week),
+    // 2026-12-13: AI credits for every kind (job preparations + CV AI). The entitlement here is the account's own (a free
+    // account's Onda B one-time credits are not resolved: support sees "none" for it).
+    db.academyLearner.findUnique({ where: { id: accountId } }).then((a) => aiCreditState(accountId, getEntitlement(a, now), now, db)),
     db.interviewSim.findMany({
       where: { accountId, status: { not: "DRAFT" } }, orderBy: { createdAt: "desc" }, take: 5,
       select: { id: true, status: true, attempts: true, leaseUntil: true, submittedAt: true, doneAt: true, error: true },
@@ -60,7 +60,8 @@ export async function readModuleDiagnostics(accountId: string, now = new Date())
         late: !["DELIVERED", "SKIPPED"].includes(w.status) && now > due, noticeSent: !!w.emailedAt || !!w.lateNotifiedAt,
       };
     }),
-    cvAi: { quota: JOB_PREPS_PER_WEEK, usedThisWeek: cvAiWeek, pool: true, rows: cvAi.map(({ error, report, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now), injection: injectionOf(report) })) },
+    // `quota`/`usedThisWeek` keep their names for the admin UI; they are the plan's credits of the period and what was used.
+    cvAi: { quota: cvAiWeek.limit, usedThisWeek: cvAiWeek.used, pool: true, credits: { plan: cvAiWeek.plan, period: cvAiWeek.period, limit: cvAiWeek.limit, used: cvAiWeek.used, left: cvAiWeek.left, extra: cvAiWeek.extra, resetsOn: cvAiWeek.resetsOn }, rows: cvAi.map(({ error, report, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now), injection: injectionOf(report) })) },
     interviews: { quota: INTERVIEWS_PER_WEEK, usedThisWeek: interviewsWeek, rows: interviews.map(({ error, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now) })) },
     jobPreps: jobPreps.map(({ error, report, ...r }) => ({ ...r, error: errorSummary(error), stuck: r.status === "RUNNING" && !!r.leaseUntil && r.leaseUntil < now, injection: injectionOf(report) })),
     reviews,

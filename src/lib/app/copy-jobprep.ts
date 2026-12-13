@@ -38,9 +38,9 @@ type C = {
 export const JOBPREP_COPY: Record<AppLocale, C> = {
   en: {
     cta: "Prepare CV and message with AI",
-    left: "{n} of {limit} left this week · back on Monday",
-    leftTrial: "{n} of {limit} left in your free week",
-    none: "You have used this week's {limit}. They come back on Monday.",
+    left: "{n} of {limit} credits left ✦",
+    leftTrial: "{n} of {limit} free credits left ✦",
+    none: "You have used your {limit} credits. Buy more or wait for the renewal.",
     noneTrial: "You have used the AI preparation of your free week. With Pro you get 10 a week.",
     locked: { title: "A CV and a message for this role", body: "With Pro, the AI tailors your CV to the role and writes a short intro message, using only what your CV says. 10 a week.", cta: "See Pro" },
     notEligible: "The ad rules you out, so we do not spend a preparation on it.",
@@ -97,9 +97,9 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
   },
   pt: {
     cta: "Preparar CV e mensagem com IA",
-    left: "Restam {n} de {limit} esta semana · renovam à segunda",
-    leftTrial: "Restam {n} de {limit} na tua semana grátis",
-    none: "Já usaste as {limit} desta semana. Voltam na segunda.",
+    left: "Restam {n} de {limit} créditos ✦",
+    leftTrial: "Restam {n} de {limit} créditos grátis ✦",
+    none: "Já usaste os teus {limit} créditos. Compra mais ou espera pela renovação.",
     noneTrial: "Já usaste a preparação de IA da semana grátis. Com o Pro tens 10 por semana.",
     locked: { title: "Um CV e uma mensagem para esta vaga", body: "Com o Pro, a IA ajusta o teu CV à vaga e escreve uma mensagem de apresentação curta, só com o que o teu CV diz. 10 por semana.", cta: "Ver Pro" },
     notEligible: "O anúncio exclui-te, por isso não gastamos uma preparação nesta vaga.",
@@ -156,9 +156,9 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
   },
   es: {
     cta: "Preparar CV y mensaje con IA",
-    left: "Te quedan {n} de {limit} esta semana · vuelven el lunes",
-    leftTrial: "Te quedan {n} de {limit} en tu semana gratis",
-    none: "Ya usaste las {limit} de esta semana. Vuelven el lunes.",
+    left: "Te quedan {n} de {limit} créditos ✦",
+    leftTrial: "Te quedan {n} de {limit} créditos gratis ✦",
+    none: "Ya usaste tus {limit} créditos. Compra más o espera a la renovación.",
     noneTrial: "Ya usaste la preparación de IA de la semana gratis. Con Pro tienes 10 por semana.",
     locked: { title: "Un CV y un mensaje para esta oferta", body: "Con Pro, la IA adapta tu CV a la oferta y escribe un mensaje de presentación corto, solo con lo que dice tu CV. 10 por semana.", cta: "Ver Pro" },
     notEligible: "El anuncio te excluye, así que no gastamos una preparación en esta oferta.",

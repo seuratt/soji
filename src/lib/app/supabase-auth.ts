@@ -191,6 +191,58 @@ export async function signUpWithSupabase(input: {
   return !error || error.code === "user_already_exists" || error.code === "email_exists";
 }
 
+/**
+ * Sign-in by e-mail code (Pedro 2026-12-13): one e-mail with a 6-digit code (and the link, which goes through the
+ * callback as before). `create` lets Supabase create the account for a new address, with the same metadata as
+ * `signUpWithSupabase` (read only when the account is created). The e-mail templates "Confirm signup" and "Magic link"
+ * must print `{{ .Token }}`. True unless Supabase refuses for a reason other than "no such user / sign-ups closed"
+ * (those answer the same as a success, so the form never tells whether an address has an account).
+ */
+export async function sendEmailCode(input: {
+  email: string; locale: Locale; area: Area; create: boolean; name?: string | null; entryJobSlug?: string | null;
+  signupSrc?: string | null; ref?: string | null; deviceHash?: string | null; termsAt?: string;
+}) {
+  if (!EMAIL.test(input.email)) return false;
+  const client = await supabaseServer();
+  const { error } = await client.auth.signInWithOtp({
+    email: input.email,
+    options: {
+      shouldCreateUser: input.create,
+      emailRedirectTo: authCallbackUrl("signup", input.locale, input.area),
+      data: {
+        ...(input.entryJobSlug && { entryJobSlug: input.entryJobSlug }),
+        ...(input.signupSrc && { signupSrc: input.signupSrc }),
+        ...pendingInviteMetadata(input.ref, input.deviceHash),
+        ...(input.name && { name: input.name }),
+        ...(input.termsAt && { termsAt: input.termsAt }),
+        locale: input.locale,
+        newsletter: false,
+      },
+    },
+  });
+  if (!error) return true;
+  if (error.status === 429 || error.code === "over_email_send_rate_limit" || error.code === "over_request_rate_limit") return "rate_limited" as const;
+  // Unknown address with sign-ups closed: same answer as a sent code (no account probing).
+  return error.code === "otp_disabled" || error.code === "signup_disabled" || error.code === "user_not_found";
+}
+
+/**
+ * Checks the 6-digit code and opens the session (cookies through the server client), then registers it exactly like the
+ * callback (`acceptAuthSession`). Returns the account and the Auth user's metadata (invite code, device hash), or null.
+ */
+export async function verifyEmailCode(email: string, token: string, locale: Locale, area: Area) {
+  if (!EMAIL.test(email) || !/^\d{6}$/.test(token)) return null;
+  const client = await supabaseServer();
+  const { data, error } = await client.auth.verifyOtp({ email, token, type: "email" });
+  if (error || !data.session) return null;
+  const account = await acceptAuthSession(data.session, locale, area);
+  if (!account) {
+    await client.auth.signOut({ scope: "local" });
+    return null;
+  }
+  return { account, metadata: data.session.user.user_metadata as Record<string, unknown> };
+}
+
 /** Funnel audit F0.4: sends the signup confirmation link again (same redirect as the first one). True unless Supabase refuses. */
 export async function resendSignupWithSupabase(email: string, locale: Locale, area: Area) {
   if (!EMAIL.test(email)) return false;

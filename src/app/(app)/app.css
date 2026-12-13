@@ -10,6 +10,8 @@
 @import "./app-v2.css";
 /* App v3 layer (2026-12-13): only under body[data-v3] (switch `app_v3`); overrides v2 tokens and adds the OpenBot-like motion. */
 @import "./app-v3.css";
+/* Batch 2026-12-13: "Candidatura registada", Pro card, grainy gradient, staggered entrance. */
+@import "./app-flow.css";
 
 @custom-variant dark (&:is(.dark *));
 

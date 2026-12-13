@@ -6,6 +6,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Container } from "@/components/container";
+import { TextArrow } from "@/components/text-arrow";
 import { AlertCapture } from "@/components/alert-capture";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { JobCard } from "@/components/job-card";
@@ -18,9 +19,8 @@ import { proApplyGate } from "@/lib/pro/apply-gate";
 import { cleanMetaText } from "@/lib/job-meta";
 import { SaveJobButton } from "@/components/save-job-button";
 import { JobTrackButtons } from "@/components/app/job-track-buttons";
-import { CvCta } from "@/components/cv-cta";
+import { CvFitButton } from "@/components/job-match/cv-fit-modal";
 import { getCvSettings } from "@/lib/cv/settings";
-import { fieldForCategories } from "@/lib/cv/fields";
 import { Link } from "@/i18n/navigation";
 import { getJobBySlug, getRelatedJobs, isJobOpen } from "@/lib/jobs";
 import { EarlyJob } from "@/components/pro/early-job";
@@ -124,8 +124,9 @@ export default async function JobDetailPage({
     const field = job.categories[0] ? getCategory(job.categories[0]) : undefined;
     return (
       <Container className="py-14 sm:py-20">
-        <Link href="/jobs" className="text-sm font-medium text-text-muted hover:text-text">
-          ← {tc("browseAll")}
+        <Link href="/jobs" className="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted hover:text-text">
+          <TextArrow dir="left" />
+          {tc("browseAll")}
         </Link>
         <div className="mt-6 max-w-2xl">
           <span className="inline-flex items-center rounded-full bg-paper-soft px-3 py-1 text-sm font-semibold text-text-muted">
@@ -281,8 +282,9 @@ export default async function JobDetailPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdString([jsonLd, breadcrumbs]) }}
       />
-      <Link href="/jobs" className="text-sm font-medium text-text-muted hover:text-text">
-        ← {t("backToJobs")}
+      <Link href="/jobs" className="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted hover:text-text">
+        <TextArrow dir="left" />
+        {t("backToJobs")}
       </Link>
 
       <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_320px]">
@@ -374,11 +376,12 @@ export default async function JobDetailPage({
             href={`/jobs/${job.slug}/apply`}
             event="apply_click"
             eventParams={{ job_slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, locale, source: "top" }}
-            className="mt-6 block w-full rounded-full bg-accent-button px-5 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:opacity-90 lg:hidden"
+            className="mt-6 flex w-full items-center justify-center gap-1.5 rounded-full bg-accent-button px-5 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:opacity-90 lg:hidden"
           >
-            {t("apply")} →
+            {t("apply")}
+            <TextArrow />
           </ProApplyLink>
-          {cvEnabled && !matchOn && <div className="lg:hidden"><CvCta variant="inline" src={`job:${job.slug}`.slice(0, 80)} job={job.slug} field={fieldForCategories(job.categories)} /></div>}
+          {cvEnabled && !matchOn && <div className="lg:hidden"><CvFitButton section="ai" slug={job.slug} locale={locale} src={`job:${job.slug}`.slice(0, 80)} /></div>}
           {/* "Your match with this job" (switch job_match_card, off by default: renders nothing). */}
           <JobMatchSlot section="ai" slug={job.slug} locale={locale} jobRef={applyJob.ref} gate={applyGate} apply={{ kind: "internal", href: `/jobs/${job.slug}/apply`, params: { job_slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, locale } }} />
 
@@ -476,11 +479,12 @@ export default async function JobDetailPage({
               href={`/jobs/${job.slug}/apply`}
               event="apply_click"
               eventParams={{ job_slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, locale, source: "bottom" }}
-              className="block w-full rounded-full bg-accent-button px-5 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:opacity-90"
+              className="flex w-full items-center justify-center gap-1.5 rounded-full bg-accent-button px-5 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:opacity-90"
             >
-              {t("apply")} →
+              {t("apply")}
+            <TextArrow />
             </ProApplyLink>
-            {matchOn ? <MatchCardLink label={matchCopy(locale).open} locale={locale} jobRef={applyJob.ref} /> : cvEnabled && <CvCta variant="inline" src={`job:${job.slug}`.slice(0, 80)} job={job.slug} field={fieldForCategories(job.categories)} />}
+            {matchOn ? <MatchCardLink label={matchCopy(locale).open} locale={locale} jobRef={applyJob.ref} /> : cvEnabled && <CvFitButton section="ai" slug={job.slug} locale={locale} src={`job:${job.slug}`.slice(0, 80)} />}
             <div className="mt-4"><AcademyPromo variant="job" locale={locale} src="job" /></div>
             <div className="mt-3">
               <SaveJobButton slug={job.slug} variant="labelled" locale={locale} />
@@ -540,9 +544,10 @@ export default async function JobDetailPage({
           href={`/jobs/${job.slug}/apply`}
           event="apply_click"
           eventParams={{ job_slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, locale, source: "sticky" }}
-          className="block w-full rounded-full bg-accent-button px-5 py-3 text-center text-sm font-semibold text-white transition-colors hover:opacity-90"
+          className="flex w-full items-center justify-center gap-1.5 rounded-full bg-accent-button px-5 py-3 text-center text-sm font-semibold text-white transition-colors hover:opacity-90"
         >
-          {t("apply")} →
+          {t("apply")}
+            <TextArrow />
         </ProApplyLink>
       </div>
     </Container>

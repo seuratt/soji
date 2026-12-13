@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanGapAnswers, confirmedFacts, factsSource, gapPii, linkFacts, schemaProblemReasons, jobPrepAllowance, spendsExtra, mergeJobPrep, validateJobPrep, JOB_PREPS_PER_WEEK, TRIAL_JOB_PREPS } from "./core";
+import { cleanGapAnswers, confirmedFacts, factsSource, gapPii, linkFacts, schemaProblemReasons, jobPrepAllowance, spendsExtra, mergeJobPrep, prepCredits, validateJobPrep, JOB_PREPS_PER_WEEK, TRIAL_JOB_PREPS } from "./core";
 import type { CvDoc } from "@/lib/cv/render";
 
 const source: CvDoc = {
@@ -19,7 +19,15 @@ const good = {
   injectionSuspected: false,
 };
 
-describe("AI pool allowance (APP-559: Pro 10/week for every AI kind, trial 1 in total, free 0)", () => {
+describe("AI credits per preparation kind (2026-12-13)", () => {
+  it("full preparation 3, message only 1, cover letter 1", () => {
+    expect(prepCredits("FULL")).toBe(3);
+    expect(prepCredits("MESSAGE")).toBe(1);
+    expect(prepCredits("LETTER")).toBe(1);
+  });
+});
+
+describe("deprecated weekly-uses allowance (APP-559, no longer enforced; kept for older references)", () => {
   it("free plan cannot prepare; trial has exactly 1 in total; paid has 10 a week", () => {
     expect(TRIAL_JOB_PREPS).toBe(1);
     expect(jobPrepAllowance({ paid: false, trial: false }, { week: 0, trial: 0 })).toEqual({ limit: 0, left: 0, extra: 0 });

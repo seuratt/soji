@@ -31,7 +31,7 @@ export type CtxInput = {
   pathname: string;
   search: URLSearchParams;
   labels: CtxLabels;
-  /** Paid plan (Pro or trial): "Para ti" and "Preparadas" exist (jobsViews). */
+  /** Paid plan (Pro or trial): "Para ti" exists (jobsViews). */
   scored: boolean;
   /** Account-menu keys switched off for this account (academy, invites, interview, human-review). */
   hidden: string[];
@@ -62,9 +62,12 @@ export function contextGroups(i: CtxInput): CtxGroup[] {
       ];
     }
     case "jobs": {
-      const views: JobsView[] = i.scored ? ["foryou", "all", "ai", "remote", "saved", "prepared"] : ["all", "ai", "remote", "saved"];
+      // Distill 2026-12-13 (Pedro): three views. Vagas IA and Remotas are toggles in the Vagas bar (old `?view=ai|remote`
+      // links show Todas with that toggle on); Preparadas moved to Candidaturas (`?view=prepared` redirects there).
+      const views: JobsView[] = i.scored ? ["foryou", "all", "saved"] : ["all", "saved"];
       const onList = path === strip(`${i.base}/jobs`);
-      const current = (i.search.get("view") as JobsView | null) ?? views[0];
+      const asked = i.search.get("view") as JobsView | null;
+      const current = asked === "ai" || asked === "remote" ? "all" : (asked ?? views[0]);
       return [
         { id: "views", title: l.groups.views, links: views.map((v, n) => ({
           id: v,

@@ -63,7 +63,7 @@ const en: OndaBSiteCopy = {
     "meta.desc": "SOJI Pro is a job search app: it finds remote, hybrid and on-site jobs open to your country and tailors your CV to each one. Free plan forever, Pro from {from}.",
   },
   fqTrial: ["Is there a free trial?", "There is no free week. The free plan never ends: 15 jobs a week in the App, your match level and weekly alerts. To try Pro, the 7-day pass costs {from} and does not renew. On any plan, if it is not for you, we refund you within 14 days."],
-  freeList: ["15 jobs a week in the App (the site stays open)", "Your match level: strong, good or weak", "Weekly job alerts", "1 AI preparation (CV + message)", "3 CV checks a month"],
+  freeList: ["15 jobs a week in the App (the site stays open)", "Your match level: strong, good or weak", "Weekly job alerts", "10 applications a week", "3 AI credits ✦ (a full preparation uses 3)", "3 CV checks a month"],
   passCard: { title: "7-day pass", desc: "All of Pro for 7 days. One payment, no renewal.", cta: "Get the pass" },
   quarterTab: "3 months",
   popupTerms: "Pro from {from} · {month} a month (was {was}) · 14-day refund",
@@ -97,7 +97,7 @@ const pt: OndaBSiteCopy = {
     "meta.desc": "O SOJI Pro é uma app de procura de emprego: encontra vagas remotas, híbridas e presenciais abertas ao teu país e adapta o teu CV a cada uma. Plano grátis para sempre, Pro desde {from}.",
   },
   fqTrial: ["Há período grátis?", "Não há semana grátis. O plano grátis não acaba: 15 vagas por semana na App, o nível do teu match e alertas semanais. Para experimentar o Pro, o passe de 7 dias custa {from} e não renova. Em qualquer plano, se não servir, devolvemos em 14 dias."],
-  freeList: ["15 vagas por semana na App (o site continua aberto)", "O nível do teu match: forte, bom ou fraco", "Alertas de vagas semanais", "1 preparação com IA (CV + mensagem)", "3 verificações de CV por mês"],
+  freeList: ["15 vagas por semana na App (o site continua aberto)", "O nível do teu match: forte, bom ou fraco", "Alertas de vagas semanais", "10 candidaturas por semana", "3 créditos de IA ✦ (uma preparação completa usa 3)", "3 verificações de CV por mês"],
   passCard: { title: "Passe 7 dias", desc: "Todo o Pro durante 7 dias. Pagamento único, sem renovação.", cta: "Comprar passe" },
   quarterTab: "3 meses",
   popupTerms: "Pro desde {from} · {month} por mês (antes {was}) · reembolso em 14 dias",
@@ -131,7 +131,7 @@ const es: OndaBSiteCopy = {
     "meta.desc": "SOJI Pro es una app de búsqueda de empleo: encuentra vacantes remotas, híbridas y presenciales abiertas a tu país y adapta tu CV a cada una. Plan gratis para siempre, Pro desde {from}.",
   },
   fqTrial: ["¿Hay prueba gratis?", "No hay semana gratis. El plan gratis no termina: 15 vacantes por semana en la App, el nivel de tu match y alertas semanales. Para probar Pro, el pase de 7 días cuesta {from} y no se renueva. En cualquier plan, si no te sirve, te devolvemos el dinero en 14 días."],
-  freeList: ["15 vacantes por semana en la App (el sitio sigue abierto)", "El nivel de tu match: fuerte, bueno o débil", "Alertas de vacantes semanales", "1 preparación con IA (CV + mensaje)", "3 revisiones de CV al mes"],
+  freeList: ["15 vacantes por semana en la App (el sitio sigue abierto)", "El nivel de tu match: fuerte, bueno o débil", "Alertas de vacantes semanales", "10 candidaturas por semana", "3 créditos de IA ✦ (una preparación completa usa 3)", "3 revisiones de CV al mes"],
   passCard: { title: "Pase 7 días", desc: "Todo Pro durante 7 días. Pago único, sin renovación.", cta: "Comprar pase" },
   quarterTab: "3 meses",
   popupTerms: "Pro desde {from} · {month} al mes (antes {was}) · reembolso en 14 días",
@@ -304,11 +304,11 @@ export type OndaBAppCopy = {
 };
 
 const appEn: OndaBAppCopy = {
-  register: { plan2: "Free plan forever: 15 jobs a week, your match level, weekly alerts and 1 AI preparation.", plan3: "Want more? Pro from {from} (7-day pass) or {price} a month. 14 days to ask for a refund.", founder: "Saved a founder seat? Use the e-mail from the list: your 2nd month is free." },
+  register: { plan2: "Free plan forever: 15 jobs a week, your match level, 10 applications a week, weekly alerts and 3 AI credits.", plan3: "Want more? Pro from {from} (7-day pass) or {price} a month. 14 days to ask for a refund.", founder: "Saved a founder seat? Use the e-mail from the list: your 2nd month is free." },
   billing: { title: "Choose your plan", lead: "Everything in Pro. Applying to jobs stays free.", passActive: "Your 7-day pass is on", passUntil: "Until {date}. It does not renew.", packUnit: "{price} each", packSave: "Save {pct}%" },
   moments: {
     pct: { title: "See your exact %, why you fit and what is missing", body: "Pro from {from}. Applying stays free." },
-    prep: { title: "You used your free AI preparation", body: "7-day pass for {from} or a pack of 3 for {pack3}." },
+    prep: { title: "You used your 3 free credits", body: "7-day pass (10 credits) for {from} or 9 credits for {pack3}." },
     counter: "{left} jobs left this week · Pro has no limit",
     counterLine: "You opened {used} of {limit} jobs this week",
     limit: { title: "You opened {limit} jobs this week", body: "On the free plan you open {limit} jobs a week in the App. It starts again on Monday. Applying on the company site stays free." },
@@ -318,15 +318,15 @@ const appEn: OndaBAppCopy = {
     applyOut: "Apply on the company site",
   },
   lock: { title: "SOJI Pro from {from}", body: "7-day pass with no renewal, or {price} a month (was {was}). 14 days to ask for a refund.", cta: "See plans" },
-  freePrep: { left: "1 free AI preparation", used: "Free AI preparation used" },
+  freePrep: { left: "3 free AI credits ✦", used: "Free credits used" },
 };
 
 const appPt: OndaBAppCopy = {
-  register: { plan2: "Plano grátis para sempre: 15 vagas por semana, o nível do teu match, alertas semanais e 1 preparação com IA.", plan3: "Queres mais? Pro desde {from} (passe 7 dias) ou {price} por mês. 14 dias para pedir reembolso.", founder: "Guardaste um lugar de fundador? Usa o e-mail da lista: o 2.º mês é grátis." },
+  register: { plan2: "Plano grátis para sempre: 15 vagas por semana, o nível do teu match, 10 candidaturas por semana, alertas semanais e 3 créditos de IA.", plan3: "Queres mais? Pro desde {from} (passe 7 dias) ou {price} por mês. 14 dias para pedir reembolso.", founder: "Guardaste um lugar de fundador? Usa o e-mail da lista: o 2.º mês é grátis." },
   billing: { title: "Escolhe o teu plano", lead: "Tudo o que está no Pro. Candidatar às vagas continua grátis.", passActive: "O teu passe de 7 dias está ativo", passUntil: "Até {date}. Não renova.", packUnit: "{price} cada", packSave: "Poupas {pct}%" },
   moments: {
     pct: { title: "Vê o teu % exato, porque encaixas e o que te falta", body: "Pro desde {from}. Candidatar continua grátis." },
-    prep: { title: "Já usaste a tua preparação grátis", body: "Passe 7 dias por {from} ou pack de 3 por {pack3}." },
+    prep: { title: "Já usaste os teus 3 créditos grátis", body: "Passe 7 dias (10 créditos) por {from} ou 9 créditos por {pack3}." },
     counter: "Faltam {left} vagas esta semana · Pro sem limite",
     counterLine: "Viste {used} de {limit} vagas esta semana",
     limit: { title: "Viste {limit} vagas esta semana", body: "No plano grátis abres {limit} vagas por semana na App. Recomeça na segunda-feira. Candidatar no site da empresa continua grátis." },
@@ -336,15 +336,15 @@ const appPt: OndaBAppCopy = {
     applyOut: "Candidatar no site da empresa",
   },
   lock: { title: "SOJI Pro desde {from}", body: "Passe 7 dias sem renovação, ou {price} por mês (antes {was}). 14 dias para pedir reembolso.", cta: "Ver planos" },
-  freePrep: { left: "1 preparação com IA grátis", used: "Preparação grátis usada" },
+  freePrep: { left: "3 créditos de IA grátis ✦", used: "Créditos grátis usados" },
 };
 
 const appEs: OndaBAppCopy = {
-  register: { plan2: "Plan gratis para siempre: 15 vacantes por semana, el nivel de tu match, alertas semanales y 1 preparación con IA.", plan3: "¿Quieres más? Pro desde {from} (pase 7 días) o {price} al mes. 14 días para pedir reembolso.", founder: "¿Guardaste un lugar de fundador? Usa el e-mail de la lista: el 2.º mes es gratis." },
+  register: { plan2: "Plan gratis para siempre: 15 vacantes por semana, el nivel de tu match, 10 candidaturas por semana, alertas semanales y 3 créditos de IA.", plan3: "¿Quieres más? Pro desde {from} (pase 7 días) o {price} al mes. 14 días para pedir reembolso.", founder: "¿Guardaste un lugar de fundador? Usa el e-mail de la lista: el 2.º mes es gratis." },
   billing: { title: "Elige tu plan", lead: "Todo lo de Pro. Postularte a las vacantes sigue siendo gratis.", passActive: "Tu pase de 7 días está activo", passUntil: "Hasta el {date}. No se renueva.", packUnit: "{price} cada una", packSave: "Ahorras {pct}%" },
   moments: {
     pct: { title: "Ve tu % exacto, por qué encajas y qué te falta", body: "Pro desde {from}. Postularte sigue siendo gratis." },
-    prep: { title: "Ya usaste tu preparación gratis", body: "Pase 7 días por {from} o pack de 3 por {pack3}." },
+    prep: { title: "Ya usaste tus 3 créditos gratis", body: "Pase 7 días (10 créditos) por {from} o 9 créditos por {pack3}." },
     counter: "Quedan {left} vacantes esta semana · Pro sin límite",
     counterLine: "Viste {used} de {limit} vacantes esta semana",
     limit: { title: "Viste {limit} vacantes esta semana", body: "En el plan gratis abres {limit} vacantes por semana en la App. Vuelve a empezar el lunes. Postularte en la web de la empresa sigue siendo gratis." },
@@ -354,7 +354,7 @@ const appEs: OndaBAppCopy = {
     applyOut: "Postularme en la web de la empresa",
   },
   lock: { title: "SOJI Pro desde {from}", body: "Pase 7 días sin renovación, o {price} al mes (antes {was}). 14 días para pedir reembolso.", cta: "Ver planes" },
-  freePrep: { left: "1 preparación con IA gratis", used: "Preparación gratis usada" },
+  freePrep: { left: "3 créditos de IA gratis ✦", used: "Créditos gratis usados" },
 };
 
 export const ONDA_B_APP: Record<"en" | "pt" | "es", OndaBAppCopy> = { en: appEn, pt: appPt, es: appEs };

@@ -1,5 +1,6 @@
 /**
- * Hoje v2 · "Para fazer" (APP-521, PLANO_REDESIGN_UX_UI.md §6 Hoje). Pure rules, tested in today-tasks.test.ts.
+ * Hoje v2 · the tasks behind the next-step block (APP-521; distill 2026-12-13: the "Para fazer" list left, the most
+ * urgent real task becomes Hoje's one primary action). Pure rules, tested in today-tasks.test.ts.
  *
  * The page gathers the same sources as the v1 "Today" list (council 2026-11-18) and this module turns them into at most
  * 5 rows, most urgent first:
@@ -33,6 +34,18 @@ export const TASK_RANK: Record<TodayTaskKind, number> = {
 };
 
 export const TODAY_TASKS_MAX = 5;
+
+/**
+ * Distill 2026-12-13 (Pedro): Hoje shows ONE next step. Only real, dated or owed work can be that step; the nudges
+ * (picks, save, CV check, set-up / profile rows) never are.
+ */
+export const URGENT_KINDS = ["event", "reminder", "followup", "applyLater", "prep", "hours"] as const satisfies readonly TodayTaskKind[];
+export type UrgentKind = (typeof URGENT_KINDS)[number];
+
+/** The most urgent real task (tasks already sorted by `pickTasks`), or null. */
+export function pickUrgent<T extends Pick<TodayTask, "kind">>(sorted: readonly T[]): (T & { kind: UrgentKind }) | null {
+  return (sorted.find((x) => (URGENT_KINDS as readonly string[]).includes(x.kind)) as (T & { kind: UrgentKind }) | undefined) ?? null;
+}
 
 export type TodayTask = {
   id: string;

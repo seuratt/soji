@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { AI_REQUESTS_PER_WEEK, docForAgent, nextQuotaMonday, quotaWeek, answersForModel, validateCvAiResult, validateCvCreate, type CvAiResult } from "./core";
+import { AI_KINDS, AI_REQUESTS_PER_WEEK, docForAgent, nextQuotaMonday, quotaWeek, answersForModel, validateCvAiResult, validateCvCreate, type CvAiResult } from "./core";
+import { creditCost } from "@/lib/app/ai/credits";
 import type { CvDoc } from "@/lib/cv/render";
 
 const SRC: CvDoc = {
@@ -47,8 +48,12 @@ describe("quota week (Lisbon)", () => {
     // 2026-06-14 Sunday 23:30 UTC = Monday 00:30 in Lisbon.
     expect(quotaWeek(new Date("2026-06-14T23:30:00Z"))).toBe("2026-06-15");
   });
-  // APP-559: the separate 3/week CV AI quota is gone; the constant only mirrors the one pool (10).
-  it("no separate CV AI quota: it is the one weekly pool of 10", () => expect(AI_REQUESTS_PER_WEEK).toBe(10));
+  // APP-559: the separate 3/week CV AI quota is gone; the constant only mirrors the old pool (10). Since 2026-12-13 every
+  // CV AI kind costs 2 credits from the one balance.
+  it("no separate CV AI quota: the legacy constant stays 10; CV AI kinds cost 2 credits", () => {
+    expect(AI_REQUESTS_PER_WEEK).toBe(10);
+    for (const k of AI_KINDS) expect(creditCost(k)).toBe(2);
+  });
 });
 
 describe("docForAgent", () => {

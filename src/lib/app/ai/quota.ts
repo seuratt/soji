@@ -2,22 +2,110 @@ import type { Prisma } from "@prisma/client";
 import { appDb } from "@/lib/app/db";
 import { JOB_PREP_COUNTED } from "@/lib/app/job-prep/core";
 import { COUNTED as CV_AI_COUNTED } from "@/lib/app/cv-ai/core";
+import { getAppSettings } from "@/lib/app/settings";
+import {
+  CREDIT_COSTS_FOR_UI, CREDIT_KINDS, creditCost, creditPlanOf, creditsAllowance, creditWindow, inWindow, rowCredits,
+  type CreditAllowance, type CreditCosts, type CreditPeriod, type CreditPlan,
+} from "@/lib/app/ai/credits";
 
 /**
- * APP-559 · ONE weekly pool for every AI kind (Pedro A9): CV + message for a role, message only, cover letter, CV review,
- * translation and "create my CV" each use 1. Pro: 10 a week (Lisbon Monday); the free week: 1 in total (A8); free plan: none.
- * FAILED never counts. Gamification credits (ProCredit JOB_PREP) add to the pool. The counts are derived from the rows of
- * both queues, so there is nothing to migrate: this week's CV AI requests simply start counting against the same 10.
- * A CV AI request paid with a CV_REVIEW pack credit is outside the pool (it was bought on top of it).
+ * AI credits (Pedro, 2026-12-13) — the database side of src/lib/app/ai/credits.ts. ONE credit balance for every AI kind:
+ * JobPrep (FULL 3, MESSAGE 1, LETTER 1) and AiCvRequest (REVIEW/LANGUAGE/CREATE 2). The plan allowance is derived from the rows
+ * of both queues (FAILED and free regenerations never count), so there is nothing to migrate. Extras = pack/reward ProCredit
+ * rows in credits; their spends are ProCredit rows with ref = the item (see credits.ts for the scheme).
+ *
+ * Before 2026-12-13 this was APP-559's weekly pool of uses (`aiPoolCounts`, kept below for older callers and diagnostics).
  */
 type PoolDb = Pick<Prisma.TransactionClient, "jobPrep" | "aiCvRequest" | "proCredit">;
+type CreditDb = PoolDb & Pick<Prisma.TransactionClient, "proGrant">;
 
-/** CV AI rows paid with a CV_REVIEW pack credit (ProCredit qty -1, ref = the row): outside the weekly pool (M11). */
+export type CreditEnt = { paid: boolean; trialLimited: boolean; freePrep?: boolean; readOnly?: boolean; granted?: boolean };
+
+export type AiCreditState = CreditAllowance & {
+  plan: CreditPlan;
+  period: CreditPeriod;
+  /** Lisbon "YYYY-MM-DD": month → when the 40 come back; pass → the day the pass (and its credits) ends; free → null. */
+  resetsOn: string | null;
+};
+
+/** The pass grant running now (Onda B 7-day pass: ProGrant origin PASS, not revoked), if any. */
+async function activePass(accountId: string, now: Date, db: CreditDb) {
+  return db.proGrant.findFirst({
+    where: { accountId, origin: "PASS", revokedAt: null, startsAt: { lte: now }, endsAt: { gt: now } },
+    orderBy: { startsAt: "desc" }, select: { startsAt: true, endsAt: true },
+  });
+}
+
+/**
+ * Credits of `accountId` now: plan allowance of the period, extras, and what is left. Call it inside the request transaction
+ * (with the account row locked) to enforce, or outside to show. `rewardOn` defaults to the `gamification_chest_reward` switch.
+ */
+export async function aiCreditState(accountId: string, ent: CreditEnt, now: Date, db: CreditDb = appDb(), opts: { rewardOn?: boolean } = {}): Promise<AiCreditState> {
+  // A pass only matters for offered access (a Stripe subscription wins). `granted` unknown (older callers): look it up anyway.
+  const pass = ent.paid && !ent.trialLimited && !ent.freePrep && ent.granted !== false ? await activePass(accountId, now, db) : null;
+  const plan = creditPlanOf(ent, !!pass);
+  const w = creditWindow(plan, now, pass);
+  const created = w.from || w.to ? { createdAt: { ...(w.from ? { gte: w.from } : {}), ...(w.to ? { lt: w.to } : {}) } } : {};
+  const rewardOn = opts.rewardOn ?? (await getAppSettings()).gamificationChestReward;
+
+  const [preps, cvs, rows] = await Promise.all([
+    db.jobPrep.findMany({ where: { accountId, status: { in: JOB_PREP_COUNTED }, freeRegen: false, ...created }, select: { kind: true } }),
+    db.aiCvRequest.findMany({ where: { accountId, status: { in: CV_AI_COUNTED }, ...created }, select: { kind: true } }),
+    db.proCredit.findMany({ where: { accountId, kind: { in: CREDIT_KINDS } }, select: { kind: true, qty: true, ref: true } }),
+  ]);
+  const spent = [...preps, ...cvs].reduce((s, r) => s + creditCost(r.kind), 0);
+
+  // Granted extras: packs (Stripe session ref "cs_…") and CV_REVIEW/AI_CREDIT grants always; JOB_PREP rewards only while the
+  // reward switch is on and not in the free week (APP-554 G7 rule).
+  const rewardsCount = rewardOn && !ent.trialLimited;
+  let extraGranted = 0;
+  for (const r of rows) {
+    if (r.qty <= 0) continue;
+    if (r.kind === "JOB_PREP" && !r.ref?.startsWith("cs_") && !rewardsCount) continue;
+    extraGranted += rowCredits(r.kind, r.qty);
+  }
+
+  // Spends count only while their item counts (FAILED gives them back); split by whether the item is in this window.
+  const spends = rows.filter((r) => r.qty < 0 && !!r.ref);
+  const refs = [...new Set(spends.map((r) => r.ref!))];
+  const items = await countedItemTimes(refs, db);
+  let extraSpentBefore = 0;
+  let extraSpentInWindow = 0;
+  for (const s of spends) {
+    const at = items.get(s.ref!);
+    if (!at) continue;
+    const c = -rowCredits(s.kind, s.qty);
+    if (inWindow(w, at)) extraSpentInWindow += c;
+    else extraSpentBefore += c;
+  }
+  const a = creditsAllowance({ plan, spent, extraGranted, extraSpentBefore, extraSpentInWindow });
+  return { ...a, plan, period: w.period, resetsOn: w.resetsOn };
+}
+
+/** The short shape the UI reads (credits counter, menu, "esta preparação usa 3"). */
+export type AiCreditsView = { left: number; limit: number; used: number; extra: number; period: CreditPeriod; resetsOn: string | null; costs: CreditCosts };
+export const creditsView = (s: AiCreditState): AiCreditsView => ({ left: s.left, limit: s.limit, used: s.used, extra: s.extra, period: s.period, resetsOn: s.resetsOn, costs: CREDIT_COSTS_FOR_UI });
+
+/** Creation time of the items (either queue) that still count. */
+async function countedItemTimes(ids: string[], db: PoolDb): Promise<Map<string, Date>> {
+  if (!ids.length) return new Map();
+  const [a, b] = await Promise.all([
+    db.jobPrep.findMany({ where: { id: { in: ids }, status: { in: JOB_PREP_COUNTED } }, select: { id: true, createdAt: true } }),
+    db.aiCvRequest.findMany({ where: { id: { in: ids }, status: { in: CV_AI_COUNTED } }, select: { id: true, createdAt: true } }),
+  ]);
+  return new Map([...a, ...b].map((r) => [r.id, r.createdAt]));
+}
+
+/** CV AI rows paid with a CV_REVIEW pack credit (ProCredit qty -1, ref = the row): outside the old weekly pool (M11). */
 async function packPaidIds(accountId: string, db: PoolDb): Promise<string[]> {
   const spent = await db.proCredit.findMany({ where: { accountId, kind: "CV_REVIEW", qty: { lt: 0 }, ref: { not: null } }, select: { ref: true } });
   return spent.map((s) => s.ref!).filter(Boolean);
 }
 
+/**
+ * @deprecated 2026-12-13: AI usage is in credits (`aiCreditState`). Counts of USES in the old weekly pool (APP-559), kept for
+ * older callers and tests; nothing enforces with it any more.
+ */
 export async function aiPoolCounts(accountId: string, weekOf: Date, db: PoolDb = appDb()): Promise<{ week: number; trial: number }> {
   const packPaid = await packPaidIds(accountId, db);
   const notPack = packPaid.length ? { id: { notIn: packPaid } } : {};
@@ -30,7 +118,7 @@ export async function aiPoolCounts(accountId: string, weekOf: Date, db: PoolDb =
   return { week: pw + cw, trial: pt + ct };
 }
 
-/** Item ids (from either queue) that still count, with their week: a credit spent on a FAILED item comes back. */
+/** @deprecated 2026-12-13 (credits). Item ids (from either queue) that still count, with their week. */
 export async function countedItemWeeks(ids: string[], db: PoolDb = appDb()): Promise<{ id: string; weekOf: Date }[]> {
   if (!ids.length) return [];
   const [a, b] = await Promise.all([

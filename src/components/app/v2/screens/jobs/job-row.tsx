@@ -56,8 +56,8 @@ export type JobRowProps = {
 
 /**
  * Job row v2 (APP-515, decision R3.1): what helps to choose, in one line of meta.
- * Title (one line, ellipsis) · company · pay (fg-2, 550) · mode and region · age, then the chips "Nova" or "Acesso
- * antecipado" (brand, at most one) and "Tech & Startups" (neutral).
+ * Title (one line, ellipsis) · company · pay (fg-2, 550) · mode and region · age, then the chip "Nova" or "Acesso
+ * antecipado" (brand, at most one). Distill 2026-12-13: no origin chip (Tech / Pelo mundo) and no "Tarifa não indicada".
  * Right: on a fit (Pro and trial) the compatibility % in place of the tick (APP-551, `FitScore`), with the warn icon
  * beside it when there is something to confirm; otherwise, on paid plans, only a warn or "no" icon (QA I9: no green tick; the
  * eligibility is in the panel) and on the free plan the lock; then the chevron. Row pattern: stretched title, so the checkbox never
@@ -97,13 +97,14 @@ export function JobRow({ job, c, locale, now, locked, levels, selectable, select
       <span className="min-w-[4ch] shrink truncate" {...cutTitle(job.company)}>
         {job.company}
       </span>
-      <Sep />
-      {pay ? (
-        <span className="num max-w-[10rem] shrink-0 truncate font-[550] text-v2-fg-2" {...cutTitle(pay)}>
-          {pay}
-        </span>
-      ) : (
-        <span className="shrink-0 whitespace-nowrap">{c.v2.payNone}</span>
+      {/* Distill 2026-12-13: the pay only when the ad states it ("Tarifa não indicada" left the row; the panel keeps it). */}
+      {pay && (
+        <>
+          <Sep />
+          <span className="num max-w-[10rem] shrink-0 truncate font-[550] text-v2-fg-2" {...cutTitle(pay)}>
+            {pay}
+          </span>
+        </>
       )}
     </span>,
     <span key="b" className="flex w-full min-w-0">
@@ -126,11 +127,6 @@ export function JobRow({ job, c, locale, now, locked, levels, selectable, select
         // coloured chip per row at most), short words on phones (L2).
         <VisaTag quiet state={visa.state} text={job.visaText?.text ?? vc.visaTag[visa.state]} short={job.visaText?.short ?? vc.visaTagShort[visa.state]} label={job.visaText?.label ?? vc.visaTagLabel.replace("{s}", vc.visaStates[visa.state])} className="ml-1.5 shrink-0 self-center" />
       )}
-      {(job.source === "tech" || job.source === "world") && (
-        <Chip size="sm" className="v2-hide-narrow ml-1.5 shrink-0 self-center">
-          {job.source === "tech" ? c.source.tech : c.source.world}
-        </Chip>
-      )}
     </span>,
   ];
 
@@ -145,9 +141,7 @@ export function JobRow({ job, c, locale, now, locked, levels, selectable, select
   const fitFill = (t: string) => t.replace("{n}", String(fitPct)).replace("{band}", c.v2.panel.fitBands[fitBand(fitPct)]);
   const trailing = locked && levels && job.level ? (
     <MatchLevel level={job.level} text={levels.text[job.level]} label={levels.label[job.level]} locked lockedLabel={levels.locked} />
-  ) : locked ? (
-    <EligibilityIcon status="locked" label={c.v2.eligLocked} />
-  ) : fitBlocked && fitLabel ? (
+  ) : locked ? null : fitBlocked && fitLabel ? (
     // The reason in words on wide rows (the icon's label carries it for screen readers and on phones).
     <span className="flex min-w-0 items-center gap-2">
       <span className="v2-hide-narrow v2-meta max-w-[18rem] truncate" aria-hidden="true" {...cutTitle(fitLabel)}>
@@ -176,10 +170,19 @@ export function JobRow({ job, c, locale, now, locked, levels, selectable, select
         onCheckedChange={(v) => onSelectedChange?.(job.slug, v === true)}
       />
     ) : undefined;
-  const leading = box && selectTip ? <Tip {...selectTip} side="right" align="start">{box}</Tip> : box;
+  // Distill 2026-12-13: the compare box shows on row hover or keyboard focus, on touch screens (no hover), and on every
+  // row once compare mode is on (a box is ticked: `data-compare="on"` on the Vagas body, jobs-screen.tsx). Always in the
+  // layout and in the tab order, so nothing shifts and focus order is unchanged.
+  const reveal = box ? (
+    <span className="flex opacity-0 transition-opacity duration-(--v2-dur-quick) group-hover/jobrow:opacity-100 group-focus-within/jobrow:opacity-100 [@media(hover:none)]:opacity-100 [[data-compare=on]_&]:opacity-100">
+      {box}
+    </span>
+  ) : undefined;
+  const leading = reveal && selectTip ? <Tip {...selectTip} side="right" align="start">{reveal}</Tip> : reveal;
 
   return (
     <Row
+      className="group/jobrow"
       title={job.title}
       meta={meta}
       leading={leading}

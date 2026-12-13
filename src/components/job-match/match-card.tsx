@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Check, Minus, Sparkles } from "lucide-react";
+import { ArrowUpRight, Check, Minus, Sparkles } from "lucide-react";
+import { TextArrow } from "@/components/text-arrow";
 import { WaitlistForm } from "@/components/pro/pro-parts";
 import type { ProApplyGate } from "@/components/pro/pro-apply-gate";
 import { applyRegisterHref } from "@/lib/pro/gate-storage";
@@ -57,14 +58,16 @@ function ApplyHere({ apply, label }: { apply: MatchApply; label: string }) {
   const cls = `${TAP} justify-center rounded-full border border-line px-5 text-sm font-semibold text-text transition-colors hover:bg-surface`;
   if (apply.kind === "internal") {
     return (
-      <TrackLink href={apply.href} event="apply_click" eventParams={{ ...apply.params, source: "match" }} className={cls}>
-        {label} →
+      <TrackLink href={apply.href} event="apply_click" eventParams={{ ...apply.params, source: "match" }} className={`${cls} gap-1.5`}>
+        {label}
+        <TextArrow />
       </TrackLink>
     );
   }
   return (
-    <a href={apply.href} target="_blank" rel="noopener" className={cls}>
-      {label} ↗
+    <a href={apply.href} target="_blank" rel="noopener" className={`${cls} gap-1.5`}>
+      {label}
+      <ArrowUpRight aria-hidden="true" className="size-[1em] shrink-0" strokeWidth={2.25} />
     </a>
   );
 }
@@ -339,8 +342,9 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate, app
               )
             ) : (
               <div className="mt-3 flex flex-wrap items-center gap-3">
-                <a href={`${locale === "en" ? "" : `/${locale}`}/pro?src=job-match`} onClick={proCta} className={`${TAP} text-sm font-semibold text-accent-strong hover:underline`}>
-                  SOJI Pro →
+                <a href={`${locale === "en" ? "" : `/${locale}`}/pro?src=job-match`} onClick={proCta} className={`${TAP} gap-1.5 text-sm font-semibold text-accent-strong hover:underline`}>
+                  SOJI Pro
+                  <TextArrow />
                 </a>
                 {apply && <ApplyHere apply={apply} label={c.applyHere} />}
               </div>

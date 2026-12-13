@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { quotaWeek } from "@/lib/app/cv-ai/core";
 
 /**
  * APP-554 fix 1 · gamification against the local MySQL (never a remote database), through the real flows:
@@ -166,16 +167,18 @@ describe.skipIf(!run)("APP-554 gamification (fix 1) in local MySQL", () => {
     void today;
   });
 
-  it("R3-M4: a failed quota preparation frees its slot for the credit preparation (the credit comes back)", async () => {
+  // Credits (Pedro 2026-12-13): Pro has 40 credits a month, a full preparation costs 3, a reward unit is worth 3 credits.
+  it("R3-M4: a failed plan preparation frees its credits for the one paid with extra credits (they come back)", async () => {
     const a = await mk("r3m4");
-    const week = new Date("2026-11-30T00:00:00Z");
-    await prisma.proCredit.create({ data: { accountId: a.id, kind: "JOB_PREP", qty: 1, ref: "game:2026-11-30" } });
+    const week = new Date(`${quotaWeek(new Date())}T00:00:00Z`);
+    await prisma.proCredit.create({ data: { accountId: a.id, kind: "JOB_PREP", qty: 1, ref: "game:credits" } });
     const preps = [];
-    for (let k = 0; k < 11; k++) preps.push(await prisma.jobPrep.create({ data: { accountId: a.id, jobRef: `j${k}`, jobTitle: "R", company: "X", versionId: "v", status: "READY", weekOf: week } }));
-    await prisma.proCredit.create({ data: { accountId: a.id, kind: "JOB_PREP", qty: -1, ref: preps[10]!.id } });
-    expect(await extraPrepCredits(a.id)).toBe(0);
-    await prisma.jobPrep.update({ where: { id: preps[2]!.id }, data: { status: "FAILED" } });
+    // 14 full preparations = 42 credits: 40 from the month, 2 from the reward's 3.
+    for (let k = 0; k < 14; k++) preps.push(await prisma.jobPrep.create({ data: { accountId: a.id, jobRef: `j${k}`, jobTitle: "R", company: "X", versionId: "v", status: "READY", weekOf: week } }));
+    await prisma.proCredit.create({ data: { accountId: a.id, kind: "AI_CREDIT", qty: -2, ref: preps[13]!.id } });
     expect(await extraPrepCredits(a.id)).toBe(1);
+    await prisma.jobPrep.update({ where: { id: preps[2]!.id }, data: { status: "FAILED" } });
+    expect(await extraPrepCredits(a.id)).toBe(3);
   });
 
   it("R2-I3: imported history gives no XP for follow-ups and no stage XP", async () => {
@@ -233,15 +236,17 @@ describe.skipIf(!run)("APP-554 gamification (fix 1) in local MySQL", () => {
     expect((await prisma.proGameState.findUniqueOrThrow({ where: { accountId: b.id } })).lastActiveDay).toBeNull();
   });
 
-  it("R2-I6: a failed preparation gives the extra credit back", async () => {
+  it("R2-I6: a failed preparation gives the extra credits back", async () => {
     const a = await mk("i6");
-    await prisma.proCredit.create({ data: { accountId: a.id, kind: "JOB_PREP", qty: 1, ref: "game:2026-11-30" } });
-    for (let k = 0; k < 10; k++) await prisma.jobPrep.create({ data: { accountId: a.id, jobRef: `q${k}`, jobTitle: "Rater", company: "X", versionId: "v", status: "READY", weekOf: new Date("2026-11-30") } });
-    const prep = await prisma.jobPrep.create({ data: { accountId: a.id, jobRef: "job", jobTitle: "Rater", company: "X", versionId: "v", status: "QUEUED", weekOf: new Date("2026-11-30") } });
-    await prisma.proCredit.create({ data: { accountId: a.id, kind: "JOB_PREP", qty: -1, ref: prep.id } });
-    expect(await extraPrepCredits(a.id)).toBe(0);
-    await prisma.jobPrep.update({ where: { id: prep.id }, data: { status: "FAILED" } });
+    const week = new Date(`${quotaWeek(new Date())}T00:00:00Z`);
+    await prisma.proCredit.create({ data: { accountId: a.id, kind: "JOB_PREP", qty: 1, ref: "game:credits" } });
+    // 13 full preparations = 39 credits of the month's 40; the next one (3) takes 1 from the month and 2 extra.
+    for (let k = 0; k < 13; k++) await prisma.jobPrep.create({ data: { accountId: a.id, jobRef: `q${k}`, jobTitle: "Rater", company: "X", versionId: "v", status: "READY", weekOf: week } });
+    const prep = await prisma.jobPrep.create({ data: { accountId: a.id, jobRef: "job", jobTitle: "Rater", company: "X", versionId: "v", status: "QUEUED", weekOf: week } });
+    await prisma.proCredit.create({ data: { accountId: a.id, kind: "AI_CREDIT", qty: -2, ref: prep.id } });
     expect(await extraPrepCredits(a.id)).toBe(1);
+    await prisma.jobPrep.update({ where: { id: prep.id }, data: { status: "FAILED" } });
+    expect(await extraPrepCredits(a.id)).toBe(3);
     await prisma.jobPrep.deleteMany({ where: { accountId: a.id } });
   });
 

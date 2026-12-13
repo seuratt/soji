@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayPart, daysBetween, eventInProgress, isLiveEvent, localHour, nextLiveEvent, pickTasks, stateLine, TASK_RANK, type StateCopy, type TodayTask } from "./today-tasks";
+import { dayPart, daysBetween, eventInProgress, isLiveEvent, localHour, nextLiveEvent, pickTasks, pickUrgent, stateLine, TASK_RANK, type StateCopy, type TodayTask } from "./today-tasks";
 
 const t = (id: string, kind: TodayTask["kind"], at = ""): TodayTask => ({ id, kind, at, title: id, meta: "", action: "" });
 
@@ -102,5 +102,17 @@ describe("free plan tasks (APP-523)", () => {
       { id: "f", kind: "followup", at: "2026-11-01", title: "f", meta: "", action: "" },
     ]);
     expect(all.map((t) => t.id)).toEqual(["f", "s", "c", "p"]);
+  });
+});
+
+describe("next step (distill 2026-12-13)", () => {
+  it("is the most urgent real task, never a nudge", () => {
+    const { all } = pickTasks([t("pk", "picks"), t("p", "profile"), t("h", "hours"), t("f", "followup", "2026-11-01")]);
+    expect(pickUrgent(all)?.id).toBe("f");
+  });
+
+  it("is null when only nudges are left (the screen then offers jobs)", () => {
+    expect(pickUrgent(pickTasks([t("pk", "picks"), t("s", "save"), t("c", "cvcheck"), t("st", "setup")]).all)).toBeNull();
+    expect(pickUrgent([])).toBeNull();
   });
 });

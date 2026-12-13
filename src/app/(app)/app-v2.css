@@ -3346,6 +3346,129 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-auth-result-icon[data-tone="ok"] { background: var(--v2-success-soft); color: var(--v2-success); }
 .soji-app[data-ui="v2"] .v2-auth-result-icon[data-tone="no"] { background: var(--v2-danger-soft); color: var(--v2-danger); }
 
+/* ===== Sign-in, OpenBot style (Pedro 2026-12-13) · auth-shell.tsx, code-auth.tsx =====
+   Always dark (own tokens on .v3-auth, whatever the theme; OpenBot dark values, SOJI indigo + amber accent). Centred column,
+   big SOJI mark; from 1024 px a visual panel beside it: slow indigo → amber gradient (layered radial blobs, blur, transform
+   keyframes) with an SVG grain and the waving mascot. Entrance: fade + 8 px, 240 ms, 50 ms apart, curve (.23,1,.32,1).
+   Reduced motion: no movement, static gradient. */
+.soji-app[data-ui="v2"] :is(.v3-auth, .v3-auth-menu) {
+  color-scheme: dark;
+  --v2-bg: #0f0f10;
+  --v2-surface: #1a1a1b;
+  --v2-surface-2: #222224;
+  --v2-surface-3: #2a2a2c;
+  --v2-surface-raised: #1e1e20;
+  --v2-border: rgba(255, 255, 255, .07);
+  --v2-border-strong: rgba(255, 255, 255, .1);
+  --v2-border-control: #707070;
+  --v2-fg: #ffffff;
+  --v2-fg-2: #dcdcdc;
+  --v2-fg-3: #9a9a9a;
+  --v2-brand: #8b8ff7;
+  --v2-brand-btn: #5457e5;
+  --v2-brand-btn-hover: #4b4ed8;
+  --v2-brand-btn-press: #4245c9;
+  --v2-brand-soft: rgba(99, 102, 241, .18);
+  --v2-brand-text: #a5a8ff;
+  --v2-success: #31cf76;
+  --v2-success-soft: rgba(49, 207, 118, .14);
+  --v2-danger: #ff6069;
+  --v2-danger-soft: rgba(253, 47, 59, .16);
+  --v2-layer-hover: #2a2a2c;
+  --v2-layer-press: #303032;
+  --v2-shadow-pop: 0 12px 32px rgba(0, 0, 0, .48), 0 0 0 1px rgba(255, 255, 255, .08);
+  --v3-auth-ease: cubic-bezier(.23, 1, .32, 1);
+  --v3-auth-indigo: #5b5bd6;
+  --v3-auth-amber: #e0ab5a;
+}
+.soji-app[data-ui="v2"] .v2-auth.v3-auth { display: block; position: relative; isolation: isolate; padding: 0; min-height: 100dvh; overflow-x: hidden; background: var(--v2-bg); color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v3-auth-top { position: absolute; top: 12px; right: 12px; z-index: 2; }
+.soji-app[data-ui="v2"] .v3-auth-lang { gap: 6px; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v3-auth-lang svg { width: 16px; height: 16px; }
+.soji-app[data-ui="v2"] .v3-auth-grid { width: 100%; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); }
+.soji-app[data-ui="v2"] .v3-auth-col { max-width: none; display: grid; place-items: center; padding: 72px var(--v2-page-x, 20px) calc(40px + env(safe-area-inset-bottom)); }
+.soji-app[data-ui="v2"] .v3-auth-stack { width: 100%; max-width: 380px; display: grid; gap: 20px; }
+
+/* Gradient blobs: a soft glow behind the top of the page on phones; inside the visual panel on desktop. */
+.soji-app[data-ui="v2"] .v3-auth-bg { position: absolute; inset: 0 0 auto 0; height: 420px; z-index: -1; overflow: hidden; opacity: .32; pointer-events: none; mask-image: linear-gradient(#000 40%, transparent); }
+.soji-app[data-ui="v2"] .v3-auth-blob { position: absolute; width: 62%; aspect-ratio: 1; border-radius: 50%; filter: blur(56px); will-change: transform; animation: v3-auth-drift 24s ease-in-out infinite alternate; }
+.soji-app[data-ui="v2"] .v3-auth-blob--a { top: -18%; left: -12%; background: radial-gradient(circle, var(--v3-auth-indigo) 0%, rgba(91, 91, 214, .35) 45%, transparent 70%); }
+.soji-app[data-ui="v2"] .v3-auth-blob--b { bottom: -22%; right: -14%; background: radial-gradient(circle, var(--v3-auth-amber) 0%, rgba(224, 171, 90, .3) 45%, transparent 70%); animation-duration: 30s; animation-delay: -9s; }
+.soji-app[data-ui="v2"] .v3-auth-blob--c { top: 28%; left: 30%; width: 46%; opacity: .7; background: radial-gradient(circle, #8b5cf6 0%, rgba(139, 92, 246, .25) 45%, transparent 70%); animation-duration: 36s; animation-delay: -17s; }
+.soji-app[data-ui="v2"] .v3-auth-bg .v3-auth-blob--b { bottom: auto; top: -10%; right: -20%; }
+@keyframes v3-auth-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate3d(9%, 7%, 0) scale(1.1) rotate(20deg); }
+  100% { transform: translate3d(-7%, 11%, 0) scale(.95) rotate(-12deg); }
+}
+.soji-app[data-ui="v2"] .v3-auth-visual { display: none; }
+
+@media (min-width: 1024px) {
+  .soji-app[data-ui="v2"] .v3-auth-bg { display: none; }
+  .soji-app[data-ui="v2"] .v3-auth-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); padding: 14px; }
+  .soji-app[data-ui="v2"] .v3-auth-col { padding: 64px 48px; }
+  .soji-app[data-ui="v2"] .v3-auth-stack { max-width: 400px; }
+  .soji-app[data-ui="v2"] .v3-auth-visual {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; position: relative; overflow: hidden;
+    border-radius: 20px; background: #141416; border: 1px solid rgba(255, 255, 255, .06); padding: 48px;
+  }
+  .soji-app[data-ui="v2"] .v3-auth-visual-bg { position: absolute; inset: 0; }
+  .soji-app[data-ui="v2"] .v3-auth-visual-bg .v3-auth-blob { width: 95%; filter: blur(64px); opacity: .9; }
+  .soji-app[data-ui="v2"] .v3-auth-visual-bg .v3-auth-blob--a { top: -8%; left: -30%; }
+  .soji-app[data-ui="v2"] .v3-auth-visual-bg .v3-auth-blob--b { bottom: -6%; right: -32%; }
+  .soji-app[data-ui="v2"] .v3-auth-visual-bg .v3-auth-blob--c { top: 26%; left: 8%; width: 84%; opacity: .55; }
+}
+.soji-app[data-ui="v2"] .v3-auth-grain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .16; mix-blend-mode: overlay; pointer-events: none; }
+.soji-app[data-ui="v2"] .v3-auth-mascot { position: relative; z-index: 1; display: block; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .35)); animation: v3-auth-rise var(--v2-dur-slow, 240ms) var(--v3-auth-ease) 120ms both; }
+.soji-app[data-ui="v2"] .v3-auth-mascot img { display: block; width: 240px; height: 240px; object-fit: contain; }
+.soji-app[data-ui="v2"] .v3-auth-visual-line { position: relative; z-index: 1; max-width: 30ch; margin: 0; text-align: center; font-size: 18px; line-height: 26px; font-weight: 550; letter-spacing: -.01em; color: rgba(255, 255, 255, .92); text-wrap: balance; animation: v3-auth-rise 240ms var(--v3-auth-ease) 180ms both; }
+
+/* Column: big mark + wordmark, centred heading, frameless form (OpenBot). */
+.soji-app[data-ui="v2"] .v2-auth-brand.v3-auth-brand { flex-direction: column; gap: 14px; margin: 0 0 4px; }
+.soji-app[data-ui="v2"] .v3-auth-mark {
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; color: #fff; font-size: 30px; font-weight: 700; line-height: 1;
+  background: linear-gradient(150deg, #6366f1, #8b5cf6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 10px 28px -10px rgba(91, 91, 214, .75);
+}
+.soji-app[data-ui="v2"] .v3-auth-word { font-size: 15px; line-height: 20px; font-weight: 650; letter-spacing: .28em; padding-left: .28em; color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v3-auth-head { text-align: center; justify-items: center; }
+.soji-app[data-ui="v2"] .v3-auth-head .v2-title { font-size: 26px; line-height: 32px; }
+.soji-app[data-ui="v2"] .v3-auth-head .v2-auth-intro { max-width: 34ch; }
+.soji-app[data-ui="v2"] .v3-auth-step { display: grid; gap: 16px; animation: v3-auth-rise 240ms var(--v3-auth-ease) both; }
+.soji-app[data-ui="v2"] .v3-auth-step > .v2-btn--block { margin-top: 4px; }
+.soji-app[data-ui="v2"] .v3-auth-sent { display: grid; gap: 4px; text-align: center; }
+.soji-app[data-ui="v2"] .v3-auth-sent p { margin: 0; }
+.soji-app[data-ui="v2"] .v3-auth-sent .v2-meta { color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v3-auth-email { color: var(--v2-fg); font-weight: 600; overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v3-auth-step > .v2-meta:last-child { margin: 0; text-align: center; }
+.soji-app[data-ui="v2"] .v3-auth-otp input { text-align: center; font-size: 22px; letter-spacing: .45em; padding-left: .45em; font-variant-numeric: tabular-nums; font-weight: 600; }
+.soji-app[data-ui="v2"] .v3-auth-alt { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; }
+.soji-app[data-ui="v2"] .v3-auth-alt .v2-btn svg { width: 16px; height: 16px; }
+.soji-app[data-ui="v2"] .v3-auth-terms { margin: 0; text-align: center; color: var(--v2-fg-3); text-wrap: balance; }
+.soji-app[data-ui="v2"] .v3-auth-terms a { color: var(--v2-fg-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, .3); }
+.soji-app[data-ui="v2"] .v3-auth-terms a:hover { color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v3-auth-terms a:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; border-radius: 4px; }
+.soji-app[data-ui="v2"] .v3-auth-invite { justify-self: start; display: flex; align-items: center; gap: 6px; margin: 0; }
+.soji-app[data-ui="v2"] .v3-auth-invite svg { width: 16px; height: 16px; color: var(--v3-auth-amber); }
+.soji-app[data-ui="v2"] .v3-auth-plan-line { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v3-auth-plan-line svg { width: 16px; height: 16px; flex: none; color: var(--v3-auth-amber); }
+.soji-app[data-ui="v2"] .v3-auth .v2-auth-foot { border-top: 0; justify-items: center; padding-top: 0; }
+.soji-app[data-ui="v2"] .v3-auth .v2-auth-foot > :first-child { margin-top: 0; }
+.soji-app[data-ui="v2"] .v3-auth .v2-auth-foot .v2-meta { justify-content: center; }
+.soji-app[data-ui="v2"] .v3-auth .v2-auth-social .v2-btn--secondary { background: var(--v2-surface-2); border-color: rgba(255, 255, 255, .08); }
+
+/* Entrance in sequence: brand, heading, form, the rest (fade + 8 px, 50 ms apart). */
+@keyframes v3-auth-rise { from { opacity: 0; transform: translateY(8px); } }
+.soji-app[data-ui="v2"] .v3-auth-stack > * { animation: v3-auth-rise 240ms var(--v3-auth-ease) both; }
+.soji-app[data-ui="v2"] .v3-auth-stack > :nth-child(2) { animation-delay: 50ms; }
+.soji-app[data-ui="v2"] .v3-auth-stack > :nth-child(3) { animation-delay: 100ms; }
+.soji-app[data-ui="v2"] .v3-auth-stack > :nth-child(4) { animation-delay: 150ms; }
+.soji-app[data-ui="v2"] .v3-auth-stack > :nth-child(5) { animation-delay: 200ms; }
+.soji-app[data-ui="v2"] .v3-auth-stack > :nth-child(n + 6) { animation-delay: 250ms; }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] :is(.v3-auth-blob, .v3-auth-stack > *, .v3-auth-step, .v3-auth-mascot, .v3-auth-visual-line) { animation: none; }
+}
+
 /* ── Celebrate (APP-535) ─────────────────────────────────────────────────────────────────────────────────────────────
    CSS-only confetti: 36 pieces fall from the top with a little drift and spin, then the overlay leaves the DOM (1.3 s).
    Decorative: no pointer events, no focus, hidden with "reduce motion" (the toast stays). Tones from the v2 palette. */

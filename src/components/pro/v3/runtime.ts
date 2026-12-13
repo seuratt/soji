@@ -82,8 +82,8 @@ function render(){
   const platH=P.map(p=>`<div class="pl"><span>${p[0]}</span><span class="tr"><i style="--w:${p[2]}"></i></span><b class="num">${new Intl.NumberFormat(P.intl,{style:'currency',currency:'EUR'}).format(p[1])}/h</b></div>`).join(''); qs('#mPlat').innerHTML=platH;
   qs('#plat').innerHTML=P.map(p=>`<div class="pl"><span>${p[0]}</span><span class="tr"><i style="--w:${p[2]}"></i></span><b class="num">${new Intl.NumberFormat(P.intl,{style:'currency',currency:'EUR'}).format(p[1])}/h</b></div>`).join('');
   qs('#mailRows').innerHTML=JOBS.slice(0,3).map(j=>rowHtml(j)).join(''); qsa('#mailRows .fit').forEach(f=>f.textContent=f.dataset.fit+'%');
-  qs('#freeL').innerHTML=t['pc.fl'].map(x=>`<li>${icon('check')}<span>${x}</span></li>`).join('');
-  qs('#proL').innerHTML=t['pc.pl'].map(x=>`<li>${icon('check')}<span>${x}</span></li>`).join('');
+  if(qs('#freeL')) qs('#freeL').innerHTML=t['pc.fl'].map(x=>`<li>${icon('check')}<span>${x}</span></li>`).join('');
+  if(qs('#proL')) qs('#proL').innerHTML=t['pc.pl'].map(x=>`<li>${icon('check')}<span>${x}</span></li>`).join('');
   setBill(bill);
   qs('#ctab').innerHTML=`<tr>${t['pc.ch'].map(h=>`<th>${h}</th>`).join('')}</tr>`+t['pc.crows'].map(r=>`<tr><td>${r[0]}</td>${[r[1],r[2]].map(v=>`<td>${v==='✓'?icon('check'):v==='—'?'<span class="dash">—</span>':v}</td>`).join('')}</tr>`).join('');
   qs('#faq').innerHTML=t['fq'].map(f=>`<details><summary>${tx(f[0])}${icon('plus')}</summary><p>${tx(f[1])}</p></details>`).join('');
@@ -95,7 +95,7 @@ function render(){
 const site=p=>P.sitePrefix+p, app=p=>P.appPrefix+p, reg=src=>app('/register?src='+src);
 const LINK={home:()=>P.sitePrefix||'/',jobs:()=>site('/jobs'),login:()=>app('/login'),finance:()=>app('/finance'),about:()=>site('/about')};
 function links(){qsa('[data-link]').forEach(a=>{const k=a.dataset.link;a.href=k.startsWith('reg:')?reg(k.slice(4)):LINK[k]();});}
-function setBill(b){bill=b;const t=T[L];qsa('[data-bill]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.bill===b));const B=P.bills&&P.bills[b];if(B){qs('#proP').textContent=B.price;qs('#proU').textContent=B.unit;qs('#proD').textContent=B.day;const w=qs('#proW');if(w){const v=w.querySelector('[aria-hidden]')||w;v.textContent=B.was||'';const r=w.querySelector('.sr');if(r)r.textContent=B.wasLabel||'';w.hidden=!B.was;}const c=qs('#proCta');c.dataset.link=B.link;links();return;}qs('#proP').textContent=b==='m'?P.price.month:P.price.year;qs('#proU').textContent=b==='m'?t['pc.month']:t['pc.year'];qs('#proD').textContent=b==='m'?t['pc.dm'].replace(/\{day\}/g,P.price.monthDay):t['pc.dy'].replace(/\{day\}/g,P.price.yearDay).replace(/\{month\}/g,P.price.yearMonth);const c=qs('#proCta');c.dataset.link=b==='m'?'reg:pro_monthly':'reg:pro_yearly&plan=yearly';links();}
+function setBill(b){bill=b;if(!qs('#proP'))return;/* the plan picker (src/components/pricing) replaced the cards */const t=T[L];qsa('[data-bill]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.bill===b));const B=P.bills&&P.bills[b];if(B){qs('#proP').textContent=B.price;qs('#proU').textContent=B.unit;qs('#proD').textContent=B.day;const w=qs('#proW');if(w){const v=w.querySelector('[aria-hidden]')||w;v.textContent=B.was||'';const r=w.querySelector('.sr');if(r)r.textContent=B.wasLabel||'';w.hidden=!B.was;}const c=qs('#proCta');c.dataset.link=B.link;links();return;}qs('#proP').textContent=b==='m'?P.price.month:P.price.year;qs('#proU').textContent=b==='m'?t['pc.month']:t['pc.year'];qs('#proD').textContent=b==='m'?t['pc.dm'].replace(/\{day\}/g,P.price.monthDay):t['pc.dy'].replace(/\{day\}/g,P.price.yearDay).replace(/\{month\}/g,P.price.yearMonth);const c=qs('#proCta');c.dataset.link=b==='m'?'reg:pro_monthly':'reg:pro_yearly&plan=yearly';links();}
 qsa('[data-bill]').forEach(x=>x.addEventListener('click',()=>setBill(x.dataset.bill)));
 
 function showRoles(anim){

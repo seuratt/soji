@@ -28,6 +28,18 @@ type Copy = {
     /** Screen-reader note on a rail icon while AI works for that destination. */
     working: string;
   };
+  /** Dock mascot + activity list (Pedro, 2026-12-13): grouped AI work, mascot pose per group. */
+  activity: {
+    open: string;
+    title: string;
+    needs: string;
+    working: string;
+    ready: string;
+    empty: string;
+    failed: string;
+  };
+  /** AI credits: rail counter and the top of the account menu. */
+  credits: { label: string; count: string; buy: string; get: string };
   /** Atalhos page (shortcuts). */
   keys: {
     title: string;
@@ -52,6 +64,8 @@ export const SHELL_V3_COPY: Record<AppLocale, Copy> = {
     show: "Show side panel",
     tabs: { label: "Open tabs", add: "New tab", close: "Close tab", pin: "Pin tab", unpin: "Unpin tab" },
     dock: { label: "Activity", prep: "AI preparations", cv: "CV with AI", jobs: "New jobs for you", running: "{n} in progress", ready: "{n} ready today", idle: "Nothing running", jobsNew: "{n} new", working: "AI is working" },
+    activity: { open: "Open activity", title: "Activity", needs: "Needs you", working: "Working", ready: "Ready", empty: "Nothing running. SOJI is resting.", failed: "{n} to try again" },
+    credits: { label: "Your credits", count: "{n} AI credits left", buy: "Buy credits", get: "Get" },
     keys: {
       title: "Keyboard shortcuts",
       intro: "Move around SOJI without the mouse. Shortcuts never fire while you type in a field.",
@@ -72,6 +86,8 @@ export const SHELL_V3_COPY: Record<AppLocale, Copy> = {
     show: "Mostrar painel lateral",
     tabs: { label: "Separadores abertos", add: "Novo separador", close: "Fechar separador", pin: "Fixar separador", unpin: "Desafixar separador" },
     dock: { label: "Atividade", prep: "Preparações IA", cv: "CV com IA", jobs: "Vagas novas para ti", running: "{n} a decorrer", ready: "{n} prontas hoje", idle: "Nada a decorrer", jobsNew: "{n} novas", working: "A IA está a trabalhar" },
+    activity: { open: "Abrir atividade", title: "Atividade", needs: "Precisa de ti", working: "A trabalhar", ready: "Prontas", empty: "Nada a decorrer. A SOJI está a descansar.", failed: "{n} para repetir" },
+    credits: { label: "Os teus créditos", count: "{n} créditos de IA disponíveis", buy: "Comprar créditos", get: "Obter" },
     keys: {
       title: "Atalhos de teclado",
       intro: "Anda pela SOJI sem rato. Os atalhos nunca disparam enquanto escreves num campo.",
@@ -92,6 +108,8 @@ export const SHELL_V3_COPY: Record<AppLocale, Copy> = {
     show: "Mostrar panel lateral",
     tabs: { label: "Pestañas abiertas", add: "Nueva pestaña", close: "Cerrar pestaña", pin: "Fijar pestaña", unpin: "Desfijar pestaña" },
     dock: { label: "Actividad", prep: "Preparaciones IA", cv: "CV con IA", jobs: "Empleos nuevos para ti", running: "{n} en curso", ready: "{n} listas hoy", idle: "Nada en curso", jobsNew: "{n} nuevos", working: "La IA está trabajando" },
+    activity: { open: "Abrir actividad", title: "Actividad", needs: "Te necesita", working: "Trabajando", ready: "Listas", empty: "Nada en curso. SOJI está descansando.", failed: "{n} para reintentar" },
+    credits: { label: "Tus créditos", count: "{n} créditos de IA disponibles", buy: "Comprar créditos", get: "Obtener" },
     keys: {
       title: "Atajos de teclado",
       intro: "Muévete por SOJI sin ratón. Los atajos nunca se activan mientras escribes en un campo.",

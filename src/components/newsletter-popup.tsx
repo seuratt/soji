@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { TextArrow } from "@/components/text-arrow";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { subscribeToNewsletter, type SubscribeState } from "@/app/actions/newsletter";
@@ -210,9 +211,10 @@ export function NewsletterPopup({ cvEnabled = false, academyEnabled = false }: {
               <Link
                 href={`/alerts/${state.token}`}
                 onClick={() => setOpen(false)}
-                className="mt-5 inline-block text-sm font-semibold text-accent-strong underline hover:text-text"
+                className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-strong underline hover:text-text"
               >
                 {ta("customizeCta")}
+                <TextArrow />
               </Link>
             )}
             <button

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { TextArrow } from "@/components/text-arrow";
 import { getPickedCountry, subscribePickedCountry } from "@/lib/job-match/client-store";
 import type { JobSection } from "@/lib/job-extras/similar";
 
@@ -41,7 +42,7 @@ export function VisitorFit({ section, slug, locale, copy, countryPages, countryB
     <>
       {fit.verdict && <p className="mt-2 text-sm font-medium text-text">{(fit.verdict === "yes" ? copy.yes : copy.no).replace("{country}", name)}</p>}
       {copy.countryLink && countryBase && countryPages?.[fit.country] && (
-        <p className="mt-2 text-sm"><a href={`${prefix}${countryBase}/${countryPages[fit.country]}`} className="font-medium text-accent-strong hover:underline">{copy.countryLink.replace("{country}", name)} →</a></p>
+        <p className="mt-2 text-sm"><a href={`${prefix}${countryBase}/${countryPages[fit.country]}`} className="font-medium text-accent-strong hover:underline">{copy.countryLink.replace("{country}", name)}<TextArrow className="ml-1.5" /></a></p>
       )}
       {fit.similar.length > 0 && (
         <div className="mt-4 border-t border-line pt-4">

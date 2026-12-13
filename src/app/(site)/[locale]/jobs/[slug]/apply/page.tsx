@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
+import { TextArrow } from "@/components/text-arrow";
 import { ApplyForm } from "@/components/apply-form";
 import { Link } from "@/i18n/navigation";
 import { getJobBySlug, isJobOpen } from "@/lib/jobs";
@@ -54,9 +55,10 @@ export default async function JobApplyPage({
       <div className="mx-auto max-w-xl">
         <Link
           href={`/jobs/${job.slug}`}
-          className="text-sm font-medium text-text-muted hover:text-text"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted hover:text-text"
         >
-          ← {t("backToOpportunity")}
+          <TextArrow dir="left" />
+          {t("backToOpportunity")}
         </Link>
 
         <h1 className="font-display mt-4 text-2xl font-semibold text-text sm:text-3xl">

@@ -22,7 +22,7 @@ import { sendTransactional } from "@/lib/mail/transactional";
 import { absoluteUrl } from "@/lib/site";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
-import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, consentProviders, requestProviders, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, schemaProblemReasons, type JobPrepKind, type JobPrepStatus } from "./core";
+import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, consentProviders, requestProviders, keepsCv, prepCredits, prepKind, validateJobPrep, schemaProblemReasons, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, IN_APP_WORST_CALL_MS, jobPrepConfigured } from "./ai";
 import { extendLease, issueClaimToken, paidUsageInClaim } from "@/lib/app/ai/worker-ops";
 import { LETTER_MAX_CHARS, MESSAGE_MAX_CHARS, cleanGapAnswers, confirmedFacts, gapFactProblem, gapKindOf, gapPii, type GapAnswer, type GapFact, type GapKind } from "./core";
@@ -32,7 +32,8 @@ import { applyVerification, verifierIssues, verifierReasons, type VerifierInput 
 import { jobPrepVerifierInput } from "@/lib/app/ai/verifier-input";
 import { INJECTION_RE } from "@/lib/cv/validate";
 import { noticeAiFailed } from "@/lib/app/ai/failure-notice";
-import { aiPoolCounts, countedItemWeeks } from "@/lib/app/ai/quota";
+import { aiCreditState, creditsView, type AiCreditsView, type CreditEnt } from "@/lib/app/ai/quota";
+import { chargeCredits, SPEND_KIND } from "@/lib/app/ai/credits";
 import { redactPII } from "@/lib/cv/pii";
 import { aiPaused, aiRequestsPaused, noteCodexWorker, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
 import { claimOpen, freeRetryAfter, itemProviders, leaseExpiry, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
@@ -70,39 +71,25 @@ const gapsOf = (report: unknown): { requirement: string; why: string; question: 
     : [];
 };
 
-/** Allowance for the panel: how many are left and the limit (trial: total of the free week; paid: this week). */
-export async function jobPrepUsage(accountId: string, ent: Entitlement, now: Date) {
-  // APP-559: the one AI pool (preparations + CV AI requests).
-  const [used, extra] = await Promise.all([aiPoolCounts(accountId, asDate(quotaWeek(now))), extraPrepCredits(accountId)]);
-  return { ...jobPrepAllowance({ paid: ent.paid, trial: ent.trialLimited, packs: !!ent.freePrep }, used, extra), trial: ent.trialLimited };
+/**
+ * Allowance for the panel and the shell, in CREDITS (2026-12-13). `limit`/`left`/`extra` keep their names for older UI but are
+ * credit numbers now (limit = the plan allowance of the period, left = plan + extra credits left). `credits` and `costs` let
+ * the UI say "Tens X créditos · esta preparação usa 3".
+ */
+export async function jobPrepUsage(accountId: string, ent: Entitlement, now: Date): Promise<{
+  limit: number; left: number; extra: number; used: number; trial: boolean;
+  credits: Pick<AiCreditsView, "left" | "limit" | "period" | "resetsOn">; costs: AiCreditsView["costs"];
+}> {
+  const v = creditsView(await aiCreditState(accountId, ent, now));
+  return { limit: v.limit, left: v.left, extra: v.extra, used: v.used, trial: ent.trialLimited, credits: { left: v.left, limit: v.limit, period: v.period, resetsOn: v.resetsOn }, costs: v.costs };
 }
 
 /**
- * APP-554 G7: extra AI preparations left from the full-week reward (ProCredit JOB_PREP: +1 granted, -1 used). 0 while
- * the reward switch (`gamification_chest_reward`) is off, so nothing changes until it is turned on.
+ * @deprecated 2026-12-13: extra (pack/reward) AI credits left, in CREDITS, for a Pro account (`aiCreditState(...).extra`).
+ * Kept for older callers and tests.
  */
-export async function extraPrepCredits(accountId: string, db: Pick<Prisma.TransactionClient, "proCredit" | "jobPrep" | "aiCvRequest"> = appDb()): Promise<number> {
-  // Reward credits count only while the reward switch is on; credits bought as a pack (ref = a Stripe session) always count.
-  const rewardOn = (await getAppSettings()).gamificationChestReward;
-  const [granted, spent] = await Promise.all([
-    db.proCredit.aggregate({ where: { accountId, kind: "JOB_PREP", qty: { gt: 0 }, ...(rewardOn ? {} : { ref: { startsWith: "cs_" } }) }, _sum: { qty: true } }),
-    db.proCredit.findMany({ where: { accountId, kind: "JOB_PREP", qty: { lt: 0 } }, select: { ref: true, qty: true } }),
-  ]);
-  // R2-I6: a spend only counts while its preparation counts (QUEUED/RUNNING/READY). A FAILED preparation gives the credit
-  // back, the same rule as the weekly quota ("Não contou para o teu limite").
-  const refs = spent.map((x) => x.ref).filter((x): x is string => !!x);
-  // APP-559: a credit can be spent by any AI kind, so its item may be a preparation or a CV AI request.
-  const counted = await countedItemWeeks(refs, db);
-  // R3-M4: a credit is only "used" while that week really went past the quota. If a quota preparation of the same week
-  // fails later, the freed slot covers the credit preparation and the credit comes back.
-  const perWeek = new Map<string, number>();
-  for (const c of counted) perWeek.set(c.weekOf.toISOString().slice(0, 10), (perWeek.get(c.weekOf.toISOString().slice(0, 10)) ?? 0) + 1);
-  let used = 0;
-  for (const [week, spends] of perWeek) {
-    const total = (await aiPoolCounts(accountId, new Date(`${week}T00:00:00Z`), db)).week;
-    used += Math.min(spends, Math.max(0, total - JOB_PREPS_PER_WEEK));
-  }
-  return Math.max(0, (granted._sum.qty ?? 0) - used);
+export async function extraPrepCredits(accountId: string, db: Pick<Prisma.TransactionClient, "proCredit" | "jobPrep" | "aiCvRequest" | "proGrant"> = appDb(), ent: CreditEnt = { paid: true, trialLimited: false }): Promise<number> {
+  return (await aiCreditState(accountId, ent, new Date(), db)).extra;
 }
 
 type JobSource = { title: string; company: string; text: string; tech: boolean; externalUrl: string | null; elig: ReturnType<typeof canApply> | null };
@@ -223,14 +210,12 @@ export async function requestJobPrep(
     const existing = await tx.jobPrep.findFirst({ where: { accountId: account.id, jobRef: input.jobRef, status: { in: JOB_PREP_COUNTED }, ...sameFamily }, orderBy: { createdAt: "desc" } });
     // A3: "Gerar de novo com isto" is a new run on purpose (it spends 1, said before); a second click while one runs reuses it.
     if (existing && (!from || existing.id !== from.id)) return { ok: true as const, id: existing.id, existing: true };
-    const { week, trial: total } = await aiPoolCounts(account.id, weekOf, tx);
-    const extra = await extraPrepCredits(account.id, tx);
-    const plan = { paid: ent.paid, trial: ent.trialLimited, packs: !!ent.freePrep };
     // Funnel audit 2026-12-11: the questions of a preparation only exist after its analysis, so the FIRST run with their answers
     // is free (not counted, no credit). A run from an earlier regeneration, or any run without answers, is paid as before.
     const freeRegen = !!from && from.confirmed == null && !from.freeRegen;
-    if (!freeRegen && jobPrepAllowance(plan, { week, trial: total }, extra).left <= 0) return { ok: false as const, error: "quota" as const };
-    const useCredit = !freeRegen && spendsExtra(plan, { week, trial: total }, extra);
+    // 2026-12-13 · credits: full 3, message 1, letter 1; plan credits first, then extras; refused when left < cost.
+    const charge = freeRegen ? { ok: true, fromPlan: 0, fromExtra: 0 } : chargeCredits(await aiCreditState(account.id, ent, now, tx), prepCredits(kind));
+    if (!charge.ok) return { ok: false as const, error: "quota" as const };
 
     // The role goes on the board as Saved right away, so the person finds it there while it is being prepared.
     let app = await tx.proApplication.findFirst({ where: { accountId: account.id, jobSlug: input.jobRef }, orderBy: { createdAt: "asc" } });
@@ -249,8 +234,9 @@ export async function requestJobPrep(
         ...(freeRegen ? { freeRegen: true } : {}),
       },
     });
-    // APP-554 G7: past the weekly quota, the preparation spends one extra credit (logged as -1 with the preparation id).
-    if (useCredit) await tx.proCredit.create({ data: { accountId: account.id, kind: "JOB_PREP", qty: -1, ref: row.id } });
+    // Past the plan credits, the rest comes from extras (packs/rewards): logged as AI_CREDIT -n with the preparation id, given
+    // back while the preparation is FAILED (see src/lib/app/ai/credits.ts).
+    if (charge.fromExtra > 0) await tx.proCredit.create({ data: { accountId: account.id, kind: SPEND_KIND, qty: -charge.fromExtra, ref: row.id } });
     return { ok: true as const, id: row.id, existing: false };
   });
 }

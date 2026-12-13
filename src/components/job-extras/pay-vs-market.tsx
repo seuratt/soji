@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { TextArrow } from "@/components/text-arrow";
 import { Link } from "@/i18n/navigation";
 import { payBar, type PayComparison } from "@/lib/job-extras/pay-compare";
 import { formatWorldSalary } from "@/lib/world/filter-copy";
@@ -44,7 +45,7 @@ export async function PayVsMarket({ locale, comparison, pay, context, scale }: {
       </ul>
       <p className="mt-3 text-xs text-text-muted">
         {t("payNote")}{" "}
-        <Link href="/pay-index" className="font-medium text-accent-strong hover:underline">{t("payLink")} →</Link>
+        <Link href="/pay-index" className="font-medium text-accent-strong hover:underline">{t("payLink")}<TextArrow className="ml-1.5" /></Link>
       </p>
     </section>
   );

@@ -2,6 +2,7 @@
 
 import { ondaBFor } from "@/lib/pro/onda-b-server";
 import { openJobDetail } from "@/lib/app/job-details-week";
+import { appliedWeek } from "@/lib/app/applied-week";
 import { jobPrepState } from "./app-job-prep";
 import { loadApplyData, type ApplyData } from "@/lib/app/apply-data";
 
@@ -50,6 +51,8 @@ export type JobPanelData = {
    */
   limited?: { applyHref: string | null; used: number; limit: number };
   week?: { used: number; limit: number; left: number };
+  /** Free plan: applications marked this week (10 a week, Pedro 2026-12-13). Absent on Pro. */
+  applied?: { used: number; limit: number; left: number };
 };
 
 export async function jobPanelData(locale: string, slug: string, opts: { prep: boolean }): Promise<JobPanelData> {
@@ -67,7 +70,7 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
       week = { used: gate.used, limit: gate.limit, left: gate.left };
     }
   }
-  const [prep, profile, apply] = await Promise.all([
+  const [prep, profile, apply, applied] = await Promise.all([
     detail && opts.prep ? jobPrepState(slug) : Promise.resolve(undefined),
     detail
       ? appDb().proProfile.findUnique({
@@ -76,12 +79,14 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
         })
       : Promise.resolve(null),
     detail ? loadApplyData(account, ent, slug) : Promise.resolve(undefined),
+    // Free plan: this week's applications for "Faltam X de 10" (never fails the panel).
+    detail && !ent.paid ? appliedWeek(account.id).catch(() => undefined) : Promise.resolve(undefined),
     // APP-554 · a role seen counts for the daily "see 3 roles" task (only while the game is visible; never fails the panel).
     detail ? recordJobView(account, slug).catch(() => undefined) : Promise.resolve(undefined),
   ]);
   const visa = detail && parseJobRef(slug)?.source === "world" ? await worldVisaForAccount(account.id, slug).catch(() => null) : undefined;
   const h = detail && profile ? hintTexts(detail, profile, appLocale(locale)) : { texts: [] as string[], level: undefined };
-  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level, apply, visa, ...(week ? { week } : {}) };
+  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level, apply, visa, ...(week ? { week } : {}), ...(applied ? { applied } : {}) };
 }
 
 /**

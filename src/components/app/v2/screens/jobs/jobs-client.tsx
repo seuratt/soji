@@ -392,7 +392,6 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
         onLocked={() => nav.push(billingHref)}
         onOpen={panel.open}
         onOpenFromCompare={openFromCompare}
-        scamHref={scamHref}
         whereUnknown={!!wizardHref}
         remote={{ total: remoteTotal, requestTotal: requestRemoteTotal, more: loadMoreRemote, busy: remote.busy, done: remote.done, slow: !!remote.slow, key: remote.key, chain: remote.chain }}
         world={{ total: worldTotal, counts: worldCounts, requestCount: requestWorldCount, more: loadMoreWorld, busy: world.busy, done: world.done, slow: !!world.slow, key: world.key, mixed: worldMixed, pending: pendingRefs, facets, requestFacets }}

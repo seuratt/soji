@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { TextArrow } from "@/components/text-arrow";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -61,9 +62,9 @@ export function AnnouncementBar({ items }: { items: BarItem[] }) {
         {item.badge}
       </span>
       <span className="min-w-0 truncate font-medium text-text">{item.text}</span>
-      <span className="hidden shrink-0 items-center gap-1 font-semibold text-accent-strong sm:inline-flex">
+      <span className="hidden shrink-0 items-center gap-1.5 font-semibold text-accent-strong sm:inline-flex">
         {item.cta}
-        <span aria-hidden="true">→</span>
+        <TextArrow />
       </span>
     </>
   );

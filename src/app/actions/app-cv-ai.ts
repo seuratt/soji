@@ -35,7 +35,7 @@ export async function requestCvAi(versionId: string, kind: AiKind, targetLocale?
   }
   if (!limiter.check(account.id).ok) return { ok: false, error: "rate_limited" };
   const answers = kind === "REVIEW" && Array.isArray(opts.answers) ? opts.answers.filter((a) => a && typeof a.question === "string" && typeof a.answer === "string").slice(0, 5) : undefined;
-  const r = await createRequest(account, { versionId, kind, targetLocale: kind === "LANGUAGE" ? targetLocale ?? null : null, answers }, new Date(), { paid: ent.paid, trial: ent.trialLimited });
+  const r = await createRequest(account, { versionId, kind, targetLocale: kind === "LANGUAGE" ? targetLocale ?? null : null, answers }, new Date(), { paid: ent.paid, trial: ent.trialLimited, freePrep: !!ent.freePrep, granted: ent.granted });
   if (r.ok) revalidatePath("/[locale]/app/profile", "page");
   return r;
 }

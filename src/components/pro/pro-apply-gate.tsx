@@ -3,6 +3,7 @@
 import { useCallback, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, Sparkles } from "lucide-react";
+import { TextArrow } from "@/components/text-arrow";
 import { PopupShell } from "@/components/popup-shell";
 import { WaitlistForm, type WaitlistCopy } from "@/components/pro/pro-parts";
 import { fill, type ProCopy } from "@/lib/pro/copy";
@@ -231,9 +232,10 @@ function PopupMatch({ match, jobRef, locale, onOpen }: { match: MatchPopupProps;
         onOpen();
       }}
       // A compact link, not a box: with it the popup must still fit on a 667px-tall phone.
-      className="mt-0.5 flex min-h-11 w-full items-center text-left text-[13px] leading-snug font-medium text-accent-strong underline underline-offset-2 hover:text-text"
+      className="mt-0.5 flex min-h-11 w-full items-center gap-1.5 text-left text-[13px] leading-snug font-medium text-accent-strong underline underline-offset-2 hover:text-text"
     >
-      {match.copy.popup.entry} →
+      {match.copy.popup.entry}
+      <TextArrow />
     </button>
   );
 }

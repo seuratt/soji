@@ -114,18 +114,26 @@ export const CHECKOUT_DELAY_MS = HOUR;
 // ── "3 jobs today" ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Three of the person's fits for today: new ones first (last 72 h), then the rest rotating by day, so Hoje changes every day
- * even when no new job arrived. Never a job outside the fits.
+ * Three of the person's best fits for today. The strongest level comes first, always (a weak match never pushes out a strong
+ * one); inside one level, new jobs (last 72 h) first, then a daily rotation, so Hoje changes every day when there are more
+ * fits of that level than places. `rank` is the level (higher = stronger). Never a job outside the fits.
  */
-export function todayThree<T extends { slug: string; createdAt?: string | null }>(fits: T[], now: Date, n = 3): T[] {
+export function todayThree<T extends { slug: string; createdAt?: string | null }>(fits: T[], now: Date, rank: (j: T) => number = () => 0, n = 3): T[] {
   if (fits.length <= n) return fits.slice();
-  const fresh = fits.filter((j) => j.createdAt && now.getTime() - new Date(j.createdAt).getTime() < 3 * DAY);
-  const pick = fresh.slice(0, n);
-  if (pick.length === n) return pick;
-  const rest = fits.filter((j) => !pick.includes(j));
   const day = Math.floor(now.getTime() / DAY);
-  const start = (day * n) % rest.length;
-  for (let i = 0; pick.length < n && i < rest.length; i++) pick.push(rest[(start + i) % rest.length]);
+  const fresh = (j: T) => !!j.createdAt && now.getTime() - new Date(j.createdAt).getTime() < 3 * DAY;
+  const levels = [...new Set(fits.map(rank))].sort((a, b) => b - a);
+  const pick: T[] = [];
+  for (const lv of levels) {
+    if (pick.length >= n) break;
+    const group = fits.filter((j) => rank(j) === lv);
+    const ordered = [...group.filter(fresh), ...(() => {
+      const rest = group.filter((j) => !fresh(j));
+      const start = rest.length ? (day * n) % rest.length : 0;
+      return rest.map((_, i) => rest[(start + i) % rest.length]);
+    })()];
+    for (const j of ordered) if (pick.length < n) pick.push(j);
+  }
   return pick;
 }
 

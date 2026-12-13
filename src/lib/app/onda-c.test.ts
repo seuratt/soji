@@ -77,6 +77,13 @@ describe("3 jobs today", () => {
     expect(tomorrow.map((j) => j.slug)).not.toEqual(today.map((j) => j.slug));
     expect(todayThree([job("x", 1)], t0).map((j) => j.slug)).toEqual(["x"]);
   });
+  it("a strong fit always beats a newer weaker one", () => {
+    const rank = (j: { slug: string }) => (j.slug.startsWith("s") ? 3 : 1);
+    const fits = [job("s1", 30), job("s2", 40), job("w1", 1), job("w2", 1), job("w3", 1)];
+    const got = todayThree(fits, t0, rank).map((j) => j.slug);
+    expect(got.slice(0, 2).sort()).toEqual(["s1", "s2"]);
+    expect(got[2].startsWith("w")).toBe(true);
+  });
 });
 
 describe("pause", () => {

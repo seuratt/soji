@@ -93,7 +93,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const yearOf = (d: Date) => new Intl.DateTimeFormat("en", { timeZone: tz, year: "numeric" }).format(d);
   const dateTz = (d: Date) => new Intl.DateTimeFormat(intl, { timeZone: tz, day: "numeric", month: "long", ...(yearOf(d) !== yearOf(now) ? { year: "numeric" as const } : {}) }).format(d);
   const state = await appDb().billingState.findUnique({ where: { accountId: account.id } }).catch(() => null);
-  const view = billingView(
+  const baseView = billingView(
     {
       plan: ent.plan as BillingPlan,
       granted: ent.granted,
@@ -119,6 +119,11 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
     dateTz,
     (cents, cur) => formatMoney(cents, cur, l),
   );
+  // Onda C: a paused subscription is neither "trial ended" nor something to buy again: say it is paused and until when.
+  const pc0 = ONDA_C_COPY[l].pause;
+  const view = ent.paused && ent.pausedUntil
+    ? { ...baseView, subscribe: false, billingOff: false, kind: "active" as const, chip: { label: pc0.chip, tone: "neutral" as const }, title: pc0.cardTitle, sentence: pc0.cardBody.replace("{date}", dateTz(ent.pausedUntil)), note: null, action: null, help: false }
+    : baseView;
   // APP-555 r3: invite days added to the next renewal (from the invites, never from Stripe's "trialing" alone).
   const inviteDays = ent.paid && !ent.granted
     ? ((await import("@/lib/app/founder-bonus").then((m) => m.extensionInfoFor([{ id: account.id, email: account.email, subscriptionId: state?.subscriptionId ?? account.stripeSubId, periodEnd: state?.periodEnd ?? account.currentPeriodEnd }]))).get(account.id)?.inviteDays ?? 0)
@@ -128,7 +133,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
     : null;
   const pc = PLUS_COPY[l];
   // Onda B: the 4 plans with the old price struck through (Pedro 2026-12-13), the refund guarantee and the pass state.
-  const ondaB = group.ondaB ? await ondaBBilling({ l, intl, anchor: settings.ondaBAnchor, ready: billing.ready && !group.closing, prices: billing.prices, canBuy: !(ent.paid && !ent.granted && ent.plan !== "TRIAL"), account, dateTz, now }) : null;
+  const ondaB = group.ondaB && !ent.paused ? await ondaBBilling({ l, intl, anchor: settings.ondaBAnchor, ready: billing.ready && !group.closing, prices: billing.prices, canBuy: !(ent.paid && !ent.granted && ent.plan !== "TRIAL"), account, dateTz, now }) : null;
   return (
     <BillingScreen
       c={v}

@@ -448,7 +448,7 @@ async function loadTodayThree(account: Account, ent: Ent, l: AppLocale, now: Dat
     seeAll: c.seeAll,
     allHref: jobs,
     lockedLabel: a.lockedPctLabel,
-    jobs: todayThree(fits, now).map((j) => {
+    jobs: todayThree(fits, now, (j) => ({ strong: 3, good: 2, weak: 1 })[matchLevel(j.score) ?? "weak"]).map((j) => {
       const level = matchLevel(j.score) ?? "weak";
       return { slug: j.slug, title: j.title, company: j.company, href: `${jobs}?job=${encodeURIComponent(j.slug)}`, level, levelShort: a.levelShort[level], levelLabel: a.level[level], score: paid ? fitPercent(j, true) : null };
     }),

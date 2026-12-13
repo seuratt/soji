@@ -192,13 +192,13 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
         <Section
           id="today3"
           title={data.today3.title}
-          meta={data.today3.meta}
           action={
             <Button asChild variant="link" size="sm">
               <a href={data.today3.allHref}>{data.today3.seeAll}</a>
             </Button>
           }
         >
+          <p className="v2-meta mb-2">{data.today3.meta}</p>
           <List>
             {data.today3.jobs.map((j) => (
               <Row

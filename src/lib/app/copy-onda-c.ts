@@ -18,6 +18,8 @@ type Copy = {
   pause: {
     title: string; body: string; months: [string, string, string]; cta: string; done: string; paused: string; resume: string; resumeDone: string;
     error: string; orCancel: string;
+    /** The plan card while paused (instead of "your trial ended" / read-only). */
+    chip: string; cardTitle: string; cardBody: string;
   };
   prefs: { tips: string; tipsHint: string };
   /** Help / support: signed by Pedro, with the response time (poll 13/12). */
@@ -30,7 +32,7 @@ const en: Copy = {
     body: "We tailor your CV and write the message for this job. You check it and send it.",
     cta: "Prepare this one now",
   },
-  today: { title: "Your 3 jobs today", meta: "Roles you can apply to, picked from your matches. New ones every day.", seeAll: "See all your matches" },
+  today: { title: "Your 3 jobs today", meta: "Roles you can apply to, picked from your matches. New ones every day.", seeAll: "See all" },
   act: {
     cv: { subject: "Add your CV and see your matches", heading: "One step to your matches", body: "Add your CV (or paste the text). SOJI reads it and shows the open roles you can apply to, with how well each one fits.", cta: "Add my CV" },
     prep: { subject: "Your first application, ready in 2 minutes", heading: "Let SOJI prepare one for you", body: "Pick one of your matches. SOJI tailors your CV and writes the message for that job. You read it, change what you want and send it yourself.", cta: "Prepare my first application" },
@@ -71,6 +73,9 @@ const en: Copy = {
     resumeDone: "SOJI Pro is back on.",
     error: "Could not change the pause. Try again or reply to any SOJI e-mail.",
     orCancel: "Or cancel",
+    chip: "Paused",
+    cardTitle: "SOJI Pro is paused",
+    cardBody: "Your data stays, read-only. It comes back by itself on {date}, at the same price.",
   },
   prefs: { tips: "Tips to get started and follow-up reminders", tipsHint: "A few e-mails in your first week and when an application needs a follow-up." },
   support: { intro: "Start a request or continue a conversation. I read and answer every one myself, within 24 working hours. — Pedro, SOJI founder", team: "Pedro (SOJI founder)", waitingTeam: "Pedro will reply here within 24 working hours. You can add more information.", waitingYou: "Pedro is waiting for your reply." },
@@ -82,7 +87,7 @@ const pt: Copy = {
     body: "A SOJI adapta o teu CV e escreve a mensagem para esta vaga. Tu revês e envias.",
     cta: "Preparar esta agora",
   },
-  today: { title: "As tuas 3 vagas de hoje", meta: "Vagas a que podes concorrer, escolhidas dos teus matches. Mudam todos os dias.", seeAll: "Ver todos os teus matches" },
+  today: { title: "As tuas 3 vagas de hoje", meta: "Vagas a que podes concorrer, escolhidas dos teus matches. Mudam todos os dias.", seeAll: "Ver todas" },
   act: {
     cv: { subject: "Junta o teu CV e vê os teus matches", heading: "Falta um passo para veres os teus matches", body: "Junta o teu CV (ou cola o texto). A SOJI lê-o e mostra as vagas abertas a que podes concorrer, com o quanto cada uma encaixa em ti.", cta: "Juntar o meu CV" },
     prep: { subject: "A tua primeira candidatura, pronta em 2 minutos", heading: "Deixa a SOJI preparar uma por ti", body: "Escolhe um dos teus matches. A SOJI adapta o teu CV e escreve a mensagem para essa vaga. Tu lês, mudas o que quiseres e envias.", cta: "Preparar a minha primeira candidatura" },
@@ -123,6 +128,9 @@ const pt: Copy = {
     resumeDone: "O SOJI Pro voltou.",
     error: "Não foi possível mudar a pausa. Tenta outra vez ou responde a qualquer e-mail da SOJI.",
     orCancel: "Ou cancelar",
+    chip: "Em pausa",
+    cardTitle: "O SOJI Pro está em pausa",
+    cardBody: "Os teus dados ficam, só para leitura. Volta sozinho a {date}, ao mesmo preço.",
   },
   prefs: { tips: "Dicas para começar e lembretes de follow-up", tipsHint: "Alguns e-mails na primeira semana e quando uma candidatura precisa de follow-up." },
   support: { intro: "Abre um pedido ou continua uma conversa. Sou eu que leio e respondo a cada um, em até 24 horas úteis. — Pedro, fundador da SOJI", team: "Pedro (fundador da SOJI)", waitingTeam: "O Pedro responde aqui em até 24 horas úteis. Podes acrescentar informação.", waitingYou: "O Pedro aguarda a tua resposta." },
@@ -134,7 +142,7 @@ const es: Copy = {
     body: "SOJI adapta tu CV y escribe el mensaje para esta oferta. Tú lo revisas y lo envías.",
     cta: "Preparar esta ahora",
   },
-  today: { title: "Tus 3 ofertas de hoy", meta: "Ofertas a las que puedes postular, elegidas de tus matches. Cambian cada día.", seeAll: "Ver todos tus matches" },
+  today: { title: "Tus 3 ofertas de hoy", meta: "Ofertas a las que puedes postular, elegidas de tus matches. Cambian cada día.", seeAll: "Ver todas" },
   act: {
     cv: { subject: "Añade tu CV y mira tus matches", heading: "Te falta un paso para ver tus matches", body: "Añade tu CV (o pega el texto). SOJI lo lee y te muestra las ofertas abiertas a las que puedes postular, con cuánto encaja cada una contigo.", cta: "Añadir mi CV" },
     prep: { subject: "Tu primera candidatura, lista en 2 minutos", heading: "Deja que SOJI te prepare una", body: "Elige uno de tus matches. SOJI adapta tu CV y escribe el mensaje para esa oferta. Tú lo lees, cambias lo que quieras y lo envías.", cta: "Preparar mi primera candidatura" },
@@ -175,6 +183,9 @@ const es: Copy = {
     resumeDone: "SOJI Pro ha vuelto.",
     error: "No se pudo cambiar la pausa. Inténtalo de nuevo o responde a cualquier e-mail de SOJI.",
     orCancel: "O cancelar",
+    chip: "En pausa",
+    cardTitle: "SOJI Pro está en pausa",
+    cardBody: "Tus datos se quedan, solo lectura. Vuelve solo el {date}, al mismo precio.",
   },
   prefs: { tips: "Consejos para empezar y recordatorios de seguimiento", tipsHint: "Algunos e-mails en tu primera semana y cuando una candidatura necesita seguimiento." },
   support: { intro: "Abre una solicitud o continúa una conversación. Yo mismo leo y respondo cada una, en 24 horas laborables como máximo. — Pedro, fundador de SOJI", team: "Pedro (fundador de SOJI)", waitingTeam: "Pedro responderá aquí en 24 horas laborables como máximo. Puedes añadir información.", waitingYou: "Pedro espera tu respuesta." },

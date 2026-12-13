@@ -17,6 +17,10 @@ model AcademyLearner {
   trialCoverage String? @db.VarChar(12)
   /// Funnel audit 2026-12-11: where the sign-up came from (?src= on /app/register: apply, announce, pro, ...). Short slug, never free text.
   signupSrc    String? @db.VarChar(24)
+  /// Onda C (2026-12-13): last time the account opened the App (written at most once an hour). Retention funnel.
+  appLastSeenAt DateTime? @db.Timestamptz(3)
+  /// Onda C: subscription paused (Stripe pause_collection) until this date. Pro is off while paused.
+  pausedUntil   DateTime? @db.Timestamptz(3)
   id              String    @id @default(cuid())
   email           String @db.Citext    @unique
   name            String

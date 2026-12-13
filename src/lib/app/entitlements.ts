@@ -32,6 +32,8 @@ export type AccountLike = {
   tier?: string | null;
   /** APP-136: end of the latest offered PRO access (or the revocation instant). Optional so older callers keep working. */
   proGrantEndsAt?: Date | null;
+  /** Onda C: subscription paused (Stripe pause_collection) until this instant. Optional so older callers keep working. */
+  pausedUntil?: Date | null;
 };
 
 const PAID: ReadonlySet<Plan> = new Set(["TRIAL", "ACTIVE", "PAST_DUE", "CANCELED_UNTIL_END"]);
@@ -55,6 +57,9 @@ export function effectivePlan(a: Pick<AccountLike, "plan" | "trialEndsAt" | "cur
 
 export type Entitlement = {
   plan: Plan;
+  /** Onda C: the subscription is paused (no charges, Pro off, data readable) until `pausedUntil`. */
+  paused?: boolean;
+  pausedUntil?: Date | null;
   paid: boolean;
   /** FREE but was on a paid plan before: data stays visible, nothing can be changed (D7). */
   readOnly: boolean;
@@ -86,10 +91,12 @@ export function getEntitlement(a: AccountLike | null, now: Date): Entitlement {
   const plan = a ? effectivePlan(a, now) : "FREE";
   // A live Stripe subscription wins; otherwise an offered PRO gives the base PRO (no trial limits, no PRO+).
   const granted = !STRIPE_PAID.has(plan) && grantActive(a, now);
-  const paid = PAID.has(plan) || granted;
+  // Onda C: a paused subscription is not paid while the pause lasts; the data stays readable.
+  const paused = plan === "ACTIVE" && !!a?.pausedUntil && now.getTime() < a.pausedUntil.getTime();
+  const paid = (PAID.has(plan) && !paused) || granted;
   const trial = plan === "TRIAL" && !granted;
   // After a paid period, a free week or an offered PRO: data stays readable (D7, APP-122 §5).
-  const readOnly = !paid && (!!a?.trialUsedAt || !!a?.proGrantEndsAt);
+  const readOnly = !paid && (paused || !!a?.trialUsedAt || !!a?.proGrantEndsAt);
   const used = a ? cvChecksUsedThisMonth(a, now) : 0;
   const cvChecksLeft = paid ? "unlimited" : Math.max(0, FREE_CV_CHECKS_PER_MONTH - used);
 
@@ -127,7 +134,8 @@ export function getEntitlement(a: AccountLike | null, now: Date): Entitlement {
 
   return {
     plan, paid, readOnly, trialLimited: trial, aiTrialBlocked: false, cvChecksLeft,
-    plus: STRIPE_PAID.has(plan) && a?.tier === "PRO_PLUS", granted, grantEndsAt: granted ? a!.proGrantEndsAt! : null, can,
+    plus: STRIPE_PAID.has(plan) && !paused && a?.tier === "PRO_PLUS", granted, grantEndsAt: granted ? a!.proGrantEndsAt! : null, can,
+    paused, pausedUntil: paused ? a!.pausedUntil! : null,
   };
 }
 

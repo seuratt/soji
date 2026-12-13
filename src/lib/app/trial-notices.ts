@@ -11,6 +11,8 @@ import { seatTransaction } from "./seats";
 import { getAppSettings } from "./settings";
 import { ONDA_B_PRICE, ONDA_B_WAS, ondaBOn } from "@/lib/pro/onda-b";
 import { ONDA_B_SITE, withPrices } from "@/lib/pro/onda-b-copy";
+import { ondaCOn } from "./onda-c";
+import { ONDA_C_COPY, fillC } from "./copy-onda-c";
 import type { Prisma } from "@prisma/client";
 import { founderWindowNotices, holdsSeat, noticesDue, tooLate, WINDOW_MS, type DueNotice } from "@/lib/pro/window";
 
@@ -40,7 +42,7 @@ const when = (d: Date, locale: string, tz: string | null) => {
 };
 
 /** The e-mail for one notice, as plain values (exported for the admin preview and tests). */
-export function buildTrialEmail(n: DueNotice["kind"], ctx: { locale: string; timezone: string | null; trialEndsAt: Date; groupWave: number | null; openMonth: number | null; onList: boolean; founderWindowEndsAt?: Date | null; /** Onda B on for this account: every price is 19 €, the normal one with the old 29 € ("anchor"). */ ondaB?: { anchor: boolean } | null }) {
+export function buildTrialEmail(n: DueNotice["kind"], ctx: { locale: string; timezone: string | null; trialEndsAt: Date; groupWave: number | null; openMonth: number | null; onList: boolean; founderWindowEndsAt?: Date | null; /** Onda B on for this account: every price is 19 €, the normal one with the old 29 € ("anchor"). */ ondaB?: { anchor: boolean } | null; /** Onda C: what the person did in the free week (lines with 0 are left out). */ value?: { views: number; applied: number; preps: number } | null }) {
   const l = appLocale(ctx.locale);
   const c = TRIAL_EMAIL_COPY[l];
   const vars = {
@@ -54,9 +56,24 @@ export function buildTrialEmail(n: DueNotice["kind"], ctx: { locale: string; tim
   let body = m.body;
   if (n === "trial_ends_soon" && ctx.groupWave) body = c.soonFounder;
   if (n === "trial_ended" && !ctx.onList && ctx.openMonth !== null) body += `\n\n${c.endedInvite}`;
+  if ((n === "trial_ends_soon" || n === "trial_ended") && ctx.value) {
+    const v = ONDA_C_COPY[l].value;
+    const lines = [ctx.value.views ? fillC(v.views, { n: ctx.value.views }) : "", ctx.value.applied ? fillC(v.applied, { n: ctx.value.applied }) : "", ctx.value.preps ? fillC(v.preps, { n: ctx.value.preps }) : ""].filter(Boolean);
+    if (lines.length) body = `${v.intro}\n${lines.map((x) => `• ${x}`).join("\n")}\n\n${body}`;
+  }
   const subject = fillTrial(m.subject, vars);
   const { html, text } = renderAppEmail({ locale: l, heading: fillTrial(m.heading, vars), body: fillTrial(body, vars), button: { label: c.button, href: `${SITE_URL}${appPath(l, "/billing")}` } });
   return { subject, html, text, locale: l };
+}
+
+/** Onda C: the free week in numbers, for the "ends soon" / "ended" e-mails. Only real counts. */
+async function trialValue(accountId: string) {
+  const [views, applied, preps] = await Promise.all([
+    appDb().jobDetailView.count({ where: { accountId } }),
+    appDb().proApplication.count({ where: { accountId, appliedAt: { not: null } } }),
+    appDb().jobPrep.count({ where: { accountId, status: "READY" } }),
+  ]);
+  return { views, applied, preps };
 }
 
 async function claimNotice(accountId: string, n: DueNotice, now: Date, db: Pick<Prisma.TransactionClient, "trialNotice"> = appDb()) {
@@ -159,6 +176,7 @@ export async function sendTrialNotices(now = new Date(), limit = 40, clock: () =
         locale: acc.locale, timezone: acc.timezone, trialEndsAt: acc.trialEndsAt!, groupWave: row?.wave ?? null,
         openMonth, onList: !!row, founderWindowEndsAt: fresh.founderWindowEndsAt,
         ondaB: ondaBOn(settings, acc, { env: "production" }) ? { anchor: settings.ondaBAnchor } : null,
+        value: ondaCOn(settings, acc, { env: "production" }) ? await trialValue(acc.id).catch(() => null) : null,
       });
       const res = await sendTransactional({ to: acc.email, subject: mail.subject, html: mail.html, text: mail.text, tag: `trial_${n.kind}`, locale: mail.locale });
       if (res.ok) {

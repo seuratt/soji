@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { getAppSettings } from "@/lib/app/settings";
 import { aiSpend } from "@/lib/app/ai/cost";
 import { AI_PRICES, eurPerUsd } from "@/lib/app/ai/pricing";
-import { appAdminStats } from "@/lib/app/admin-stats";
+import { appAdminStats, retentionFunnel } from "@/lib/app/admin-stats";
 import { gamificationAdminStats } from "@/lib/app/gamification/admin-stats";
 import { readMaintenance } from "@/lib/app/maintenance";
 import { AppTabs } from "./app-tabs";
@@ -165,6 +165,7 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
           </SectionCard>
           </div>
         </section>
+        <RetentionFunnelCard />
         {settings.gamification !== "off" && <GamificationStats />}
       </>}
     </div>
@@ -235,6 +236,33 @@ async function AiSpendCard({ capEur, alertEur }: { capEur: number; alertEur: num
 }
 
 /** APP-554 · gamification measurement (only while the switch is preview or on). */
+async function RetentionFunnelCard() {
+  const f = await retentionFunnel(30).catch(() => null);
+  if (!f) return null;
+  const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)} %` : "—");
+  const step = (label: string, n: number, of = f.accounts) => (
+    <li key={label}>
+      {label}: <strong>{n}</strong> ({pct(n, of)})
+    </li>
+  );
+  return (
+    <SectionCard title="Retenção e ativação (Onda C)" description="Contas criadas nos últimos 30 dias. 'Voltou' usa a última visita à App, registada desde a Onda C (contas antigas aparecem como não voltaram).">
+      <ul className="grid gap-1 text-sm">
+        <li>Contas: <strong>{f.accounts}</strong></li>
+        {step("Com perfil", f.profile)}
+        {step("Com CV", f.cv)}
+        {step("Fizeram uma preparação com IA", f.prep)}
+        {step("Registaram uma candidatura", f.applied)}
+        {step("Alertas ligados", f.alerts)}
+        {step("Voltaram no dia 2+", f.back2, f.eligible2)}
+        {step("Voltaram no dia 7+", f.back7, f.eligible7)}
+        {step("Checkout (abandonado ou pago)", f.checkout)}
+        {step("Pagaram", f.paid)}
+      </ul>
+    </SectionCard>
+  );
+}
+
 async function GamificationStats() {
   const g = await gamificationAdminStats().catch(() => null);
   if (!g) return null;

@@ -64,6 +64,8 @@ export async function saveAppSettings(fd: FormData) {
     // Onda A (2026-12-13): 3-step wizard + free match level + free weekly alerts (off by default) and its preview list.
     if (fd.has("ondaA")) await setAppSetting("onda_a", parseUiV2Mode(String(fd.get("ondaA"))), tx);
     if (fd.has("ondaAPreview")) await setAppSetting("onda_a_preview", parseUiV2Preview(String(fd.get("ondaAPreview"))).join(","), tx);
+    if (fd.has("ondaC")) await setAppSetting("onda_c", parseUiV2Mode(String(fd.get("ondaC"))), tx);
+    if (fd.has("ondaCPreview")) await setAppSetting("onda_c_preview", parseUiV2Preview(String(fd.get("ondaCPreview"))).join(","), tx);
     // Onda B (2026-12-13): new prices, no free week for new accounts, weekly job-detail limit, sale moments (off by default).
     if (fd.has("ondaB")) {
       const mode = parseUiV2Mode(String(fd.get("ondaB")));

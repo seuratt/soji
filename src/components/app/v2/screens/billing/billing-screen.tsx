@@ -14,6 +14,8 @@ import { Field, Input } from "@/components/app/v2/ui/field";
 import { toast } from "@/components/app/v2/ui/toast";
 import { buyPass, joinWaitlist, openPortal, startCheckout, startTrial } from "@/app/actions/app-billing";
 import { PriceTag } from "@/components/app/v2/ui/price-tag";
+import { pauseSubscription, resumeSubscription } from "@/app/actions/app-pause";
+import type { OndaCCopy } from "@/lib/app/copy-onda-c";
 import type { OndaBBilling } from "@/lib/pro/onda-b-billing";
 import { joinWaitlistFromApp, linkWaitlistEmail } from "@/app/actions/app-founder";
 import { buyPack, startPlus } from "@/app/actions/app-plus";
@@ -58,6 +60,8 @@ export type BillingScreenProps = {
     packs: { id: string; name: string; body: string; price: string | null; unit?: string | null }[];
     credits: { label: string; n: number }[];
   } | null;
+  /** Onda C: pause 1–3 months instead of cancelling (active subscription), or the running pause with "Resume now". */
+  pause?: { c: OndaCCopy["pause"]; until: string | null } | null;
   /** Onda B: the 4 plans with the old price struck through, the refund guarantee, the pass state (null = the old offer). */
   ondaB?: OndaBBilling | null;
 };
@@ -169,6 +173,8 @@ export function BillingScreen(p: BillingScreenProps) {
           </div>
         )}
       </Panel>
+
+      {p.pause && <PausePanel p={p.pause} />}
 
       {p.ondaB && <OndaBPlans b={p.ondaB} onCheckout={onCheckout} pending={pending} run={run} errors={v1.pay.errors} />}
 
@@ -415,5 +421,61 @@ function OndaBPlans({ b, onCheckout, pending, run, errors }: { b: OndaBBilling; 
         </Section>
       )}
     </>
+  );
+}
+
+
+/** Onda C · "Pausar em vez de cancelar": 1, 2 or 3 months, or the running pause with "Retomar já". */
+function PausePanel({ p }: { p: { c: OndaCCopy["pause"]; until: string | null } }) {
+  const router = useRouter();
+  const [months, setMonths] = React.useState<1 | 2 | 3>(1);
+  const [busy, setBusy] = React.useState(false);
+  const c = p.c;
+  const act = async (work: () => Promise<{ ok: boolean }>, done: string) => {
+    setBusy(true);
+    const r = await work().catch(() => ({ ok: false }));
+    setBusy(false);
+    if (r.ok) {
+      if (done) toast.success(done);
+      router.refresh();
+    } else toast.error(c.error);
+  };
+  if (p.until) {
+    return (
+      <Panel data-onda-c="paused">
+        <p className="v2-label">{c.paused.replace("{date}", p.until)}</p>
+        <Button variant="secondary" className="mt-3" loading={busy} onClick={() => void act(resumeSubscription, c.resumeDone)}>
+          {c.resume}
+        </Button>
+      </Panel>
+    );
+  }
+  return (
+    <Panel data-onda-c="pause">
+      <p className="v2-label">{c.title}</p>
+      <p className="v2-meta mt-1">{c.body}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2" role="radiogroup" aria-label={c.title}>
+        {([1, 2, 3] as const).map((m) => (
+          <Button key={m} type="button" size="sm" variant={months === m ? "primary" : "secondary"} role="radio" aria-checked={months === m} onClick={() => setMonths(m)}>
+            {c.months[m - 1]}
+          </Button>
+        ))}
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          loading={busy}
+          onClick={() =>
+            void act(async () => {
+              const r = await pauseSubscription(months);
+              if (r.ok) toast.success(c.done.replace("{date}", new Date(r.until).toLocaleDateString()));
+              return { ok: r.ok };
+            }, "")
+          }
+        >
+          {c.cta}
+        </Button>
+      </div>
+    </Panel>
   );
 }

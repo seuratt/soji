@@ -25,6 +25,8 @@ const settingsSchema = z.object({
   }),
   reminders: z.boolean(),
   weeklyMatch: z.boolean(),
+  /** Onda C: activation and follow-up e-mails. Absent = on. */
+  tips: z.boolean().optional(),
   newsletter: z.boolean(),
 });
 
@@ -36,7 +38,7 @@ export async function saveSettings(input: unknown): Promise<{ ok: boolean; error
   const d = p.data;
   await appDb().academyLearner.update({
     where: { id: account.id },
-    data: { name: d.name, locale: d.locale, timezone: d.timezone, newsletterOptIn: d.newsletter, emailPrefs: { reminders: d.reminders, weeklyMatch: d.weeklyMatch } },
+    data: { name: d.name, locale: d.locale, timezone: d.timezone, newsletterOptIn: d.newsletter, emailPrefs: { reminders: d.reminders, weeklyMatch: d.weeklyMatch, tips: d.tips ?? true } },
   });
   revalidatePath("/[locale]/app", "layout");
   return { ok: true, locale: d.locale };

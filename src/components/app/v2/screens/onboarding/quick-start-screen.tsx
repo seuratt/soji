@@ -53,6 +53,7 @@ export function QuickStartScreen({
   jobsHref,
   billingHref,
   fullWizardHref,
+  ondaC = null,
 }: {
   t: OndaACopy;
   pc: (typeof PROFILE_COPY)["en"];
@@ -67,6 +68,8 @@ export function QuickStartScreen({
   billingHref: string;
   /** The full wizard at one step: `${fullWizardHref}<stepId>`. */
   fullWizardHref: string;
+  /** Onda C: "Start with the best one" — the first prepared application, on the best match (opens its apply dialog). */
+  ondaC?: { title: string; body: string; cta: string } | null;
 }) {
   const nav = useNavigate();
   const [step, setStepState] = React.useState<QuickStep>(startStep);
@@ -478,6 +481,21 @@ export function QuickStartScreen({
               </Button>
             ) : (
               <>
+                {ondaC && match.jobs[0] ? (
+                  <Panel className="v2-aura" data-testid="quick-first-prep">
+                    <p className="v2-label flex items-center gap-1.5">
+                      <Sparkles aria-hidden="true" className="size-4 text-v2-brand-text" />
+                      {ondaC.title}
+                    </p>
+                    <p className="v2-body mt-1">
+                      {match.jobs[0].title} · {match.jobs[0].company}
+                    </p>
+                    <p className="v2-meta mt-1">{ondaC.body}</p>
+                    <Button asChild className="mt-3">
+                      <a href={`${jobsHref}?job=${encodeURIComponent(match.jobs[0].slug)}&apply=1`}>{ondaC.cta}</a>
+                    </Button>
+                  </Panel>
+                ) : null}
                 {match.jobs.length > 0 ? (
                   <>
                     <p className="v2-body v2-flow-sub">{match.paid ? t.match.bodyPaid : t.match.bodyFree}</p>

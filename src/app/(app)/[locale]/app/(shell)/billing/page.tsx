@@ -1,3 +1,5 @@
+import { ondaCFor } from "@/lib/app/onda-c-server";
+import { ONDA_C_COPY } from "@/lib/app/copy-onda-c";
 import { appDb } from "@/lib/app/db";
 import { trialOfferedFor } from "@/lib/pro/onda-b-server";
 import type { BillingView } from "@/lib/app/billing-v2";
@@ -137,6 +139,11 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
       next={account.entryJobSlug ? appPath(l, "/prepare") : account.onboardingStep >= 5 ? appPath(l) : appPath(l, "/onboarding")}
       helpHref={appPath(l, "/help")}
       ondaB={ondaB}
+      pause={
+        (await ondaCFor(account)) && ent.plan === "ACTIVE" && account.stripeSubId
+          ? { c: ONDA_C_COPY[l].pause, until: ent.paused && ent.pausedUntil ? new Intl.DateTimeFormat(l === "en" ? "en-GB" : l === "es" ? "es-ES" : "pt-PT", { day: "numeric", month: "long", year: "numeric", timeZone: account.timezone || "Europe/Lisbon" }).format(ent.pausedUntil) : null }
+          : null
+      }
       trialAi={cvAiOn}
       preferYear={preferYear}
       justPaid={(justPaid && !(ent.paid && !ent.granted && ent.plan !== "TRIAL")) || (search.get("pass") === "1" && !ent.granted)}

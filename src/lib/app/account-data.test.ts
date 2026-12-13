@@ -17,7 +17,7 @@ describe("account data", () => {
     for (const m of models) if (!kept.has(m)) expect(covered.has(m), `${m} missing from ACCOUNT_TABLES`).toBe(true);
   });
   it("e-mail prefs default to on", () => {
-    expect(readEmailPrefs(null)).toEqual({ reminders: true, weeklyMatch: true });
-    expect(readEmailPrefs({ reminders: false })).toEqual({ reminders: false, weeklyMatch: true });
+    expect(readEmailPrefs(null)).toEqual({ reminders: true, weeklyMatch: true, tips: true });
+    expect(readEmailPrefs({ reminders: false })).toEqual({ reminders: false, weeklyMatch: true, tips: true });
   });
 });

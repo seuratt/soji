@@ -82,6 +82,8 @@ export async function syncSubscription(sub: Stripe.Subscription, confirmedChecko
     stripeSubId: after === "FREE" && sub.status === "canceled" ? null : sub.id,
     stripeCustomerId: idOf(sub.customer as string | { id: string }) ?? acc.stripeCustomerId,
     currentPeriodEnd: until,
+    // Onda C: Stripe's pause_collection is the source of the pause; it clears when the pause is lifted or ends.
+    pausedUntil: sub.pause_collection?.resumes_at ? new Date(sub.pause_collection.resumes_at * 1000) : null,
     ...(after !== "FREE" ? { trialEndsAt: null, trialUsedAt: acc.trialUsedAt ?? new Date(), waitlistAt: null } : {}),
     ...(startingCheckout ? { checkoutRef: null, checkoutSessionId: null, checkoutReviewAt: null } : {}),
   };

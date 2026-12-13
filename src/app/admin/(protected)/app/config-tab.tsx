@@ -146,6 +146,17 @@ export async function ConfigTab({ params }: { params: Record<string, string | st
               <Input id="ondaAPreview" name="ondaAPreview" defaultValue={settings.ondaAPreview.join(", ")} placeholder="you@example.com" />
             </Field>
             <Field>
+              <Label htmlFor="ondaC">Onda C: activation + trust (onda_c)</Label>
+              <select id="ondaC" name="ondaC" defaultValue={settings.ondaC} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
+                <option value="off">Off: as before</option>
+                <option value="preview">Preview: only the e-mails below</option>
+                <option value="on">On: everyone</option>
+              </select>
+              <span className="text-sm text-muted-foreground">On: the wizard ends with &quot;Prepare this one now&quot; on the best match; Today shows 3 jobs of the day; activation e-mails (days 0/1/3/5/7, only the missing step, stop on opt-out), follow-up e-mail 7 days after applying, abandoned-checkout e-mail, renewal notice 3 days before, value summary before the trial ends, pause 1–3 months, support signed by Pedro with response time.</span>
+              <Label htmlFor="ondaCPreview" className="mt-2">Onda C preview e-mails (comma separated)</Label>
+              <Input id="ondaCPreview" name="ondaCPreview" defaultValue={settings.ondaCPreview.join(", ")} placeholder="you@example.com" />
+            </Field>
+            <Field>
               <input type="hidden" name="ondaBForm" value="1" />
               <Label htmlFor="ondaB">Onda B: new prices, no free week for new accounts, weekly job limit, sale moments (onda_b)</Label>
               <select id="ondaB" name="ondaB" defaultValue={settings.ondaB} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">

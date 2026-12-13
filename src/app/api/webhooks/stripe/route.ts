@@ -55,6 +55,10 @@ export async function POST(req: Request) {
         if (s.metadata?.kind === "app" && s.metadata.checkoutRef && s.metadata.accountId) {
           await releaseCheckout(s.metadata.accountId, s.metadata.checkoutRef);
         }
+        // Onda C: an expired App checkout (subscription or pass) gets one recovery e-mail an hour later (once per account).
+        if (event.type === "checkout.session.expired" && s.metadata?.kind === "app" && s.metadata.accountId) {
+          await (await import("@/lib/app/onda-c-mail")).noteAbandonedCheckout(s.metadata.accountId);
+        }
         break;
       }
       case "charge.refunded": {

@@ -16,6 +16,7 @@ import { runReminderNotifications, sendReminderNotice } from "@/lib/app/reminder
 import { getAppSettings } from "@/lib/app/settings";
 import { reconcileDueCheckouts } from "@/lib/app/checkout-reconcile";
 import { sendTrialNotices } from "@/lib/app/trial-notices";
+import { sendOndaCMails } from "@/lib/app/onda-c-mail";
 import { releaseIdleAdminSeats } from "@/lib/pro/idle-seats";
 
 export const dynamic = "force-dynamic";
@@ -59,6 +60,13 @@ async function handle(req: Request) {
         return null;
       })
     : null;
+  // Onda C: activation, follow-up, renewal and abandoned-checkout e-mails. Quiet while onda_c is off.
+  const ondaC = appOn
+    ? await sendOndaCMails(new Date(), 40, appSettings).catch((err) => {
+        console.error("sendOndaCMails failed:", err);
+        return null;
+      })
+    : null;
   // APP-555 (D2): admin-merged founder seats with no App sign-in 30 days after launch are released. Off until its switch is on.
   const idleSeats = appOn
     ? await releaseIdleAdminSeats(new Date()).catch((err) => {
@@ -93,7 +101,7 @@ async function handle(req: Request) {
     console.error("runTelegramAlerts failed:", err);
     return null;
   });
-  return NextResponse.json({ ok: true, ...summary, purged, purgedHits, purgedCv, aiHealth: aiHealth ? { ok: aiHealth.ok, problems: aiHealth.problems } : undefined, early, jobsMirror, dataCleanup, reminders, trialNotices, idleSeats, lifecycle, newsletter, campaigns, telegram });
+  return NextResponse.json({ ok: true, ...summary, purged, purgedHits, purgedCv, aiHealth: aiHealth ? { ok: aiHealth.ok, problems: aiHealth.problems } : undefined, early, jobsMirror, dataCleanup, reminders, trialNotices, ondaC, idleSeats, lifecycle, newsletter, campaigns, telegram });
 }
 
 export const GET = handle;

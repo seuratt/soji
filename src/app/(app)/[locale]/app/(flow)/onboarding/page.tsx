@@ -1,3 +1,5 @@
+import { ondaCFor } from "@/lib/app/onda-c-server";
+import { ONDA_C_COPY } from "@/lib/app/copy-onda-c";
 import { appDb } from "@/lib/app/db";
 import { trialOfferedFor } from "@/lib/pro/onda-b-server";
 import { asAreas } from "@/lib/app/profile-profession";
@@ -74,6 +76,7 @@ export default async function OnboardingPage({ params, searchParams }: { params:
         jobsHref={appPath(l, "/jobs")}
         billingHref={appPath(l, "/billing")}
         fullWizardHref={appPath(l, "/onboarding?full=1&step=")}
+        ondaC={(await ondaCFor(account)) ? ONDA_C_COPY[l].wizard : null}
       />
     );
   }

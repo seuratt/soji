@@ -29,7 +29,7 @@ import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 type C = (typeof SETTINGS_COPY)["en"];
 type PP = (typeof PUBLIC_PROFILE_COPY)["en"];
 
-export type SettingsValues = { name: string; locale: string; timezone: string; reminders: boolean; weeklyMatch: boolean; newsletter: boolean };
+export type SettingsValues = { name: string; locale: string; timezone: string; reminders: boolean; weeklyMatch: boolean; newsletter: boolean; /** Onda C: activation and follow-up e-mails. */ tips?: boolean };
 
 /** "America/Sao_Paulo" ↔ "America/Sao Paulo" (what people type and read). */
 export const tzLabel = (tz: string) => tz.replace(/_/g, " ");
@@ -54,6 +54,7 @@ export function tzFromText(text: string, zones: readonly string[]): string | nul
  */
 export function SettingsScreen({
   c,
+  tipsCopy,
   pp,
   v,
   initial,
@@ -69,6 +70,8 @@ export function SettingsScreen({
   game,
 }: {
   c: C;
+  /** Onda C: the "tips and follow-up" e-mail switch (null while Onda C is off for this account). */
+  tipsCopy?: { label: string; hint: string } | null;
   pp: PP;
   v: SecondaryV2Copy["settings"];
   initial: SettingsValues;
@@ -126,6 +129,7 @@ export function SettingsScreen({
     val.locale !== initial.locale ||
     val.reminders !== initial.reminders ||
     val.weeklyMatch !== initial.weeklyMatch ||
+    val.tips !== initial.tips ||
     val.newsletter !== initial.newsletter ||
     tzFromText(tzText, timezones) !== initial.timezone;
   const guard = useUnsavedGuard(dirty && !pending, { title: v.leaveTitle, body: v.leaveBody, confirm: v.leaveConfirm, cancel: v.leaveCancel });
@@ -191,6 +195,7 @@ export function SettingsScreen({
               unavailableReason={proFeatures ? undefined : c.proOnly}
               onCheckedChange={(x) => setVal({ ...val, weeklyMatch: x })}
             />
+            {tipsCopy && <Switch label={tipsCopy.label} description={tipsCopy.hint} checked={val.tips !== false} onCheckedChange={(x) => setVal({ ...val, tips: x })} />}
             <Switch label={c.newsletter} checked={val.newsletter} onCheckedChange={(x) => setVal({ ...val, newsletter: x })} />
             <p className="v2-caption v2-settings-note">
               {c.emailsHint} {c.alertsNote}

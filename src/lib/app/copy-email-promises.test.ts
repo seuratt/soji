@@ -25,7 +25,7 @@ const ALLOWED: { file: string; snippet: string; backedBy: string }[] = [
   { file: "copy-jobs.ts", snippet: "no sino e por email", backedBy: "src/lib/app/job-prep/service.ts (sendTransactional when a preparation is ready)" },
   { file: "copy-jobs.ts", snippet: "campana y por", backedBy: "src/lib/app/job-prep/service.ts (sendTransactional when a preparation is ready)" },
   { file: "copy-apply-v2.ts", snippet: "no sino e por email", backedBy: "src/lib/app/job-prep/service.ts (sendTransactional when a preparation is ready, APP-552 dialog)" },
-  { file: "copy-apply-v2.ts", snippet: "campana y por", backedBy: "src/lib/app/job-prep/service.ts (sendTransactional when a preparation is ready, APP-552 dialog)" },
+  { file: "copy-apply-v2.ts", snippet: "campana y por", backedBy: "src/lib/app/job-prep/service.ts (sendTransactional when a preparation is ready, APP-552 dialog)" },  { file: "copy-onda-c.ts", snippet: "we e-mail you the new roles that fit you", backedBy: "src/lib/app/alerts-run.ts (job alerts: weekly on the free plan with Onda A, daily on Pro)" },
 ];
 
 const DIR = path.join(process.cwd(), "src/lib/app");

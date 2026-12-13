@@ -1,3 +1,5 @@
+import { ondaCOn } from "@/lib/app/onda-c";
+import { ONDA_C_COPY } from "@/lib/app/copy-onda-c";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { SETTINGS_COPY } from "@/lib/app/copy-settings";
@@ -39,13 +41,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ local
   const cvConsentAt = account.cvAiConsentAt ?? null;
   const cvConsentCopy = cvConsentSettingsFor(l, settings.aiCodexConsent && (!cvConsentAt || account.cvAiConsentVersion === CV_AI_CONSENT_V2));
   const timezones = zones.includes(account.timezone) ? zones : [account.timezone, ...zones];
-  const initial = { name: account.name, locale: appLocale(account.locale), timezone: account.timezone, reminders: prefs.reminders, weeklyMatch: prefs.weeklyMatch, newsletter: account.newsletterOptIn };
+  const initial = { name: account.name, locale: appLocale(account.locale), timezone: account.timezone, reminders: prefs.reminders, weeklyMatch: prefs.weeklyMatch, tips: prefs.tips, newsletter: account.newsletterOptIn };
   const publicInitial = { on: account.publicOn, slug: account.publicSlug ?? slugify(account.name), name: account.publicName === "FULL" ? ("FULL" as const) : ("INITIALS" as const), index: account.publicIndex };
 
   // APP-532 A: Definições v2.
   return (
     <SettingsScreen
       c={SETTINGS_COPY[l]}
+      tipsCopy={ondaCOn(settings, account) ? { label: ONDA_C_COPY[l].prefs.tips, hint: ONDA_C_COPY[l].prefs.tipsHint } : null}
       pp={PUBLIC_PROFILE_COPY[l]}
       v={SECONDARY_V2_COPY[l].settings}
       initial={initial}

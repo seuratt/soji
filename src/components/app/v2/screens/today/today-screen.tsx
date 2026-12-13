@@ -22,6 +22,9 @@ import type { SojiJob } from "@/lib/app/jobs-feed";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { WeekAgenda } from "./week-agenda";
 import { ForYou } from "./for-you";
+import { MatchLevel } from "@/components/app/v2/ui/match-level";
+import { FitScore } from "@/components/app/v2/ui/fit-score";
+import type { MatchLevel as MatchLevelId } from "@/lib/app/onda-a";
 import { AcademyRow } from "./academy-row";
 import { GameToday } from "./game-today";
 import { InviteCard } from "./invite-card";
@@ -60,6 +63,14 @@ export type TodayData = {
     /** "+N dias com eventos" when the 5-day cap hid days (QA M1), else null. */
     more: string | null;
     days: { date: string; isToday: boolean; weekday: string; day: string; full: string; events: { id: string; kind: WeekKind; text: string; href?: string }[] }[];
+  } | null;
+  /**
+   * Onda C · "As tuas 3 vagas de hoje": three of the person's fits, new ones first, rotating daily. The free plan sees the
+   * level in words only; paid plans see the %. Replaces "Vagas para ti" while it is shown.
+   */
+  today3?: {
+    title: string; meta: string; seeAll: string; allHref: string; lockedLabel: string;
+    jobs: { slug: string; title: string; company: string; href: string; level: MatchLevelId; levelShort: string; levelLabel: string; score: number | null }[];
   } | null;
   /** APP-522 · Vagas para ti: the first 4 picks (no score on the row). */
   forYou: {
@@ -177,6 +188,37 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
     <div className="flex min-w-0 flex-col">
       {stats && <StatStrip aria-label={stats.label} items={items} />}
       {data.game && data.gameLinks && <GameToday game={data.game} locale={locale} links={data.gameLinks} />}
+      {data.today3 && data.today3.jobs.length > 0 && (
+        <Section
+          id="today3"
+          title={data.today3.title}
+          meta={data.today3.meta}
+          action={
+            <Button asChild variant="link" size="sm">
+              <a href={data.today3.allHref}>{data.today3.seeAll}</a>
+            </Button>
+          }
+        >
+          <List>
+            {data.today3.jobs.map((j) => (
+              <Row
+                key={j.slug}
+                href={j.href}
+                title={j.title}
+                meta={[j.company]}
+                chevron
+                trailing={
+                  j.score != null ? (
+                    <FitScore score={j.score} text={`${j.score} %`} label={`${j.levelLabel} · ${j.score} %`} />
+                  ) : (
+                    <MatchLevel level={j.level} text={j.levelShort} label={j.levelLabel} locked lockedLabel={data.today3!.lockedLabel} />
+                  )
+                }
+              />
+            ))}
+          </List>
+        </Section>
+      )}
       <Section
         title={todo.title}
         meta={tasks.length ? todo.meta : undefined}
@@ -241,7 +283,7 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
           <p className="v2-body text-v2-fg-2">{todo.empty}</p>
         )}
       </Section>
-      {data.forYou && <ForYou data={data.forYou} c={jobsCopy} locale={locale} />}
+      {data.forYou && !data.today3?.jobs.length && <ForYou data={data.forYou} c={jobsCopy} locale={locale} />}
     </div>
   );
   const aside = data.week || data.academy || data.invite ? (

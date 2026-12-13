@@ -110,6 +110,8 @@ export type JobPanelProps = {
   onda?: { matchHref: string | null; alert: "WEEKLY" | "OFF" | null } | null;
   /** Onda B (free plan, switch on): the free AI preparation, the weekly job limit and the sale moments (texts with prices). */
   ondaB?: PanelOndaB | null;
+  /** Onda C: opened from "Prepare this one now" (?apply=1): the apply dialog opens by itself once the panel has loaded. */
+  autoApply?: boolean;
 };
 
 /** Onda B texts for the panel, prices already filled on the server ({left} / {used} / {limit} are filled here). */
@@ -174,7 +176,7 @@ export function JobPanel(props: JobPanelProps) {
   );
 }
 
-function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint, entrySlug = null, onda = null, ondaB = null }: JobPanelProps & { job: SojiJob }) {
+function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint, entrySlug = null, onda = null, ondaB = null, autoApply = false }: JobPanelProps & { job: SojiJob }) {
   // Onda B: the free plan has 1 AI preparation, so the preparation state is read like on a paid plan.
   const prepOn = paid || !!ondaB;
   const moment = (k: string) => !!ondaB && ondaB.moments.includes(k);
@@ -280,6 +282,14 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
       .then(() => router.refresh())
       .catch(() => undefined);
   };
+  // Onda C: "Prepare this one now" at the end of the wizard lands here with ?apply=1: open the apply dialog once, when ready.
+  const autoApplied = React.useRef(false);
+  React.useEffect(() => {
+    if (!autoApply || autoApplied.current || data.state !== "ok" || (prepOn && prep === undefined)) return;
+    autoApplied.current = true;
+    openApply();
+    // openApply only bumps local state
+  }, [autoApply, data.state, prepOn, prep]);
   React.useEffect(() => {
     if (reopenApply && paid && prep !== undefined) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot flag cleared as the dialog reopens

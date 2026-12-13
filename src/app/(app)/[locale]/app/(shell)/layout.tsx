@@ -1,3 +1,4 @@
+import { touchLastSeen } from "@/lib/app/onda-c-server";
 import { redirect } from "next/navigation";
 import { ondaBFor, trialOfferedFor } from "@/lib/pro/onda-b-server";
 import { ONDA_B_APP, withPrices } from "@/lib/pro/onda-b-copy";
@@ -52,6 +53,8 @@ export default async function ShellLayout({ children, params }: { children: Reac
     redirect(appPath(locale, next ? `/login?next=${encodeURIComponent(next)}` : "/login"));
   }
   // APP-145: only people with a ticket linked to an open incident see its public message. Never blocks the page.
+  // Onda C retention funnel: when the App was last opened (throttled to once an hour, never blocks).
+  await touchLastSeen(account.id);
   const incident = await incidentBannerFor(account).catch(() => null);
   const dismiss = { pt: "Fechar aviso", es: "Cerrar aviso", en: "Dismiss notice" }[appLocale(locale)];
   // One AppSetting read per request, shared with the game (APP-554).

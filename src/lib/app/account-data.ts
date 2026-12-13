@@ -14,10 +14,11 @@ import { open as openSecret } from "./secret-box";
  * Deletion removes every app row of the account and anonymises the account the way the Academy does; SubEvent rows stay
  * (invoices/tax records, legal retention) but only point to an anonymised id.
  */
-export type EmailPrefs = { reminders: boolean; weeklyMatch: boolean };
+/** Onda C: `tips` = activation e-mails in the first week and the weekly follow-up reminder. */
+export type EmailPrefs = { reminders: boolean; weeklyMatch: boolean; tips: boolean };
 export function readEmailPrefs(raw: unknown): EmailPrefs {
   const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  return { reminders: o.reminders !== false, weeklyMatch: o.weeklyMatch !== false };
+  return { reminders: o.reminders !== false, weeklyMatch: o.weeklyMatch !== false, tips: o.tips !== false };
 }
 
 /** Every table that holds app data keyed by accountId (keep in sync with prisma/schema.prisma "SOJI App" block). */

@@ -7,6 +7,8 @@ import { listAccountSupportTickets, readAccountSupportTicket, SupportError } fro
 import { isSupportPilotIntakeOpen } from "@/lib/app/settings";
 import { canReopenSupportTicket } from "@/lib/app/support-data";
 import { currentAccess } from "@/lib/app/entitlements-server";
+import { ondaCFor } from "@/lib/app/onda-c-server";
+import { ONDA_C_COPY } from "@/lib/app/copy-onda-c";
 import { EmptyState } from "@/components/app/v2/ui/empty-state";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
 import type { SupportFormV2Props } from "./support-form-v2";
@@ -15,13 +17,20 @@ import type { SupportFormV2Props } from "./support-form-v2";
  * Server halves of Ajuda v2 (APP-532 part A): they load the help and support data and hand it to the v2 screens. The
  * /app/help route pages render them.
  */
+/** Onda C: the support texts signed by Pedro, with the response time, while Onda C is on for this account. */
+async function supportCopy(locale: AppLocale) {
+  const base = SUPPORT_COPY[locale];
+  const { account } = await currentAccess();
+  return (await ondaCFor(account)) ? { ...base, ...ONDA_C_COPY[locale].support } : base;
+}
+
 async function timeZone() {
   const { account } = await currentAccess();
   return account?.timezone || "Europe/Lisbon";
 }
 
 export async function HelpHomePage({ locale, query }: { locale: AppLocale; query: string }) {
-  const c = SUPPORT_COPY[locale];
+  const c = await supportCopy(locale);
   const base = appPath(locale, "/help");
   let tickets: Awaited<ReturnType<typeof listAccountSupportTickets>>;
   let intakeOpen: boolean;
@@ -73,7 +82,7 @@ export async function HelpArticlePage({ locale, article }: { locale: AppLocale; 
 }
 
 export async function SupportConversationPage({ locale, ticketId, sent }: { locale: AppLocale; ticketId: string; sent: boolean }) {
-  const c = SUPPORT_COPY[locale];
+  const c = await supportCopy(locale);
   const v = SECONDARY_V2_COPY[locale].help;
   const base = appPath(locale, "/help");
   let ticket: Awaited<ReturnType<typeof readAccountSupportTicket>> | undefined;

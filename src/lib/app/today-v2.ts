@@ -6,7 +6,12 @@ import { REPLY_STAGES, responseSummary } from "@/lib/app/applications";
 import { loadProfile } from "@/lib/app/profile-load";
 import { loadWorks } from "@/lib/app/work-load";
 import { allJobsForAccount, jobsForAccount, type SojiJob } from "@/lib/app/jobs-feed";
-import { pickForYou } from "@/lib/app/for-you-pick";
+import { forYouCandidates, pickForYou } from "@/lib/app/for-you-pick";
+import { fitPercent } from "@/lib/app/fit-band";
+import { matchLevel } from "@/lib/app/onda-a";
+import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
+import { ONDA_C_COPY } from "@/lib/app/copy-onda-c";
+import { todayThree } from "@/lib/app/onda-c";
 import { asSearching, asSituation, asStart, asWorkTypes, goalsOf, mainGoal, setupDone, situationTip, todayNudge, weekStart } from "@/lib/app/profile-wizard";
 import { asRelocateWhen } from "@/lib/app/wizard-where";
 import { stepsDone, storedProgress } from "@/lib/app/wizard-graph";
@@ -55,7 +60,7 @@ const shortDay = (d: Date, l: AppLocale, timeZone: string) => {
  * and their history, finance this month and the goal, works, profile completeness, reminders, AI preparations, the
  * weekly picks and the jobs feed. Every text is built here, in the account's locale and time zone.
  */
-export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now = new Date(), opts: { game?: GameData | null; /** Onda A: the 3-step wizard (the set-up counts 3 steps). */ quick?: boolean } = {}): Promise<TodayData> {
+export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now = new Date(), opts: { game?: GameData | null; /** Onda A: the 3-step wizard (the set-up counts 3 steps). */ quick?: boolean; /** Onda C: "3 jobs today". */ ondaC?: boolean } = {}): Promise<TodayData> {
   const c = HOME_COPY[l].v2;
   const tz = account.timezone;
   const today = todayIn(tz, now);
@@ -297,7 +302,10 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
     loadAcademy(account, ent, l).catch(() => null),
   ]);
 
+  const today3 = opts.ondaC ? await loadTodayThree(account, ent, l, now).catch(() => null) : null;
+
   return {
+    today3,
     locale: l,
     greeting,
     state,
@@ -418,6 +426,31 @@ async function loadWeek(account: Account, ent: Ent, l: AppLocale, now: Date, tod
         full: fmtDate(at, "full", l, { timeZone: "UTC", now }),
         events: d.events.map((e) => ({ id: e.id, kind: e.kind, text: e.time ? `${e.text} · ${e.time}` : e.text, href: e.href })),
       };
+    }),
+  };
+}
+
+/**
+ * Onda C · "As tuas 3 vagas de hoje": three fits (the same set as Vagas › Para ti), new ones first, rotating daily. Free
+ * plans get the level only; the % never leaves the server for them. Null without a usable profile or fits.
+ */
+async function loadTodayThree(account: Account, ent: Ent, l: AppLocale, now: Date): Promise<TodayData["today3"]> {
+  const paid = ent.can("weeklyMatch", "view");
+  const rows = await allJobsForAccount(account.id, l, { scored: true, early: paid, world: true });
+  const fits = forYouCandidates(rows);
+  if (!fits.length) return null;
+  const c = ONDA_C_COPY[l].today;
+  const a = ONDA_A_COPY[l];
+  const jobs = appPath(l, "/jobs");
+  return {
+    title: c.title,
+    meta: c.meta,
+    seeAll: c.seeAll,
+    allHref: jobs,
+    lockedLabel: a.lockedPctLabel,
+    jobs: todayThree(fits, now).map((j) => {
+      const level = matchLevel(j.score) ?? "weak";
+      return { slug: j.slug, title: j.title, company: j.company, href: `${jobs}?job=${encodeURIComponent(j.slug)}`, level, levelShort: a.levelShort[level], levelLabel: a.level[level], score: paid ? fitPercent(j, true) : null };
     }),
   };
 }

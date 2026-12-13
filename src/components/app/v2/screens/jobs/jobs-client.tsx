@@ -426,6 +426,7 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
         entrySlug={entrySlug}
         onda={onda ? { matchHref: onda.matchHref, alert: onda.alert } : null}
         ondaB={ondaB}
+        autoApply={params.get("apply") === "1"}
         residenceHint={residence && !(visaRights ?? []).includes(residence) ? { country: residence, href: profileWhereHref } : undefined}
       />
     </>

@@ -1,6 +1,7 @@
 import { appDb } from "@/lib/app/db";
 import { trialOfferedFor } from "@/lib/pro/onda-b-server";
-import { ondaBBilling, packUnitText } from "@/lib/pro/onda-b-billing";
+import type { BillingView } from "@/lib/app/billing-v2";
+import { ondaBBilling, packUnitText, type OndaBBilling } from "@/lib/pro/onda-b-billing";
 import { cookies } from "next/headers";
 import { PLAN_INTENT_COOKIE, parsePlanIntent } from "@/lib/pro/plan-intent";
 import { occupiedSeats } from "@/lib/app/seats";
@@ -34,6 +35,12 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
  * Subscribing: Stripe Checkout (APP-040) and the customer portal (APP-043), only while `app_billing_enabled` is on;
  * otherwise the page says payments open soon instead of linking to nothing.
  */
+/** Onda B: a running 7-day pass is said as the pass ("Passe de 7 dias · até 20 dez · não renova"), not as offered Pro. */
+function passView(view: BillingView, b: OndaBBilling | null): BillingView {
+  if (!b?.pass || view.kind !== "granted") return view;
+  return { ...view, chip: { label: b.pass.chip, tone: "brand" }, title: b.pass.title, sentence: b.pass.body, subscribe: false };
+}
+
 export default async function BillingPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<SearchInput> }) {
   const l = appLocale((await params).locale);
   const search = toSearchParams(await searchParams);
@@ -119,12 +126,12 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
     : null;
   const pc = PLUS_COPY[l];
   // Onda B: the 4 plans with the old price struck through (Pedro 2026-12-13), the refund guarantee and the pass state.
-  const ondaB = group.ondaB ? await ondaBBilling({ l, intl, anchor: settings.ondaBAnchor, ready: billing.ready && !group.closing, prices: billing.prices, canBuy: !(ent.paid && !ent.granted), account, dateTz, now }) : null;
+  const ondaB = group.ondaB ? await ondaBBilling({ l, intl, anchor: settings.ondaBAnchor, ready: billing.ready && !group.closing, prices: billing.prices, canBuy: !(ent.paid && !ent.granted && ent.plan !== "TRIAL"), account, dateTz, now }) : null;
   return (
     <BillingScreen
       c={v}
       v1={c}
-      view={view}
+      view={passView(view, ondaB)}
       features={features}
       planPrice={planPrice}
       next={account.entryJobSlug ? appPath(l, "/prepare") : account.onboardingStep >= 5 ? appPath(l) : appPath(l, "/onboarding")}

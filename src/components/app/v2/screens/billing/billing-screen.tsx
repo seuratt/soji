@@ -395,12 +395,6 @@ function OndaBPlans({ b, onCheckout, pending, run, errors }: { b: OndaBBilling; 
     });
   return (
     <>
-      {b.pass && (
-        <Panel>
-          <p className="v2-label">{b.pass.title}</p>
-          <p className="v2-body mt-1">{b.pass.body}</p>
-        </Panel>
-      )}
       {b.rows.length > 0 && (
         <Section title={b.title}>
           <p className="v2-body mb-3">{b.lead}</p>

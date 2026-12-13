@@ -8,6 +8,9 @@ import { sendTransactional } from "@/lib/mail/transactional";
 import { founderRowFor, seatsGiven } from "@/lib/pro/waitlist";
 import { openWave, PRO_NORMAL, priceForWave } from "@/lib/pro/waves";
 import { seatTransaction } from "./seats";
+import { getAppSettings } from "./settings";
+import { ONDA_B_PRICE, ONDA_B_WAS, ondaBOn } from "@/lib/pro/onda-b";
+import { ONDA_B_SITE, withPrices } from "@/lib/pro/onda-b-copy";
 import type { Prisma } from "@prisma/client";
 import { founderWindowNotices, holdsSeat, noticesDue, tooLate, WINDOW_MS, type DueNotice } from "@/lib/pro/window";
 
@@ -37,15 +40,15 @@ const when = (d: Date, locale: string, tz: string | null) => {
 };
 
 /** The e-mail for one notice, as plain values (exported for the admin preview and tests). */
-export function buildTrialEmail(n: DueNotice["kind"], ctx: { locale: string; timezone: string | null; trialEndsAt: Date; groupWave: number | null; openMonth: number | null; onList: boolean; founderWindowEndsAt?: Date | null }) {
+export function buildTrialEmail(n: DueNotice["kind"], ctx: { locale: string; timezone: string | null; trialEndsAt: Date; groupWave: number | null; openMonth: number | null; onList: boolean; founderWindowEndsAt?: Date | null; /** Onda B on for this account: every price is 19 €, the normal one with the old 29 € ("anchor"). */ ondaB?: { anchor: boolean } | null }) {
   const l = appLocale(ctx.locale);
   const c = TRIAL_EMAIL_COPY[l];
   const vars = {
     date: when(ctx.trialEndsAt, l, ctx.timezone),
     deadline: when(ctx.founderWindowEndsAt ?? new Date(ctx.trialEndsAt.getTime() + WINDOW_MS), l, ctx.timezone),
-    price: eur(priceForWave(ctx.groupWave).month, l),
-    open: eur(ctx.openMonth ?? PRO_NORMAL.month, l),
-    normal: eur(PRO_NORMAL.month, l),
+    price: eur(ctx.ondaB ? ONDA_B_PRICE.month : priceForWave(ctx.groupWave).month, l),
+    open: eur(ctx.ondaB ? ONDA_B_PRICE.month : ctx.openMonth ?? PRO_NORMAL.month, l),
+    normal: ctx.ondaB ? withPrices(ctx.ondaB.anchor ? "{month} ({wasLower})" : "{month}", l, ctx.ondaB.anchor, { wasLower: ONDA_B_SITE[l].was.replace("{was}", eur(ONDA_B_WAS.month!, l)).toLowerCase() }) : eur(PRO_NORMAL.month, l),
   };
   const m = c[n];
   let body = m.body;
@@ -78,6 +81,7 @@ export async function sendTrialNotices(now = new Date(), limit = 40, clock: () =
   });
   if (!accounts.length) return sum;
   const open = openWave(shownGiven(await seatsGiven(), now));
+  const settings = await getAppSettings();
   const openMonth = open.wave ? open.price.month : null;
   const processed = await appDb().trialNotice.findMany({
     where: { accountId: { in: accounts.map((a) => a.id) }, OR: [{ sentAt: { not: null } }, { skippedAt: { not: null } }] },
@@ -154,6 +158,7 @@ export async function sendTrialNotices(now = new Date(), limit = 40, clock: () =
       const mail = buildTrialEmail(n.kind, {
         locale: acc.locale, timezone: acc.timezone, trialEndsAt: acc.trialEndsAt!, groupWave: row?.wave ?? null,
         openMonth, onList: !!row, founderWindowEndsAt: fresh.founderWindowEndsAt,
+        ondaB: ondaBOn(settings, acc, { env: "production" }) ? { anchor: settings.ondaBAnchor } : null,
       });
       const res = await sendTransactional({ to: acc.email, subject: mail.subject, html: mail.html, text: mail.text, tag: `trial_${n.kind}`, locale: mail.locale });
       if (res.ok) {

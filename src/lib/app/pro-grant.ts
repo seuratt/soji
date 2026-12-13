@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { asPlan } from "./account";
-import { appDb, usingAppPostgres } from "./db";
+import { appDb, stripeTransaction, usingAppPostgres } from "./db";
 import { effectivePlan, grantActive } from "./entitlements";
 import { lockAdmission, occupiedSeats } from "./seats";
 
@@ -145,8 +145,17 @@ export async function convertLegacyTestPlans(by: string, onEach?: (tx: Prisma.Tr
  * offered or another pass runs starts where that one ends, so nothing paid is lost. A live subscription is left alone (the
  * payment is then refunded by hand; the pass button is not shown to subscribers).
  */
+/**
+ * Runs `work` in the Stripe webhook's own App transaction when there is one (Postgres: recordPostgresStripeEvent, where the
+ * transaction client has no $transaction), otherwise in a new transaction.
+ */
+function passTx<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  const current = stripeTransaction();
+  return current ? work(current as unknown as Prisma.TransactionClient) : appDb().$transaction(work);
+}
+
 export async function grantPass(accountId: string, sessionId: string, days: number, now = new Date()): Promise<"granted" | "already" | "subscription" | "unavailable"> {
-  return appDb().$transaction(async (tx) => {
+  return passTx(async (tx) => {
     const acc = await lockGrantAccount(tx, accountId);
     if (!acc || acc.deletedAt) return "unavailable";
     if (await tx.proGrant.findFirst({ where: { accountId, origin: "PASS", ticketRef: sessionId }, select: { id: true } })) return "already";
@@ -158,5 +167,28 @@ export async function grantPass(accountId: string, sessionId: string, days: numb
     // A running free week is left as it is: while the pass runs, getEntitlement reads the account as granted Pro (no trial limits).
     await tx.academyLearner.update({ where: { id: accountId }, data: { proGrantEndsAt: endsAt } });
     return "granted";
+  });
+}
+
+/**
+ * Onda B · a refunded 7-day pass (the 14-day refund): its grant is revoked and its days come off. A pass bought after it
+ * (stacked) moves back by the same days, so the account keeps only what it paid for. Idempotent (already revoked → "already").
+ */
+export async function refundPass(sessionId: string, now = new Date()): Promise<"revoked" | "already" | "none"> {
+  return passTx(async (tx) => {
+    const g = await tx.proGrant.findFirst({ where: { origin: "PASS", ticketRef: sessionId } });
+    if (!g) return "none";
+    const acc = await lockGrantAccount(tx, g.accountId);
+    if (!acc) return "none";
+    if (g.revokedAt) return "already";
+    await tx.proGrant.update({ where: { id: g.id }, data: { revokedAt: now, revokedBy: "stripe", revokeReason: "PASS_REFUNDED" } });
+    // Days of this pass still ahead of now (all of them if it had not started yet).
+    const from = g.startsAt > now ? g.startsAt : now;
+    const cut = Math.max(0, g.endsAt.getTime() - from.getTime());
+    const later = await tx.proGrant.findMany({ where: { accountId: g.accountId, origin: "PASS", revokedAt: null, startsAt: { gte: g.endsAt } } });
+    for (const p of later) await tx.proGrant.update({ where: { id: p.id }, data: { startsAt: new Date(p.startsAt.getTime() - cut), endsAt: new Date(p.endsAt.getTime() - cut) } });
+    const live = await tx.proGrant.findFirst({ where: { accountId: g.accountId, revokedAt: null, endsAt: { gt: now } }, orderBy: { endsAt: "desc" }, select: { endsAt: true } });
+    await tx.academyLearner.update({ where: { id: g.accountId }, data: { proGrantEndsAt: live?.endsAt ?? now } });
+    return "revoked";
   });
 }

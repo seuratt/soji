@@ -19,3 +19,18 @@ describe("buildTrialEmail", () => {
     expect(buildTrialEmail("trial_ended", { locale: "en", timezone: null, trialEndsAt: END, groupWave: null, openMonth: null, onList: false }).text).not.toContain("Founder seats");
   });
 });
+
+describe("Onda B prices in the trial e-mails", () => {
+  const base = { locale: "pt", timezone: "Europe/Lisbon", trialEndsAt: new Date("2026-12-20T10:00:00Z"), groupWave: 2, openMonth: 2400, onList: false };
+  it("the normal price is 19 € with the old 29 € beside it; founders see 19 €", () => {
+    const ended = buildTrialEmail("trial_ended", { ...base, groupWave: null, ondaB: { anchor: true } });
+    expect(ended.text).toMatch(/19\s?€ \(antes 29\s?€\)/);
+    const founder = buildTrialEmail("window_day1", { ...base, ondaB: { anchor: true } });
+    expect(founder.subject).toMatch(/19\s?€/);
+    expect(founder.subject).not.toMatch(/24/);
+  });
+  it("without the anchor no old price; without Onda B nothing changes", () => {
+    expect(buildTrialEmail("trial_ended", { ...base, groupWave: null, ondaB: { anchor: false } }).text).not.toMatch(/29/);
+    expect(buildTrialEmail("trial_ended", { ...base, groupWave: null }).text).toMatch(/29\s?€/);
+  });
+});

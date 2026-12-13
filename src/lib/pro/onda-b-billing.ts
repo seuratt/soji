@@ -27,7 +27,7 @@ export type OndaBBilling = {
   buyPass: string;
   subscribe: string;
   /** A running 7-day pass: "Até 20 de dezembro. Não renova." */
-  pass: { title: string; body: string } | null;
+  pass: { title: string; body: string; chip: string } | null;
 };
 
 /**
@@ -77,7 +77,7 @@ export async function ondaBBilling(i: {
     applyFree: site.applyFree,
     buyPass: site.buyPass,
     subscribe: site.subscribe,
-    pass: passGrant ? { title: app.billing.passActive, body: fillB(app.billing.passUntil, { date: i.dateTz(passGrant.endsAt) }) } : null,
+    pass: passGrant ? { title: app.billing.passActive, body: fillB(app.billing.passUntil, { date: i.dateTz(passGrant.endsAt) }), chip: site.plans.pass.name } : null,
   };
 }
 

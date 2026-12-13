@@ -74,6 +74,8 @@ export async function POST(req: Request) {
             const sessions = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 });
             const s0 = sessions.data[0];
             if (s0?.metadata?.kind === "academy" && s0.client_reference_id) { if (c.refunded) await markAcademyRefunded(s0.client_reference_id); }
+            // Onda B: a fully refunded 7-day pass takes its Pro days back.
+            else if (s0?.metadata?.kind === "app" && s0.metadata.pass === "7d") { if (c.refunded) await (await import("@/lib/app/pro-grant")).refundPass(s0.id); }
             // APP-555 (D4): a refund inside the paid first month takes the founder free month back.
             else if (!s0) {
               const { appRefundWork } = await import("@/lib/app/founder-bonus");
@@ -150,6 +152,12 @@ export async function POST(req: Request) {
             const id = purchase.client_reference_id;
             const result = await recordPostgresStripeEvent(event, () => markAcademyRefunded(id));
             await finishAcademyRefunded(id);
+            return NextResponse.json(result === "duplicate" ? { ok: true, duplicate: true } : { ok: true });
+          }
+          // Onda B: a fully refunded 7-day pass takes its Pro days back (refundPass runs in its own App transaction).
+          if (purchase?.metadata?.kind === "app" && purchase.metadata.pass === "7d" && charge.refunded) {
+            const id = purchase.id;
+            const result = await recordPostgresStripeEvent(event, async () => { await (await import("@/lib/app/pro-grant")).refundPass(id); });
             return NextResponse.json(result === "duplicate" ? { ok: true, duplicate: true } : { ok: true });
           }
           // APP-555 (D4, round 2): a refunded SOJI Pro subscription payment, same work as the MySQL path, in the App transaction.

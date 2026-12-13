@@ -94,7 +94,7 @@ if [ "${SKIP_POSTGRES:-0}" != 1 ]; then
     src/app/actions/app-applications.integration.test.ts src/app/actions/app-cv.integration.test.ts src/app/actions/app-finance.integration.test.ts \
     src/app/actions/app-platforms-v2.integration.test.ts src/app/actions/app-profile-onboarding.integration.test.ts \
     src/app/actions/app-statements-vault.integration.test.ts src/app/actions/app-tips.integration.test.ts src/lib/app/cv-check-quota.integration.test.ts \
-    src/lib/app/invites/invites.integration.test.ts src/app/actions/app-onda-a.integration.test.ts
+    src/lib/app/invites/invites.integration.test.ts src/app/actions/app-onda-a.integration.test.ts src/lib/app/onda-b.integration.test.ts
   # The wizard compares against the local world copy (soji_world, read only); SOJI_TEST_WORLD_URL points elsewhere if needed.
   pg_dual soji_pg_wizard SOJI_APPS_MYSQL_TEST src/app/actions/app-onboarding-wizard.integration.test.ts
   # Cutover rehearsal (option B): empty Supabase, MySQL source with fixtures, copy, verify, first login.

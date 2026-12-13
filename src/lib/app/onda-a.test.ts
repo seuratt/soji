@@ -62,7 +62,7 @@ describe("teaserRows (honest lock)", () => {
     expect(teaserForYou(out).map((j) => j.slug)).toEqual(["top", "mid", "low"]);
   });
   it("Para ti exists for the free plan with levels and keeps the paid order", () => {
-    const ctx = { scored: false, teaser: true, forYou: hasForYou(out, false, false, true) };
+    const ctx = { scored: false, teaser: true, forYou: hasForYou(out as never[], false, false, true) };
     expect(ctx.forYou).toBe(true);
     expect(jobsViews(ctx)).toEqual(["foryou", "all", "ai", "remote", "saved"]);
     const q = parseJobsQuery(new URLSearchParams(), ctx);
@@ -72,7 +72,7 @@ describe("teaserRows (honest lock)", () => {
   });
   it("without the switch the free views do not change", () => {
     expect(jobsViews({ scored: false, forYou: false })).toEqual(["all", "ai", "remote", "saved"]);
-    expect(hasForYou(out, false, true)).toBe(false);
+    expect(hasForYou(out as never[], false, true)).toBe(false);
   });
 });
 

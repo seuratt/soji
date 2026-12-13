@@ -1,4 +1,6 @@
 import { appDb } from "@/lib/app/db";
+import { trialOfferedFor } from "@/lib/pro/onda-b-server";
+import { ondaBBilling, packUnitText } from "@/lib/pro/onda-b-billing";
 import { cookies } from "next/headers";
 import { PLAN_INTENT_COOKIE, parsePlanIntent } from "@/lib/pro/plan-intent";
 import { occupiedSeats } from "@/lib/app/seats";
@@ -44,7 +46,8 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const intl = l === "pt" ? "pt-PT" : l === "es" ? "es-ES" : "en-GB";
   const now = new Date();
   const settings = await getAppSettings();
-  const canTrial = settings.appAdmissionsOpen && ent.plan === "FREE" && !ent.granted && !account.trialUsedAt;
+  // Onda B: accounts created after the switch get no free week (the pass replaces it).
+  const canTrial = settings.appAdmissionsOpen && ent.plan === "FREE" && !ent.granted && !account.trialUsedAt && (await trialOfferedFor(account));
   // Offered PRO that has ended (APP-136), and the account never had its own free week or subscription.
   const grantEnded = !ent.paid && !!account.proGrantEndsAt && account.proGrantEndsAt <= now && !account.trialUsedAt;
   let full = false;
@@ -61,8 +64,8 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const academyOpen = await academyVisible();
   // Spec CV IA §9: the AI review line only once the feature exists for real (flag on).
   const cvAiOn = settings.cvAiEnabled;
-  const extras = await loadExtras(account.id, l, ent.plus, ent.paid);
-  const founder = await founderState(account, ent.plan, l, intl, now, group.regional);
+  const extras = await loadExtras(account.id, l, ent.plus, ent.paid || group.ondaB, !ent.paid && group.ondaB);
+  const founder = await founderState(account, ent.plan, l, intl, now, group.regional, group.ondaB);
   const features = Object.entries(c.start.features)
     .filter(([k]) => (academyOpen || k !== "f") && (cvAiOn || k !== "g"))
     .map(([, v]) => v);
@@ -115,6 +118,8 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
     ? { title: v.inviteDays.title.replace("{days}", String(inviteDays)), body: v.inviteDays.body.replace("{days}", String(inviteDays)).replace("{date}", dateTz(account.currentPeriodEnd)) }
     : null;
   const pc = PLUS_COPY[l];
+  // Onda B: the 4 plans with the old price struck through (Pedro 2026-12-13), the refund guarantee and the pass state.
+  const ondaB = group.ondaB ? await ondaBBilling({ l, intl, anchor: settings.ondaBAnchor, ready: billing.ready && !group.closing, prices: billing.prices, canBuy: !(ent.paid && !ent.granted), account, dateTz, now }) : null;
   return (
     <BillingScreen
       c={v}
@@ -124,9 +129,10 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
       planPrice={planPrice}
       next={account.entryJobSlug ? appPath(l, "/prepare") : account.onboardingStep >= 5 ? appPath(l) : appPath(l, "/onboarding")}
       helpHref={appPath(l, "/help")}
+      ondaB={ondaB}
       trialAi={cvAiOn}
       preferYear={preferYear}
-      justPaid={justPaid && !(ent.paid && !ent.granted && ent.plan !== "TRIAL")}
+      justPaid={(justPaid && !(ent.paid && !ent.granted && ent.plan !== "TRIAL")) || (search.get("pass") === "1" && !ent.granted)}
       prices={view.subscribe && billing.ready ? { month: price(billing.prices.month), year: price(billing.prices.year) } : null}
       invoice={
         state?.invoiceAt && state.invoiceAmountCents != null && state.invoiceCurrency && state.invoiceKind
@@ -142,7 +148,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
               plus: extras.plus,
               plusPrice: extras.plusPrice,
               isPlus: extras.isPlus,
-              packs: extras.packs.map((p) => ({ id: p.id, name: pc.pack[p.id as PackId].name, body: pc.pack[p.id as PackId].body, price: p.price })),
+              packs: extras.packs.map((p) => ({ id: p.id, name: pc.pack[p.id as PackId].name, body: pc.pack[p.id as PackId].body, price: p.price, unit: group.ondaB ? packUnitText(p.id, extras.cents, l, intl) : null })),
               credits: (Object.entries(extras.credits) as [CreditKind, number][]).filter(([, n]) => n > 0).map(([k, n]) => ({ label: pc.credit[k], n })),
             }
           : null

@@ -1,4 +1,5 @@
 import { appDb } from "@/lib/app/db";
+import { trialOfferedFor } from "@/lib/pro/onda-b-server";
 import { asAreas } from "@/lib/app/profile-profession";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale, appPath } from "@/lib/app/copy";
@@ -89,7 +90,7 @@ export default async function OnboardingPage({ params, searchParams }: { params:
     languages: arr<{ code: string; level: string }>(p?.languages),
   };
   // APP-546: the adaptive profile wizard. The trial wording only when the free week can really start (as on Plano).
-  const trialAvailable = settings.appAdmissionsOpen && ent.plan === "FREE" && !ent.granted && !account.trialUsedAt;
+  const trialAvailable = settings.appAdmissionsOpen && ent.plan === "FREE" && !ent.granted && !account.trialUsedAt && (await trialOfferedFor(account));
   const stored = storedProgress(account);
   const goals = goalsOf(p);
   const workTypes = asWorkTypes(p?.workTypes);

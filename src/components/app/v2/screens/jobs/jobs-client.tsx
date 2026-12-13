@@ -18,7 +18,7 @@ import { appLocale } from "@/lib/app/copy";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 import { JobsScreen } from "./jobs-screen";
-import { JobPanel } from "./job-panel";
+import { JobPanel, type PanelOndaB } from "./job-panel";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 type C = (typeof JOBS_COPY)["en"];
@@ -60,6 +60,8 @@ export type JobsClientProps = {
   entrySlug?: string | null;
   /** Onda A (free plan, switch on): levels + "Para ti", the match offer after applying, the weekly alert offer. */
   onda?: { teaser: boolean; matchHref: string | null; alert: "WEEKLY" | "OFF" | null } | null;
+  /** Onda B (free plan, switch on): the panel's free AI preparation, weekly limit and sale moments. */
+  ondaB?: PanelOndaB | null;
   /** 02/12: the scored Worldwide rows (fits first): how many there are, and where the next page starts (null = all sent). */
   worldScored?: { total: number; fits: number; next: WorldFitCursor | null };
 };
@@ -87,7 +89,7 @@ function unpackRow(j: SojiJob): SojiJob {
   };
 }
 
-export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false, worldScored, entrySlug = null, onda = null }: JobsClientProps) {
+export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false, worldScored, entrySlug = null, onda = null, ondaB = null }: JobsClientProps) {
   // 02/12: facets come without their defaults; restored once here, so every filter reads full facets.
   const jobs = React.useMemo(() => packedJobs.map(unpackRow), [packedJobs]);
   const router = useRouter();
@@ -423,6 +425,7 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
         wizardHref={wizardHref}
         entrySlug={entrySlug}
         onda={onda ? { matchHref: onda.matchHref, alert: onda.alert } : null}
+        ondaB={ondaB}
         residenceHint={residence && !(visaRights ?? []).includes(residence) ? { country: residence, href: profileWhereHref } : undefined}
       />
     </>

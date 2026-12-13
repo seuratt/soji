@@ -20,6 +20,8 @@ vi.mock("@/lib/app/db", () => ({ appDb: () => ({}), usingAppPostgres: () => true
 vi.mock("@/lib/app/entitlements-server", () => ({ currentAccess: vi.fn(async () => ({ account: s.account, ent: s.ent })) }));
 vi.mock("@/lib/app/settings", () => ({ getAppSettings: vi.fn(), isAppAdmissionsOpen: vi.fn(async () => true), lockAppAdmissions: vi.fn(async () => true) }));
 vi.mock("@/lib/app/preparation-load", () => ({ preparationList: vi.fn(async () => []) }));
+// Onda B off: the free week is still offered.
+vi.mock("@/lib/pro/onda-b-server", () => ({ trialOfferedFor: vi.fn(async () => true), ondaBFor: vi.fn(async () => ({ on: false, settings: {} })) }));
 vi.mock("@/lib/app/weekly/service", () => ({ queueTrialFirstMatch: vi.fn(async () => {}) }));
 vi.mock("@/lib/app/seats", () => ({
   occupiedSeats: vi.fn(async () => ({ size: s.seats })),

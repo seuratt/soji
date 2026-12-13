@@ -53,7 +53,9 @@ export async function buyPack(pack: string): Promise<R> {
   if (!account) return { ok: false, error: "signed_out" };
   const s = await getAppSettings();
   if (!s.billingEnabled || !s.packsEnabled || !isPackId(pack)) return { ok: false, error: "closed" };
-  if (!ent.paid) return { ok: false, error: "not_paid" };
+  // Onda B: a free account may buy AI-preparation packs too (after its 1 free preparation).
+  const freeBuys = !ent.paid && pack.startsWith("prep") && (await import("@/lib/pro/onda-b-server").then((m) => m.ondaBFor(account))).on;
+  if (!ent.paid && !freeBuys) return { ok: false, error: "not_paid" };
   const price = packPriceId(pack);
   if (!price) return { ok: false, error: "no_price" };
   const { absoluteUrl } = await import("@/lib/site");

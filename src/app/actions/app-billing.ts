@@ -28,6 +28,9 @@ async function runStartTrial(): Promise<{ ok: true; endsAt: Date } | { ok: false
   // Offered PRO (APP-136) does not consume the free week, but the two never run at the same time.
   if (ent.plan !== "FREE" || ent.granted) return { ok: false, error: "not_free" };
   if (account.trialUsedAt) return { ok: false, error: "used" };
+  // Onda B: no free week for accounts created after the switch (the plan page sells the 7-day pass instead).
+  const { trialOfferedFor } = await import("@/lib/pro/onda-b-server");
+  if (!(await trialOfferedFor(account))) return { ok: false, error: "used" };
   if (!(await isAppAdmissionsOpen())) return { ok: false, error: "pilot_intake_paused" };
   const { preparationList } = await import("@/lib/app/preparation-load");
   const coverage = await preparationList(account.id, account.locale, true).then(jobs => jobs.some(j => j.status === "ok") ? "eligible" : jobs.some(j => j.status === "check") ? "unknown" : "zero").catch(() => "unknown");
@@ -92,11 +95,11 @@ export async function joinWaitlist(): Promise<{ ok: boolean }> {
  * Only while `app_billing_enabled` is on (live product: real charges). An account in its free week keeps its seat; a new one
  * counts against the seat cap like a trial does.
  */
-export async function startCheckout(interval: "month" | "year"): Promise<{ ok: true; url: string } | { ok: false; error: "signed_out" | "closed" | "already" | "full" | "no_price" | "stripe" }> {
+export async function startCheckout(interval: "month" | "year" | "quarter"): Promise<{ ok: true; url: string } | { ok: false; error: "signed_out" | "closed" | "already" | "full" | "no_price" | "stripe" }> {
   if (!(await appVisible())) return { ok: false, error: "signed_out" };
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
-  if (interval !== "month" && interval !== "year") return { ok: false, error: "no_price" };
+  if (interval !== "month" && interval !== "year" && interval !== "quarter") return { ok: false, error: "no_price" };
   // Offered PRO may move to a real subscription at any time; Stripe then takes precedence (APP-122 §5).
   if (ent.paid && !ent.granted && ent.plan !== "TRIAL") return { ok: false, error: "already" };
   const [{ billingReady }, { priceForAccount }] = await Promise.all([import("@/lib/app/stripe-app"), import("@/lib/pro/account-price")]);
@@ -110,7 +113,9 @@ export async function startCheckout(interval: "month" | "year"): Promise<{ ok: t
     const group = await priceForAccount(account);
     const { ready, prices } = await billingReady(group.price);
     if (!ready) return { ok: false, error: "closed" };
-    const price = interval === "year" ? prices.year : prices.month;
+    // The quarter exists only with Onda B (45 € every 3 months).
+    if (interval === "quarter" && !group.ondaB) return { ok: false, error: "no_price" };
+    const price = interval === "year" ? prices.year : interval === "quarter" ? prices.quarter ?? null : prices.month;
     if (!price) return { ok: false, error: "no_price" };
     if (account.checkoutRef) {
       const previous = await reconcileCheckout(account, stripe, new Date(), true, group.forfeited && !!account.founderWindowEndsAt, interval);
@@ -151,9 +156,10 @@ export async function startCheckout(interval: "month" | "year"): Promise<{ ok: t
     const metadata = { kind: "app", accountId: account.id, group: String(group.wave ?? "normal"), regional: group.regional ? "1" : "0", checkoutRef: ref, founderSeatId: group.reservationId ?? "none" };
     // APP-555 (D4/D5): group-1 founders read on the pay page that the 2nd month is on us (or that the year lasts 13 months).
     const [{ bonusPromised, bonusDeadlineText }, { founderRowFor }, { FOUNDER_COPY, fillFounder }] = await Promise.all([import("@/lib/app/founder-bonus"), import("@/lib/pro/waitlist"), import("@/lib/app/copy-founder")]);
-    const row = group.wave === 1 && group.reservationId ? await founderRowFor(account) : null;
+    // Onda B: both founder groups keep the extra month (Pedro 2026-12-13).
+    const row = (group.wave === 1 || (group.ondaB && group.wave === 2)) && group.reservationId ? await founderRowFor(account) : null;
     const fb = FOUNDER_COPY[l].bonus;
-    const bonusText = row?.id === group.reservationId && bonusPromised(row, account)
+    const bonusText = row?.id === group.reservationId && bonusPromised(row, account, new Date(), group.ondaB)
       ? fillFounder(fb[interval === "year" ? "checkoutYear" : "checkoutMonth"], { deadline: bonusDeadlineText(account, l, account.timezone, fb.deadlineGeneric) })
       : null;
     const session = await stripe.checkout.sessions.create({
@@ -198,18 +204,54 @@ export async function openPortal(): Promise<{ ok: true; url: string } | { ok: fa
   try {
     // The portal configuration of the person's price group: monthly ↔ yearly only inside that group.
     // The configuration follows the price the subscription actually has (not today's IP or list state).
-    const [{ PORTAL_CONFIG_BY_MONTH, MONTH_OF_YEAR }, { stripeTestMode }] = await Promise.all([import("@/lib/app/stripe-app"), import("@/lib/cv/stripe")]);
+    const [{ PORTAL_CONFIG_BY_MONTH, portalMonthOf }, { stripeTestMode }] = await Promise.all([import("@/lib/app/stripe-app"), import("@/lib/cv/stripe")]);
     let configuration: string | undefined;
     if (!stripeTestMode() && account.stripeSubId) {
       const sub = await stripe.subscriptions.retrieve(account.stripeSubId).catch(() => null);
-      const p = sub?.items.data[0]?.price;
-      const month = p?.unit_amount == null ? null : p.recurring?.interval === "year" ? MONTH_OF_YEAR[p.unit_amount] : p.unit_amount;
+      const month = portalMonthOf(sub?.items.data[0]?.price);
       configuration = month ? PORTAL_CONFIG_BY_MONTH[month] : undefined;
     }
     const s = await stripe.billingPortal.sessions.create({ customer: account.stripeCustomerId, return_url: absoluteUrl(appPath(appLocale(account.locale), "/billing")), ...(configuration && { configuration }) });
     return { ok: true, url: s.url };
   } catch (e) {
     console.error("[app] portal failed", e instanceof Error ? e.message : e);
+    return { ok: false, error: "stripe" };
+  }
+}
+
+/**
+ * Onda B · the 7-day pass: one Stripe payment of 6,90 €, Pro for 7 days, no renewal (Pedro 2026-12-13: "Pro completo"). Only
+ * while Onda B is on for the account and payments are on; never for a running subscription. The webhook grants the days.
+ */
+export async function buyPass(): Promise<{ ok: true; url: string } | { ok: false; error: "signed_out" | "closed" | "already" | "no_price" | "stripe" }> {
+  if (!(await appVisible())) return { ok: false, error: "signed_out" };
+  const { account, ent } = await currentAccess();
+  if (!account) return { ok: false, error: "signed_out" };
+  const [{ ondaBFor }, { ONDA_B_PRICE }] = await Promise.all([import("@/lib/pro/onda-b-server"), import("@/lib/pro/onda-b")]);
+  const b = await ondaBFor(account);
+  if (!b.on || !b.settings.billingEnabled) return { ok: false, error: "closed" };
+  if (ent.paid && !ent.granted && ent.plan !== "TRIAL") return { ok: false, error: "already" };
+  const [{ getAppStripe, getPassPrice }, { absoluteUrl }, { appLocale, appPath }] = await Promise.all([import("@/lib/app/stripe-app"), import("@/lib/site"), import("@/lib/app/copy")]);
+  const stripe = getAppStripe();
+  if (!stripe) return { ok: false, error: "closed" };
+  const l = appLocale(account.locale);
+  try {
+    const price = await getPassPrice(ONDA_B_PRICE.pass);
+    if (!price) return { ok: false, error: "no_price" };
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      ...(account.stripeCustomerId ? { customer: account.stripeCustomerId } : { customer_email: account.email, customer_creation: "always" as const }),
+      client_reference_id: account.id,
+      line_items: [{ price: price.id, quantity: 1 }],
+      metadata: { kind: "app", pass: "7d", accountId: account.id },
+      invoice_creation: { enabled: true },
+      locale: l,
+      success_url: absoluteUrl(`${appPath(l, "/billing")}?pass=1`),
+      cancel_url: absoluteUrl(appPath(l, "/billing")),
+    });
+    return session.url ? { ok: true, url: session.url } : { ok: false, error: "stripe" };
+  } catch (e) {
+    console.error("[app] pass checkout failed", e instanceof Error ? e.message : e);
     return { ok: false, error: "stripe" };
   }
 }

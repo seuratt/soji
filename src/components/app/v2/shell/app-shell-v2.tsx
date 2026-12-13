@@ -65,7 +65,7 @@ import { syncProMember } from "@/lib/pro/gate-storage";
  *   + (Registar); Calendar opens from the account menu (phones and tablets only), Hoje and ⌘K.
  */
 export type ShellNote =
-  | { kind: "free"; href: string; hidden: boolean }
+  | { kind: "free"; href: string; hidden: boolean; /** Onda B without the free week: "SOJI Pro from 6,90 €" / "See plans". */ title?: string; link?: string }
   | { kind: "quota"; left: number; limit: number; trial: boolean }
   | { kind: "readOnly"; href: string }
   | { kind: "none" };
@@ -420,7 +420,7 @@ function SideNote({ note, c }: { note: ShellNote; c: (typeof SHELL_COPY)["en"] }
       </div>
     );
   }
-  const [title, link] = note.kind === "free" ? [c.side.freeTitle, c.side.freeLink] : [c.side.readOnlyTitle, c.side.readOnlyLink];
+  const [title, link] = note.kind === "free" ? [note.title ?? c.side.freeTitle, note.link ?? c.side.freeLink] : [c.side.readOnlyTitle, c.side.readOnlyLink];
   return (
     <div className={note.kind === "free" ? "v2-side-note v2-glass" : "v2-side-note"}>
       <span className="v2-side-note-v">{title}</span>

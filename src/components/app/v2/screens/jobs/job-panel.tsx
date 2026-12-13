@@ -48,6 +48,8 @@ import { applyCopyFor, type APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import { CV_V2_COPY } from "@/lib/app/copy-cv-v2";
 import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
 import { MatchLevel } from "@/components/app/v2/ui/match-level";
+import { Panel } from "@/components/app/v2/ui/panel";
+import { COUNTER_WARN_LEFT } from "@/lib/pro/onda-b";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { answerApplied, undoApplyAnswer } from "@/app/actions/app-apply";
@@ -59,6 +61,9 @@ import { countryList, countryPhrase } from "@/lib/app/country-grammar";
 
 type C = (typeof JOBS_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
+
+/** Onda B: fills {left} / {used} / {limit}. */
+const fillN = (s: string, v: Record<string, number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
 
 const ELIG: Record<"ok" | "check" | "no", EligibilityStatus> = { ok: "ok", check: "warn", no: "no" };
 /** Description shown before "Ler tudo": 12 lines of 22 px (ticket §4). */
@@ -103,6 +108,19 @@ export type JobPanelProps = {
    * usable profile; `alert` = the stored alert frequency (WEEKLY / OFF / null), the weekly alert offered when not on.
    */
   onda?: { matchHref: string | null; alert: "WEEKLY" | "OFF" | null } | null;
+  /** Onda B (free plan, switch on): the free AI preparation, the weekly job limit and the sale moments (texts with prices). */
+  ondaB?: PanelOndaB | null;
+};
+
+/** Onda B texts for the panel, prices already filled on the server ({left} / {used} / {limit} are filled here). */
+export type PanelOndaB = {
+  moments: string[];
+  pct: { title: string; body: string };
+  prep: { title: string; body: string };
+  counter: string;
+  limit: { title: string; body: string };
+  applyOut: string;
+  cta: string;
 };
 
 /** The last non-null value, so the panel keeps its content during the exit animation. */
@@ -156,14 +174,19 @@ export function JobPanel(props: JobPanelProps) {
   );
 }
 
-function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint, entrySlug = null, onda = null }: JobPanelProps & { job: SojiJob }) {
+function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint, entrySlug = null, onda = null, ondaB = null }: JobPanelProps & { job: SojiJob }) {
+  // Onda B: the free plan has 1 AI preparation, so the preparation state is read like on a paid plan.
+  const prepOn = paid || !!ondaB;
+  const moment = (k: string) => !!ondaB && ondaB.moments.includes(k);
   const nav = useNavigate();
   const t = c.v2.panel;
   const run = useUndoable();
 
   // One server call on open (APP-517 Lead review): detail (description, hours, listing) + preparation state (paid).
   // QA I1: a failed call is its own state ("error", with "Tentar outra vez"), never "closed"; QA I5: closed roles too.
-  type Data = { state: "loading" } | { state: "ok"; detail: JobDetail } | { state: "error" } | { state: "closed"; closed: ClosedJob | null };
+  type Data = { state: "loading" } | { state: "ok"; detail: JobDetail } | { state: "error" } | { state: "closed"; closed: ClosedJob | null } | { state: "limited"; limited: { applyHref: string | null; used: number; limit: number } };
+  // Onda B: jobs opened this week on the free plan (null on paid plans or with the switch off).
+  const [week, setWeek] = React.useState<{ used: number; limit: number; left: number } | null>(null);
   const [data, setData] = React.useState<Data>({ state: "loading" });
   const [seed, setSeed] = React.useState<JobPrepState | null | undefined>(undefined);
   // APP-544: what this posting asks that the person said (wizard) they don't have.
@@ -178,10 +201,12 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
   const refocusTitle = React.useRef(false);
   React.useEffect(() => {
     let alive = true;
-    jobPanelData(locale, job.slug, { prep: paid })
+    jobPanelData(locale, job.slug, { prep: prepOn })
       .then((d) => {
         if (!alive) return;
-        if (d.detail) {
+        setWeek(d.week ?? null);
+        if (d.limited) setData({ state: "limited", limited: d.limited });
+        else if (d.detail) {
           setData({ state: "ok", detail: d.detail });
           setSeed(d.prep ?? null);
           setHints(d.hints ?? []);
@@ -195,7 +220,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
     return () => {
       alive = false;
     };
-  }, [job.slug, locale, paid, attempt]);
+  }, [job.slug, locale, prepOn, attempt]);
   const retry = () => {
     refocusTitle.current = true;
     setData({ state: "loading" });
@@ -220,9 +245,9 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
   const fromSkeleton = useSkeletonSwap(showSkeleton); // motion M8
 
   // AI preparation (paid plans only; the free plan never asks). Polls while it is being prepared.
-  const { state: prep, reload } = useJobPrep(paid ? job.slug : null, { manual: true, seed });
-  const prepInput = prep === undefined ? undefined : prep === null ? { enabled: false, paid, status: null, left: 0 } : { enabled: prep.enabled, paid: prep.paid, status: prep.prep?.status ?? null, left: prep.usage.left };
-  const ai = aiOption({ paid, elig: job.elig?.status ?? null, prep: prepInput, trialAvailable });
+  const { state: prep, reload } = useJobPrep(prepOn ? job.slug : null, { manual: true, seed });
+  const prepInput = prep === undefined ? undefined : prep === null ? { enabled: false, paid: prepOn, status: null, left: 0 } : { enabled: prep.enabled, paid: prep.paid, status: prep.prep?.status ?? null, left: prep.usage.left };
+  const ai = aiOption({ paid, elig: job.elig?.status ?? null, prep: prepInput, trialAvailable, freePrep: !!ondaB });
   const [applyOpen, setApplyOpen] = React.useState(false);
   const [applyKey, setApplyKey] = React.useState(0);
   const openApply = () => {
@@ -285,7 +310,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
   // Save → "Guardada", with Desfazer (QA I2–I4): one request at a time; Desfazer only deletes a row THIS click created;
   // focus moves to the element that takes the button's place ("Guardada" after saving, "Guardar" after undoing).
   const [status, setStatus] = React.useState(job.status);
-  const stage: ApplyStage = applyStage({ data: data.state, prepLoading: paid && prep === undefined && data.state === "ok", prepStatus: prep?.prep?.status, appStatus: app?.status ?? status });
+  const stage: ApplyStage = applyStage({ data: data.state === "limited" ? "closed" : data.state, prepLoading: prepOn && prep === undefined && data.state === "ok", prepStatus: prep?.prep?.status, appStatus: app?.status ?? status });
   // "Já te candidataste?": on opening the panel (the listing was opened earlier), or when the person comes back to the App
   // after opening it here (visibility/focus after leaving). Never twice in a row: an answer after the last opening ends it.
   // QA I1: armed synchronously in the click (before the server answers), so a tab switch while it records is not lost.
@@ -433,6 +458,41 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
   const usage = prep?.usage;
   const quotaText = usage ? (usage.trial ? prepCopy.leftTrial : prepCopy.left).replace("{n}", String(usage.left)).replace("{limit}", String(usage.limit)) : "";
 
+  if (data.state === "limited") {
+    // Onda B: the free plan opened its weekly jobs. Says so, when it starts again, that applying stays free, and Pro.
+    const lim = data.limited;
+    return (
+      <>
+        <SheetHeader closeLabel={c.panel.close}>
+          <SheetTitle ref={titleRef} className={SHARED_TITLE_CLASS}>{job.title}</SheetTitle>
+          <SheetDescription>
+            <span className="font-[550] text-v2-fg-2">{job.company}</span>
+          </SheetDescription>
+        </SheetHeader>
+        <SheetBody>
+          <Panel data-onda-b-moment="limit" role="status">
+            <p className="v2-label">{fillN(ondaB?.limit.title ?? "", { limit: lim.limit })}</p>
+            <p className="v2-body mt-1">{fillN(ondaB?.limit.body ?? "", { limit: lim.limit })}</p>
+          </Panel>
+        </SheetBody>
+        <SheetFooter>
+          <div className="flex w-full flex-col gap-2 sm:flex-row">
+            <Button asChild size="lg" className="flex-1">
+              <Link href={billingHref}>{ondaB?.cta}</Link>
+            </Button>
+            {lim.applyHref && (
+              <Button asChild size="lg" variant="secondary" className="flex-1">
+                <a href={lim.applyHref} target="_blank" rel="noopener noreferrer">
+                  {ondaB?.applyOut}
+                </a>
+              </Button>
+            )}
+          </div>
+        </SheetFooter>
+      </>
+    );
+  }
+
   if (data.state === "closed") {
     // QA I5 (Lead decision): the role exists but closed. Title, company, when it closed; the only action goes back to the list.
     const cl = data.closed;
@@ -483,6 +543,25 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
       </SheetHeader>
 
       <SheetBody>
+        {moment("counter") && week && week.left <= COUNTER_WARN_LEFT && (
+          <p className="v2-meta" data-onda-b-moment="counter" role="status">
+            {fillN(ondaB?.counter ?? "", { left: week.left, used: week.used, limit: week.limit })}{" "}
+            <Button variant="link" size="sm" asChild>
+              <Link href={billingHref}>{ondaB?.cta}</Link>
+            </Button>
+          </p>
+        )}
+        {moment("prep") && !paid && ai === "quota" && (
+          <Panel data-onda-b-moment="prep">
+            <p className="v2-label">{ondaB?.prep.title}</p>
+            <p className="v2-meta mt-1">
+              {ondaB?.prep.body}{" "}
+              <Button variant="link" size="sm" asChild>
+                <Link href={billingHref}>{ondaB?.cta}</Link>
+              </Button>
+            </p>
+          </Panel>
+        )}
         <div className="flex flex-col gap-6">
           {entryOpen && (
             <EntrySetup
@@ -539,12 +618,24 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
                 {oa.panel.levelTitle}
                 <MatchLevel level={job.level} text={oa.levelShort[job.level]} label={oa.level[job.level]} locked lockedLabel={oa.lockedPctLabel} />
               </h3>
-              <p className="v2-meta">
-                {oa.panel.lockLine}{" "}
-                <Button variant="link" size="sm" asChild>
-                  <Link href={billingHref}>{oa.panel.lockCta}</Link>
-                </Button>
-              </p>
+              {moment("pct") && ondaB ? (
+                <div className="flex flex-col gap-1" data-onda-b-moment="pct">
+                  <p className="v2-label">{ondaB.pct.title}</p>
+                  <p className="v2-meta">
+                    {ondaB.pct.body}{" "}
+                    <Button variant="link" size="sm" asChild>
+                      <Link href={billingHref}>{ondaB.cta}</Link>
+                    </Button>
+                  </p>
+                </div>
+              ) : (
+                <p className="v2-meta">
+                  {oa.panel.lockLine}{" "}
+                  <Button variant="link" size="sm" asChild>
+                    <Link href={billingHref}>{oa.panel.lockCta}</Link>
+                  </Button>
+                </p>
+              )}
             </section>
           ) : !paid ? (
             <section className="flex items-start gap-3">
@@ -578,7 +669,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
             </p>
           )}
 
-          {paid && prep?.prep && prep.prep.status !== "FAILED" && (
+          {prepOn && prep?.prep && prep.prep.status !== "FAILED" && (
             <section aria-labelledby="jp-prep" className="flex flex-col gap-3">
               <h3 id="jp-prep" className="v2-heading">
                 {t.prepTitle}
@@ -588,7 +679,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
           )}
 
           {/* Funnel audit F0.2: a failed preparation says so, that it cost nothing, and offers another try. */}
-          {paid && prep?.prep?.status === "FAILED" && (
+          {prepOn && prep?.prep?.status === "FAILED" && (
             <section aria-labelledby="jp-prep-failed" className="flex flex-col items-start gap-2" role="status">
               <h3 id="jp-prep-failed" className="v2-heading">
                 {t.prepTitle}

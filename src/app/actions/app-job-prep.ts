@@ -9,6 +9,7 @@ import { aiRequestsPaused } from "@/lib/app/ai/cost";
 import { cleanupFailedCreateSources, hasVisibleCv } from "@/lib/app/ai/create-source";
 import { confirmVersionFlag, setChangeDecision } from "@/lib/app/ai/decisions";
 import { appDb } from "@/lib/app/db";
+import { prepEntFor } from "@/lib/pro/onda-b-server";
 import { consentDecision, consentProviders, currentJobPrepConsentVersion, hasJobPrepConsent, requestProviders } from "@/lib/app/job-prep/core";
 
 /** "Prepare CV and message with AI" from the job panel (audit 2026-11-25 step 4). Runs right after the response (API worker). */
@@ -26,8 +27,10 @@ export async function prepareForJob(input: {
   /** APP-557 (A3): "Gerar de novo com isto" from this ready preparation. */
   regenerateFrom?: string | null;
 }): Promise<{ ok: true; id: string } | { ok: false; error: JobPrepError | "signed_out" }> {
-  const { account, ent } = await currentAccess();
+  const { account, ent: base } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
+  // Onda B: a free account gets 1 AI preparation, then the packs it bought.
+  const ent = await prepEntFor(account, base);
   if (!ent.paid || ent.readOnly) return { ok: false, error: "quota" };
   if (typeof input.jobRef !== "string" || input.jobRef.length > 200) return { ok: false, error: "invalid" };
   // APP-552 · consent once per account: stored (current text) → fine; ticked now → stored; neither → refused, nothing sent.
@@ -61,8 +64,9 @@ export async function prepareForJob(input: {
 
 /** Panel state for one role: the allowance and the preparation, if any. Polled while one is running. */
 export async function jobPrepState(jobRef: string) {
-  const { account, ent } = await currentAccess();
+  const { account, ent: base } = await currentAccess();
   if (!account || typeof jobRef !== "string" || jobRef.length > 200) return null;
+  const ent = await prepEntFor(account, base);
   const [usage, prep, versions, settings, consent, letter, cvCount] = await Promise.all([
     jobPrepUsage(account.id, ent, new Date()),
     jobPrepFor(account.id, jobRef),

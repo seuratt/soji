@@ -12,7 +12,9 @@ import { Chip } from "@/components/app/v2/ui/chip";
 import { Button } from "@/components/app/v2/ui/button";
 import { Field, Input } from "@/components/app/v2/ui/field";
 import { toast } from "@/components/app/v2/ui/toast";
-import { joinWaitlist, openPortal, startCheckout, startTrial } from "@/app/actions/app-billing";
+import { buyPass, joinWaitlist, openPortal, startCheckout, startTrial } from "@/app/actions/app-billing";
+import { PriceTag } from "@/components/app/v2/ui/price-tag";
+import type { OndaBBilling } from "@/lib/pro/onda-b-billing";
 import { joinWaitlistFromApp, linkWaitlistEmail } from "@/app/actions/app-founder";
 import { buyPack, startPlus } from "@/app/actions/app-plus";
 import type { BillingView } from "@/lib/app/billing-v2";
@@ -53,9 +55,11 @@ export type BillingScreenProps = {
     plus: boolean;
     plusPrice: string | null;
     isPlus: boolean;
-    packs: { id: string; name: string; body: string; price: string | null }[];
+    packs: { id: string; name: string; body: string; price: string | null; unit?: string | null }[];
     credits: { label: string; n: number }[];
   } | null;
+  /** Onda B: the 4 plans with the old price struck through, the refund guarantee, the pass state (null = the old offer). */
+  ondaB?: OndaBBilling | null;
 };
 
 /**
@@ -97,7 +101,7 @@ export function BillingScreen(p: BillingScreenProps) {
       if (r.ok) window.location.assign(r.url);
       else toast.error(v1.pay.errors[r.error]);
     });
-  const onCheckout = (interval: "month" | "year") =>
+  const onCheckout = (interval: "month" | "year" | "quarter") =>
     run(async () => {
       const r = await startCheckout(interval);
       if (r.ok) window.location.assign(r.url);
@@ -166,7 +170,9 @@ export function BillingScreen(p: BillingScreenProps) {
         )}
       </Panel>
 
-      {view.subscribe && p.prices && (p.prices.month || p.prices.year) && (
+      {p.ondaB && <OndaBPlans b={p.ondaB} onCheckout={onCheckout} pending={pending} run={run} errors={v1.pay.errors} />}
+
+      {!p.ondaB && view.subscribe && p.prices && (p.prices.month || p.prices.year) && (
         <Section title={c.pay.title}>
           <List>
             {p.preferYear ? null : monthRow}
@@ -338,7 +344,7 @@ function ExtrasSection({ x, c }: { x: NonNullable<BillingScreenProps["extras"]>;
       <Row
         key={pk.id}
         title={pk.name}
-        meta={pk.body}
+        meta={pk.unit ? [pk.body, pk.unit] : pk.body}
         trailing={
           pk.price ? (
             <Button variant="secondary" size="sm" loading={pending} onClick={() => go(() => buyPack(pk.id))}>
@@ -370,6 +376,48 @@ function ExtrasSection({ x, c }: { x: NonNullable<BillingScreenProps["extras"]>;
               ))}
             </dl>
           </Panel>
+        </Section>
+      )}
+    </>
+  );
+}
+
+/**
+ * Onda B (2026-12-13): the 7-day pass, monthly, 3 months and yearly, each with the old price struck through (the pass has
+ * none), the 14-day refund and "applying stays free" said next to the prices. A running pass says until when.
+ */
+function OndaBPlans({ b, onCheckout, pending, run, errors }: { b: OndaBBilling; onCheckout: (i: "month" | "year" | "quarter") => void; pending: boolean; run: <T>(w: () => Promise<T>) => void; errors: Record<string, string> }) {
+  const onPass = () =>
+    run(async () => {
+      const r = await buyPass();
+      if (r.ok) window.location.assign(r.url);
+      else toast.error(errors[r.error] ?? errors.stripe);
+    });
+  return (
+    <>
+      {b.pass && (
+        <Panel>
+          <p className="v2-label">{b.pass.title}</p>
+          <p className="v2-body mt-1">{b.pass.body}</p>
+        </Panel>
+      )}
+      {b.rows.length > 0 && (
+        <Section title={b.title}>
+          <p className="v2-body mb-3">{b.lead}</p>
+          <List>
+            {b.rows.map((r) => (
+              <Row
+                key={r.plan}
+                title={r.name}
+                meta={[<PriceTag key="p" price={r.price} unit={r.unit} was={r.was} wasLabel={r.wasLabel ?? undefined} save={r.save} />, r.note]}
+                actionLabel={r.buyable ? (r.plan === "pass" ? b.buyPass : b.subscribe) : undefined}
+                onClick={r.buyable && !pending ? () => (r.plan === "pass" ? onPass() : onCheckout(r.plan)) : undefined}
+                data-onda-b-plan={r.plan}
+              />
+            ))}
+          </List>
+          <p className="v2-body mt-3">{b.guarantee}</p>
+          <p className="v2-caption mt-1">{b.applyFree}</p>
         </Section>
       )}
     </>

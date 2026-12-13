@@ -22,6 +22,11 @@ export type ProV3Payload = {
   /** "/app" or "/pt/app" (the App speaks EN/PT/ES). */
   appPrefix: string;
   price: { month: string; year: string; monthDay: string; yearDay: string; yearMonth: string };
+  /**
+   * Onda B: what each tab of the Pro card shows (m = monthly, q = 3 months, y = yearly): the price, its unit, the line under it,
+   * the old price struck through (null = none) and the sign-up link. Absent = the old monthly/yearly toggle.
+   */
+  bills?: Record<"m" | "q" | "y", { price: string; unit: string; day: string; was: string | null; wasLabel: string | null; link: string }>;
   numbers: { total: number };
   map: { countries: { code: string; n: number }[]; regionFor: Record<string, number> };
   /** Date of the snapshot, written for the page language. */

@@ -1,6 +1,7 @@
 import { getCollections, getRoleEntries } from "@/lib/job-collections";
 import { SITE_URL } from "@/lib/site";
-import { SOJI_DEFINITION, SOJI_PRO_DEFINITION, FOUNDER_NAME } from "@/lib/site-entity";
+import { SOJI_DEFINITION, FOUNDER_NAME } from "@/lib/site-entity";
+import { sojiProDefinitionNow } from "@/lib/pro/onda-b-server";
 import { LIVE_LOCALES } from "@/i18n/config";
 import { getCvSettings } from "@/lib/cv/settings";
 import { formatEur, parsePricing } from "@/lib/cv/pricing";
@@ -27,6 +28,8 @@ export const dynamic = "force-dynamic";
 const PAY_BANDS = [25, 50, 75, 100, 150];
 
 export async function GET(request: Request) {
+  // Onda B (2026-12-13): the description carries the current prices.
+  const PRO_DEF = await sojiProDefinitionNow();
   void countFeedRequest(request, "llms.txt");
   const { jobs, categories, companies } = await getCollections("en");
   const roleEntries = (await getRoleEntries("en")).filter((r) => r.indexable);
@@ -49,7 +52,7 @@ export async function GET(request: Request) {
   lines.push("# SOJI: job site and SOJI Pro job search app");
   lines.push("");
   // One description everywhere (site-entity.ts, decision 2026-12-11): the job site, then SOJI Pro.
-  lines.push(`> ${SOJI_DEFINITION} ${SOJI_PRO_DEFINITION}`);
+  lines.push(`> ${SOJI_DEFINITION} ${PRO_DEF}`);
   lines.push("");
   lines.push(`SOJI is made by ${FOUNDER_NAME}, in Portugal (${SITE_URL}/about).`);
   lines.push("");
@@ -67,7 +70,7 @@ export async function GET(request: Request) {
   lines.push(`- Languages: ${LIVE_LOCALES.join(", ")}`);
   lines.push("");
   lines.push("## SOJI Pro");
-  lines.push(`- [SOJI Pro](${SITE_URL}/pro): ${SOJI_PRO_DEFINITION}`);
+  lines.push(`- [SOJI Pro](${SITE_URL}/pro): ${PRO_DEF}`);
   lines.push(`- [SOJI Pro as Markdown](${SITE_URL}/pro.md): the same page as plain text, also at /pt/pro.md, /es/pro.md, /fr/pro.md, /de/pro.md, /it/pro.md and /hi/pro.md`);
   lines.push(`- [How SOJI Pro calculates compatibility](${SITE_URL}/pro/how-matching-works): the 0 to 100 score per role, worked out without AI from CV, area, country, level and work mode, with an example; and where the job numbers come from`);
   lines.push("- SOJI Pro does not apply for you and does not promise interviews; you review and send every application. The AI never changes employers, titles, dates, education or certificates.");

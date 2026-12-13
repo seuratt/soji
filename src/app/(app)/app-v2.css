@@ -973,7 +973,7 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-fit--high { background: var(--v2-brand-soft); color: var(--v2-brand-text); }
 .soji-app[data-ui="v2"] .v2-fit--mid { background: var(--v2-surface-2); color: var(--v2-fg-2); }
 /* MatchLevel (Onda A): the free plan's level in words, FitScore's colours, a lock when the % is Pro. */
-.soji-app[data-ui="v2"] .v2-level {
+.soji-app[data-ui="v2"] .v2-mlevel {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -986,10 +986,20 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   line-height: 1;
   white-space: nowrap;
 }
-.soji-app[data-ui="v2"] .v2-level--strong { background: var(--v2-success-soft); color: var(--v2-success); }
-.soji-app[data-ui="v2"] .v2-level--good { background: var(--v2-brand-soft); color: var(--v2-brand-text); }
-.soji-app[data-ui="v2"] .v2-level--weak { background: var(--v2-surface-2); color: var(--v2-fg-2); }
-.soji-app[data-ui="v2"] .v2-level-lock { width: 12px; height: 12px; opacity: .75; }
+.soji-app[data-ui="v2"] .v2-mlevel--strong { background: var(--v2-success-soft); color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-mlevel--good { background: var(--v2-brand-soft); color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-mlevel--weak { background: var(--v2-surface-2); color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-mlevel-lock { width: 12px; height: 12px; opacity: .75; }
+/* Onda B · PriceTag: the old price struck through before the new one, at every sale point. */
+.soji-app[data-ui="v2"] .v2-price { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.soji-app[data-ui="v2"] .v2-price-was { color: var(--v2-fg-3); text-decoration-thickness: 1.5px; font-size: 14px; line-height: 20px; }
+.soji-app[data-ui="v2"] .v2-price-now { color: var(--v2-fg); font-weight: 700; font-size: 16px; line-height: 22px; }
+.soji-app[data-ui="v2"] .v2-price-unit { color: var(--v2-fg-2); font-size: 13px; line-height: 18px; }
+.soji-app[data-ui="v2"] .v2-price-save { align-self: center; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--v2-r-pill); background: var(--v2-success-soft); color: var(--v2-success); font-size: 12px; line-height: 16px; font-weight: 650; }
+.soji-app[data-ui="v2"] .v2-price--sm .v2-price-now { font-size: 14px; line-height: 20px; }
+.soji-app[data-ui="v2"] .v2-price--sm .v2-price-was { font-size: 12px; line-height: 16px; }
+.soji-app[data-ui="v2"] .v2-price--lg .v2-price-now { font-size: 24px; line-height: 30px; }
+.soji-app[data-ui="v2"] .v2-price--lg .v2-price-was { font-size: 16px; line-height: 22px; }
 /* Motion M9 · "encaixa": once per session (FitScore motionKey). "full" counts 0 → value with a registered integer and
  * settles the pill; "glow" (already painted) only sweeps the light. Reduced motion: the hook never sets data-enter. */
 @property --v2-fit-n { syntax: "<integer>"; inherits: false; initial-value: 0; }

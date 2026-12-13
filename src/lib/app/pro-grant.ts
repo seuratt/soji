@@ -11,7 +11,8 @@ import { lockAdmission, occupiedSeats } from "./seats";
  */
 export const GRANT_DAYS = 30;
 export const GRANT_MS = GRANT_DAYS * 86_400_000;
-export const GRANT_ORIGINS = ["ADMIN", "INVITE", "TEST"] as const;
+/** PASS: the Onda B 7-day pass, paid once in Stripe (ticketRef = the Checkout Session). */
+export const GRANT_ORIGINS = ["ADMIN", "INVITE", "TEST", "PASS"] as const;
 export type GrantOrigin = (typeof GRANT_ORIGINS)[number];
 
 export type GrantConflict = "unavailable" | "unverified" | "trial" | "subscription" | "checkout" | "granted" | "offered";
@@ -137,4 +138,25 @@ export async function convertLegacyTestPlans(by: string, onEach?: (tx: Prisma.Tr
     if (done) converted++;
   }
   return { found: ids.length, converted };
+}
+
+/**
+ * Onda B · a paid 7-day pass (one Stripe payment, no renewal). Once per Checkout Session; a pass bought while Pro is
+ * offered or another pass runs starts where that one ends, so nothing paid is lost. A live subscription is left alone (the
+ * payment is then refunded by hand; the pass button is not shown to subscribers).
+ */
+export async function grantPass(accountId: string, sessionId: string, days: number, now = new Date()): Promise<"granted" | "already" | "subscription" | "unavailable"> {
+  return appDb().$transaction(async (tx) => {
+    const acc = await lockGrantAccount(tx, accountId);
+    if (!acc || acc.deletedAt) return "unavailable";
+    if (await tx.proGrant.findFirst({ where: { accountId, origin: "PASS", ticketRef: sessionId }, select: { id: true } })) return "already";
+    const plan = effectivePlan(acc, now);
+    if (plan === "ACTIVE" || plan === "PAST_DUE" || plan === "CANCELED_UNTIL_END") return "subscription";
+    const from = acc.proGrantEndsAt && acc.proGrantEndsAt > now ? acc.proGrantEndsAt : now;
+    const endsAt = new Date(from.getTime() + days * 86_400_000);
+    await tx.proGrant.create({ data: { accountId, origin: "PASS", reason: "PASS_7D", ticketRef: sessionId, grantedBy: "stripe", startsAt: from, endsAt } });
+    // A running free week is left as it is: while the pass runs, getEntitlement reads the account as granted Pro (no trial limits).
+    await tx.academyLearner.update({ where: { id: accountId }, data: { proGrantEndsAt: endsAt } });
+    return "granted";
+  });
 }

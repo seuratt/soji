@@ -1,4 +1,6 @@
 import { appDb } from "@/lib/app/db";
+import { ondaBFor, trialOfferedFor } from "@/lib/pro/onda-b-server";
+import { panelOndaBCopy } from "@/lib/pro/onda-b-copy";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
@@ -36,6 +38,8 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
   // Onda A (Pedro 2026-12-13): the free plan sees the match level (forte / bom / fraco) and "Para ti"; the exact %, why and
   // what is missing stay Pro. The list is scored on the server and stripped by `teaserRows` before it leaves.
   const onda = !scored && (await ondaAFor(account));
+  // Onda B (2026-12-13): free AI preparation, weekly job limit and the sale moments on the free plan.
+  const ondaB = await ondaBFor(account);
   const [jobsRaw, pref, profile, prepared, worldTotal] = await Promise.all([
     // APP-549: the list also carries the Worldwide hybrid / on-site roles.
     // 02/12: only the first page of scored Worldwide rows; "Ver mais" pages the rest from the server's 5-minute set.
@@ -62,7 +66,7 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
         scored={scored}
         hasProfile={hasProfile}
         canEdit={ent.can("applications", "edit")}
-        trialAvailable={!ent.paid && !account.trialUsedAt}
+        trialAvailable={!ent.paid && !account.trialUsedAt && (await trialOfferedFor(account))}
         trialErrors={BILLING_COPY[l].errors}
         billingHref={appPath(l, "/billing")}
         cvBase={appPath(l, "/cv")}
@@ -85,6 +89,7 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
         // Funnel wave 0 (F1.1): signed up from this job and the profile is still empty → the panel asks 2 questions + the CV.
         entrySlug={account.entryJobSlug && profileIsEmpty(profile) ? entryJobRef(account.entryJobSlug) : null}
         // Onda A: levels + "Para ti" on the free plan; the match offer after applying (no usable profile yet); weekly alerts.
+        ondaB={!ent.paid && ondaB.on ? panelOndaBCopy(l, ondaB.settings.ondaBAnchor, ondaB.settings.ondaBMoments) : null}
         onda={onda ? { teaser, matchHref: teaser || (fullProfile && profileToPrefs(fullProfile)) ? null : appPath(l, "/onboarding"), alert: pref?.frequency === "WEEKLY" || pref?.frequency === "OFF" ? pref.frequency : null } : null}
         worldBusy={!!jobs.worldBusy}
         worldScored={jobs.worldScored}

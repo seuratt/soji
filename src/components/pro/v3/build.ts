@@ -13,6 +13,8 @@ import de from "@/lib/pro/i18n/v3/de.json";
 import it from "@/lib/pro/i18n/v3/it.json";
 import hi from "@/lib/pro/i18n/v3/hi.json";
 import { fillTemplate, type ProofCell } from "./fill";
+import { ONDA_B_PRICE } from "@/lib/pro/onda-b";
+import { ondaBBills, ondaBV3Copy, ondaBV3Html } from "./onda-b-v3";
 import { PRO_V3_TEMPLATE } from "./template";
 import type { ProV3Copy, ProV3Payload } from "./types";
 
@@ -21,9 +23,13 @@ export const proV3Copy = (locale: string): ProV3Copy => COPY[locale] ?? en;
 
 const INTL: Record<string, string> = { en: "en-GB", pt: "pt-PT", es: "es-ES", fr: "fr-FR", de: "de-DE", it: "it-IT", hi: "hi-IN" };
 
-export async function buildProV3(locale: string, ipCountry: string | null, regional: boolean) {
+/**
+ * Onda B (2026-12-13): `ondaB` set → one price for every country (no regional), the old price struck through, a 3-months tab,
+ * the 7-day pass card, no free week in the copy (hero, terms, FAQ, free plan list).
+ */
+export async function buildProV3(locale: string, ipCountry: string | null, regional: boolean, ondaB: { anchor: boolean } | null = null) {
   const intl = INTL[locale] ?? "en-GB";
-  const copy = proV3Copy(locale);
+  const copy = ondaB ? ondaBV3Copy(proV3Copy(locale), locale, ondaB.anchor) : proV3Copy(locale);
   const origin = defaultOrigin(ipCountry, locale);
   const [roles, map, numbers, site] = await Promise.all([
     proRoles(locale).catch(() => ({})),
@@ -31,7 +37,7 @@ export async function buildProV3(locale: string, ipCountry: string | null, regio
     getSiteNumbers().catch(() => null),
     proSiteStats().catch(() => ({ companies: 0, recent: 0 })),
   ]);
-  const price = proPrice(regional);
+  const price = ondaB ? { month: ONDA_B_PRICE.month, year: ONDA_B_PRICE.year } : proPrice(regional);
   const pd = perDay(price);
   const money = (cents: number, digits: number) => new Intl.NumberFormat(intl, { style: "currency", currency: "EUR", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(cents / 100);
   const regionFor: Record<string, number> = {};
@@ -64,7 +70,9 @@ export async function buildProV3(locale: string, ipCountry: string | null, regio
     ...(site.companies >= MIN_COMPANIES ? [{ n: site.companies, key: "pr.co" as const, plus: true }] : []),
     ...(payload.numbers.total > 0 ? [{ n: payload.numbers.total, key: "pr.pt" as const }] : []),
   ];
+  if (ondaB) payload.bills = ondaBBills(locale, intl, ondaB.anchor, copy);
   let html = fillTemplate(PRO_V3_TEMPLATE, payload, proof);
+  if (ondaB) html = ondaBV3Html(html, locale, intl, ondaB.anchor);
   // No snapshot (Worldwide off or unreadable): the map section is left out rather than drawn empty.
   if (!payload.map.countries.length) html = html.replace(/<section class="s" id="map">[\s\S]*?<\/section>/, "");
   if (!proof.length) html = html.replace(/<section class="proof">[\s\S]*?<\/section>/, "");

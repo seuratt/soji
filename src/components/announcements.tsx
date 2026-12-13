@@ -5,6 +5,8 @@ import { ANNOUNCE_COPY } from "@/lib/academy/copy-sales";
 import { academyLocale, fill } from "@/lib/academy/locale";
 import { formatEur } from "@/lib/cv/pricing";
 import { appLinks, launchCopy } from "@/lib/pro/launch";
+import { ondaBSite } from "@/lib/pro/onda-b-server";
+import { ondaBSiteCopy, withPrices } from "@/lib/pro/onda-b-copy";
 
 /** Server side of the announcement bar: turns live job facts into localised, linked messages. */
 export async function Announcements({ locale, launch = false }: { locale: string; launch?: boolean }) {
@@ -44,7 +46,10 @@ export async function Announcements({ locale, launch = false }: { locale: string
   // Public launch of SOJI Pro: the App sign-up goes first (the layout reads the switch once for the header and this bar).
   if (launch) {
     const a = launchCopy(locale).announce;
-    items.unshift({ id: "app", kind: "app", text: a.text, cta: a.cta, badge: a.badge, href: appLinks(locale, "announce").signup, plain: true });
+    // Onda B (2026-12-13): the new price with the old one ("now 19 € a month, was 29 €") instead of the free week.
+    const b = await ondaBSite().catch(() => null);
+    const text = b?.on ? withPrices(ondaBSiteCopy(locale).entry.announce, locale, b.settings.ondaBAnchor) : a.text;
+    items.unshift({ id: "app", kind: "app", text, cta: a.cta, badge: a.badge, href: appLinks(locale, "announce").signup, plain: true });
   }
 
   return <AnnouncementBar items={items} />;

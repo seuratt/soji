@@ -69,6 +69,11 @@ export type Entitlement = {
   granted: boolean;
   grantEndsAt: Date | null;
   can: (feature: Feature, mode: Mode) => boolean;
+  /**
+   * Onda B · a free account's one AI preparation (set only by prepEntFor, for the AI preparation paths): `paid` and
+   * `trialLimited` are then true there, and bought pack credits count after the free one.
+   */
+  freePrep?: boolean;
 };
 
 export const monthKey = (now: Date) => now.toISOString().slice(0, 7);

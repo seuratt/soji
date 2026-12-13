@@ -316,11 +316,11 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate, app
               <>{/* The free week with 1 tailored CV: Pedro's rule, never more. */}
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <a href={applyRegisterHref(locale, jobRef)} onClick={proCta} className={`${primary} flex-1`}>
-                    {c.ctaOpen}
+                    {gate.ondaB ? gate.ondaB.matchCta : c.ctaOpen}
                   </a>
                   {apply && <ApplyHere apply={apply} label={c.applyHere} />}
                 </div>
-                <p className="mt-2 text-xs text-text-muted">{c.trialNote}</p>
+                <p className="mt-2 text-xs text-text-muted">{gate.ondaB ? gate.ondaB.matchNote : c.trialNote}</p>
               </>
             ) : gate ? (
               seat ? (

@@ -27,8 +27,9 @@ export type AiOptionKind =
   /** AI preparation switched off for everyone (or its state did not load): the option is not shown. */
   | "off";
 
-export function aiOption(o: { paid: boolean; elig: CanApply["status"] | null; prep: PrepInput; trialAvailable: boolean }): AiOptionKind {
-  if (!o.paid) return o.trialAvailable ? "trial" : "pro";
+export function aiOption(o: { paid: boolean; elig: CanApply["status"] | null; prep: PrepInput; trialAvailable: boolean; freePrep?: boolean }): AiOptionKind {
+  // Onda B: the free plan's 1 AI preparation goes through the preparation state (prep.paid is then true).
+  if (!o.paid && !o.freePrep) return o.trialAvailable ? "trial" : "pro";
   if (!o.prep || !o.prep.enabled) return "off";
   if (!o.prep.paid) return o.trialAvailable ? "trial" : "pro";
   if (o.elig === "no") return "no";

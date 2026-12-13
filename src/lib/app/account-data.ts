@@ -52,6 +52,8 @@ export const ACCOUNT_TABLES = [
   "taxProfile",
   "interviewSim",
   "proCredit",
+  // Onda B · job details opened per week on the free plan.
+  "jobDetailView",
   "humanReview",
   "trialNotice",
   "supportTicket",
@@ -289,6 +291,7 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.taxProfile.deleteMany({ where: { accountId } }),
     client.interviewSim.deleteMany({ where: { accountId } }),
     client.proCredit.deleteMany({ where: { accountId } }),
+    client.jobDetailView.deleteMany({ where: { accountId } }),
     client.humanReview.deleteMany({ where: { accountId } }),
     client.trialNotice.deleteMany({ where: { accountId } }),
     client.proGrant.deleteMany({ where: { accountId } }),

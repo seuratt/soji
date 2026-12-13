@@ -1,4 +1,8 @@
 import { isAppAdmissionsOpen } from "@/lib/app/settings";
+import { ondaBSite } from "@/lib/pro/onda-b-server";
+import { ONDA_B_PRICE, eur, intlOf, savedPct, wasPrice } from "@/lib/pro/onda-b";
+import { ONDA_B_APP, fillB, ondaBSiteCopy, withPrices } from "@/lib/pro/onda-b-copy";
+import type { RegisterOndaB } from "@/components/app/v2/screens/auth/plan-summary";
 import { entryJobRef } from "@/lib/app/preparation";
 import { signupSrc } from "@/lib/app/signup-src";
 import Link from "next/link";
@@ -18,6 +22,21 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const c = APP_AUTH_COPY[appLocale((await params).locale)];
   return { title: { absolute: c.register.title } };
+}
+
+/** Onda B (public, no account yet): the plan lines and the monthly price with the old one struck through. */
+function registerOndaB(l: "en" | "pt" | "es", anchor: boolean): RegisterOndaB {
+  const b = ONDA_B_APP[l].register;
+  const site = ondaBSiteCopy(l);
+  const intl = intlOf(l);
+  const was = wasPrice("month", anchor);
+  const pct = savedPct("month");
+  return {
+    plan2: b.plan2,
+    plan3: withPrices(b.plan3, l, anchor),
+    founder: b.founder,
+    tag: { price: eur(ONDA_B_PRICE.month, intl), unit: site.plans.month.unit, was: was ? eur(was, intl) : null, wasLabel: was ? fillB(site.was, { was: eur(was, intl) }) : null, save: was && pct ? fillB(site.save, { pct }) : null },
+  };
 }
 
 export default async function RegisterPage({ params, searchParams }: { searchParams: Promise<{ job?: string; ref?: string; plan?: string; src?: string }>; params: Promise<{ locale: string }> }) {
@@ -41,7 +60,7 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
   return (
     <>
       <AuthHeading title={c.register.title} intro={intakeOpen ? v.registerIntro : undefined} />
-      {intakeOpen ? <RegisterPlanSummary v={v} price={plan === "year" ? planPriceText(PRO_NORMAL.year, l, "perYear") : planPriceText(PRO_NORMAL.month, l, "perMonth")} /> : null}
+      {intakeOpen ? <RegisterPlanSummary v={v} price={plan === "year" ? planPriceText(PRO_NORMAL.year, l, "perYear") : planPriceText(PRO_NORMAL.month, l, "perMonth")} ondaB={(await ondaBSite()).on ? registerOndaB(l, (await ondaBSite()).settings.ondaBAnchor) : null} /> : null}
       {intakeOpen ? (
         <RegisterFormV2 c={c} v={v} locale={l} legalHref={legalHref} job={job} refCode={refCode} plan={plan} src={signupSrc(sp.src)} />
       ) : (

@@ -145,6 +145,37 @@ export async function ConfigTab({ params }: { params: Record<string, string | st
               <Label htmlFor="ondaAPreview" className="mt-2">Onda A preview e-mails (comma separated)</Label>
               <Input id="ondaAPreview" name="ondaAPreview" defaultValue={settings.ondaAPreview.join(", ")} placeholder="you@example.com" />
             </Field>
+            <Field>
+              <input type="hidden" name="ondaBForm" value="1" />
+              <Label htmlFor="ondaB">Onda B: new prices, no free week for new accounts, weekly job limit, sale moments (onda_b)</Label>
+              <select id="ondaB" name="ondaB" defaultValue={settings.ondaB} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
+                <option value="off">Off: prices and free week as before</option>
+                <option value="preview">Preview: only the e-mails below (the public site stays as before)</option>
+                <option value="on">On: everyone, public site included</option>
+              </select>
+              <span className="text-sm text-muted-foreground">On: 7-day pass 6,90 € (no renewal), 19 €/month, 45 €/3 months, 190 €/year for every country and both founder groups (both keep the extra free month); every sale point shows the old price struck through (29 € → 19 €, 87 € → 45 €, 290 € → 190 €); accounts created after the cut-off below get no free week (14-day refund said next to the price), 1 free AI preparation and can buy packs; free accounts open a limited number of jobs a week in the App. Needs the Stripe prices (quarter 45 €, pass 6,90 €) on the SOJI Pro product. Turn Onda A on first.</span>
+              <Label htmlFor="ondaBPreview" className="mt-2">Onda B preview e-mails (comma separated)</Label>
+              <Input id="ondaBPreview" name="ondaBPreview" defaultValue={settings.ondaBPreview.join(", ")} placeholder="you@example.com" />
+              <Label htmlFor="ondaBSince" className="mt-2">New accounts from (ISO date; set by itself the first time Onda B leaves off). Older accounts keep the free week.</Label>
+              <Input id="ondaBSince" name="ondaBSince" defaultValue={settings.ondaBSince?.toISOString() ?? ""} placeholder="2026-12-20T00:00:00.000Z" />
+              <Label htmlFor="freeJobDetailsWeek" className="mt-2">Free plan: different jobs opened per week in the App (free_job_details_week)</Label>
+              <Input id="freeJobDetailsWeek" name="freeJobDetailsWeek" type="number" min={1} max={1000} defaultValue={settings.freeJobDetailsWeek} className="max-w-32" />
+              <label className="mt-2 flex items-center gap-2 text-sm">
+                <input type="checkbox" name="ondaBAnchor" defaultChecked={settings.ondaBAnchor} /> Show the old price struck through at every sale point (onda_b_anchor)
+              </label>
+              <span className="mt-2 text-sm font-medium">Sale moments (each one on its own, onda_b_moments)</span>
+              {([
+                ["pct", "Locked % in the list and the job panel: “See your exact %, why and what is missing · Pro from 6,90 €”"],
+                ["prep", "AI preparation after the free one: “7-day pass 6,90 € or pack of 3 for 4,90 €”"],
+                ["counter", "Weekly job counter when 3 or fewer are left: “3 jobs left this week · Pro has no limit”"],
+                ["cvcheck", "CV check: free shows the score and the first 3 problems; “N more problems · Fix them all with Pro”"],
+                ["email", "Weekly alert e-mail (free): “You have N strong matches this week. See the details”"],
+              ] as const).map(([k, label]) => (
+                <label key={k} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name={`ondaBMoment_${k}`} defaultChecked={settings.ondaBMoments.includes(k)} /> {label}
+                </label>
+              ))}
+            </Field>
             <Toggle name="gamificationChestReward" title="Full-week chest: 1 extra AI preparation" checked={settings.gamificationChestReward}>At most once a week, paid plans only, logged. Leave off until billing and AI preparations are live.</Toggle>
             <Toggle name="gamificationPeers" title="Anonymous comparison (k ≥ 20)" checked={settings.gamificationPeers}>&quot;People with a profile like yours…&quot; on Progresso. Review the privacy text (legal draft §B) before turning it on.</Toggle>
             <div className="grid gap-1 py-3 text-sm">

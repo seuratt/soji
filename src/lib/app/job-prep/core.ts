@@ -121,8 +121,13 @@ export const keepsCv = (k: JobPrepKind) => k !== "FULL";
  * Pro (paid or offered) 10 a week, the free week 1 in total (APP-559), free plan none. Since APP-559 `used` counts BOTH queues
  * (JobPrep and AiCvRequest): it is the one AI pool (`aiPoolCounts`), so this is the allowance of every AI kind.
  */
-export function jobPrepAllowance(plan: { paid: boolean; trial: boolean }, used: { week: number; trial: number }, extra = 0) {
+export function jobPrepAllowance(plan: { paid: boolean; trial: boolean; packs?: boolean }, used: { week: number; trial: number }, extra = 0) {
   if (!plan.paid) return { limit: 0, left: 0, extra: 0 };
+  // Onda B · the free plan's one preparation (plan.packs): bought pack credits count after it.
+  if (plan.trial && plan.packs) {
+    const bonus = Math.max(0, Math.floor(extra));
+    return { limit: TRIAL_JOB_PREPS, left: Math.max(0, TRIAL_JOB_PREPS - used.trial) + bonus, extra: bonus };
+  }
   if (plan.trial) return { limit: TRIAL_JOB_PREPS, left: Math.max(0, TRIAL_JOB_PREPS - used.trial), extra: 0 };
   // APP-554 G7: extra preparations earned with the full-week reward (ProCredit JOB_PREP), only on a paid plan (not the
   // trial) and only while the reward switch is on (the caller passes 0 otherwise). Used after the weekly quota.
@@ -131,8 +136,8 @@ export function jobPrepAllowance(plan: { paid: boolean; trial: boolean }, used: 
 }
 
 /** Whether the next preparation spends an extra credit (the weekly quota is used up and a credit is left). */
-export const spendsExtra = (plan: { paid: boolean; trial: boolean }, used: { week: number; trial: number }, extra: number) =>
-  plan.paid && !plan.trial && extra > 0 && JOB_PREPS_PER_WEEK - used.week <= 0;
+export const spendsExtra = (plan: { paid: boolean; trial: boolean; packs?: boolean }, used: { week: number; trial: number }, extra: number) =>
+  plan.paid && extra > 0 && (plan.trial ? !!plan.packs && TRIAL_JOB_PREPS - used.trial <= 0 : JOB_PREPS_PER_WEEK - used.week <= 0);
 
 /**
  * R2-M6 (A7) · languages a message or cover letter can be written in: the App's three plus FR/DE/IT for ads in those

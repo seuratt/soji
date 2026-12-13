@@ -27,6 +27,9 @@ import { bfCopy, bfOn, group1Closed } from "@/lib/pro/black-friday";
 import { appLinks, launchCopy, launchProCopy } from "@/lib/pro/launch";
 import { ProLandingV3 } from "@/components/pro/v3/pro-landing-v3";
 import { buildProV3, proV3Copy } from "@/components/pro/v3/build";
+import { ondaBSite } from "@/lib/pro/onda-b-server";
+import { ONDA_B_PRICE } from "@/lib/pro/onda-b";
+import { ondaBSiteCopy, withPrices } from "@/lib/pro/onda-b-copy";
 import { founderJsonLd } from "@/lib/site-entity";
 
 /**
@@ -55,9 +58,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const c = structuredClone(proCopy(locale));
   // v3 landing live: its own title and description (the entity definition, AEO decisions 2026-12-11).
   const settings = await getAppSettings();
-  if (publicLaunchLive(settings) && settings.proLandingV3) {
+  const ondaB = await ondaBSite();
+  if (publicLaunchLive(settings) && (settings.proLandingV3 || ondaB.on)) {
     const v3 = proV3Copy(locale);
-    c.meta = { ...c.meta, title: v3["meta.title"], description: v3["meta.desc"] };
+    const desc = ondaB.on ? withPrices(ondaBSiteCopy(locale).v3["meta.desc"] ?? v3["meta.desc"], locale, settings.ondaBAnchor) : v3["meta.desc"];
+    c.meta = { ...c.meta, title: v3["meta.title"], description: desc };
   }
   const social = socialImages(c.meta.title, "SOJI Pro");
   return {
@@ -221,7 +226,8 @@ export default async function ProPage({ params, searchParams }: { params: Params
   // Public launch (Pedro 2026-12-07): no waitlist, App buttons instead. Only while the App is reachable; otherwise the waitlist stays.
   const launched = publicLaunchLive(settings);
   // /pro v3 (Pedro 2026-12-11): the new landing while the App is open to the public; AppSetting pro_landing_v3=off brings this page back.
-  if (launched && settings.proLandingV3) return renderProV3(locale);
+  // Onda B shows its prices only on v3, so it brings v3 with it.
+  if (launched && (settings.proLandingV3 || (await ondaBSite()).on)) return renderProV3(locale);
   const base = proCopy(locale, settings.earlyDays);
   // Open roles from the one daily summary (site-numbers.ts, Onda 2); companies and new roles from site-stats.ts.
   const [site, numbers] = await Promise.all([proSiteStats().catch(() => ({ companies: 0, recent: 0 })), getSiteNumbers().catch(() => null)]);
@@ -650,7 +656,9 @@ export default async function ProPage({ params, searchParams }: { params: Params
 /** /pro v3: real roles, snapshot map, regional price (src/components/pro/v3/build.ts). */
 async function renderProV3(locale: string) {
   const ipCountry = countryFromHeaders(await headers());
-  const { html, payload, copy, updatedAt } = await buildProV3(locale, ipCountry, regionalEligible(null, ipCountry));
+  // Onda B (2026-12-13): one price for every country, old price struck through, the pass and the 3-months plan.
+  const b = await ondaBSite();
+  const { html, payload, copy, updatedAt } = await buildProV3(locale, ipCountry, b.on ? false : regionalEligible(null, ipCountry), b.on ? { anchor: b.settings.ondaBAnchor } : null);
   const meta = { description: copy["meta.desc"] };
   const plain = (s: string) => s.replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
   const jsonLd = [
@@ -685,10 +693,17 @@ async function renderProV3(locale: string) {
       offers: [
         { "@type": "Offer", name: plain(copy["pc.fn"]), price: "0", priceCurrency: "EUR", url: localizedUrl(locale, "/pro") },
         ...(
-          [
-            [PRO_NORMAL.month, "MON", copy["pc.m"]],
-            [PRO_NORMAL.year, "ANN", copy["pc.y"]],
-          ] as const
+          (b.on
+            ? [
+                [ONDA_B_PRICE.pass, "DAY", ondaBSiteCopy(locale).plans.pass.name],
+                [ONDA_B_PRICE.month, "MON", copy["pc.m"]],
+                [ONDA_B_PRICE.quarter, "QAN", ondaBSiteCopy(locale).plans.quarter.name],
+                [ONDA_B_PRICE.year, "ANN", copy["pc.y"]],
+              ]
+            : [
+                [PRO_NORMAL.month, "MON", copy["pc.m"]],
+                [PRO_NORMAL.year, "ANN", copy["pc.y"]],
+              ]) as [number, string, string][]
         ).map(([cents, unit, label]) => ({
           "@type": "Offer",
           name: `SOJI Pro · ${label}`,

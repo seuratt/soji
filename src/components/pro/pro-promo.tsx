@@ -6,6 +6,8 @@ import { fill, proCopy } from "@/lib/pro/copy";
 import { waitlistState } from "@/lib/pro/waitlist";
 import { readPublicLaunch } from "@/lib/app/settings";
 import { appLinks, launchCopy } from "@/lib/pro/launch";
+import { ondaBSite } from "@/lib/pro/onda-b-server";
+import { ondaBSiteCopy, withPrices } from "@/lib/pro/onda-b-copy";
 
 /**
  * SOJI Pro promotion outside /pro (spec ESPECIFICACAO_SOJI_PRO_PROMO_2026-11-12 §4): a band on the home page and one card per
@@ -37,7 +39,10 @@ async function seatsLine(locale: string) {
 export async function ProHomeBand({ locale }: { locale: string }) {
   const c = proCopy(locale);
   // Public launch (app_public_launch + App on): sign-up first, no founder seat counter (launch.ts).
-  const launch = (await readPublicLaunch()) ? launchCopy(locale).home : null;
+  const launchHome = (await readPublicLaunch()) ? launchCopy(locale).home : null;
+  // Onda B (2026-12-13): no free week; "free plan forever · Pro from 6,90 €".
+  const ob = launchHome ? await ondaBSite().catch(() => null) : null;
+  const launch = launchHome && ob?.on ? { ...launchHome, note: withPrices(ondaBSiteCopy(locale).entry.note, locale, ob.settings.ondaBAnchor) } : launchHome;
   const seats = launch ? null : await seatsLine(locale);
   return (
     <section className="relative overflow-hidden py-20 sm:py-24">

@@ -364,6 +364,8 @@ export const APP_STEPS: AppStep[] = [
   { kind: "column", table: "JobPrep", column: "providerAware", sql: "ALTER TABLE `JobPrep` ADD COLUMN `providerAware` BOOLEAN NOT NULL DEFAULT false" },
   { kind: "column", table: "AiCvRequest", column: "providerAware", sql: "ALTER TABLE `AiCvRequest` ADD COLUMN `providerAware` BOOLEAN NOT NULL DEFAULT false" },
   { kind: "column", table: "JobPrep", column: "claimedAt", sql: "ALTER TABLE `JobPrep` ADD COLUMN `claimedAt` DATETIME(3) NULL" },
+  // Onda B (2026-12-13) · job details a free account opened per week (mirror of prisma/migrations/20261213200000_job_detail_view).
+  { kind: "table", table: "JobDetailView", sql: "CREATE TABLE `JobDetailView` ( `id` VARCHAR(191) NOT NULL, `accountId` VARCHAR(191) NOT NULL, `jobRef` VARCHAR(200) NOT NULL, `week` VARCHAR(10) NOT NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), UNIQUE INDEX `JobDetailView_accountId_week_jobRef_key`(`accountId`, `week`, `jobRef`), INDEX `JobDetailView_accountId_week_idx`(`accountId`, `week`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
 ];
 
 /** Stable name used in the migration report. */

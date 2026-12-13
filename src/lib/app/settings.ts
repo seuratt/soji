@@ -19,8 +19,8 @@ export const APP_ADMISSIONS_KEY = "app_admissions_open";
  */
 export const APP_PUBLIC_LAUNCH_KEY = "app_public_launch";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview" | "onda_b" | "onda_b_preview" | "onda_b_since" | "onda_b_anchor" | "onda_b_moments" | "free_job_details_week";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview", "onda_b", "onda_b_preview", "onda_b_since", "onda_b_anchor", "onda_b_moments", "free_job_details_week"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -84,6 +84,21 @@ export type AppSettings = {
    */
   ondaA: UiV2Mode;
   ondaAPreview: string[];
+  /**
+   * Onda B (sales plan 2026-12-13): new prices (7-day pass 6,90 €, 19 €/month, 45 €/3 months, 190 €/year), no free week for
+   * accounts created after `ondaBSince`, 1 free AI preparation, the weekly limit of job details opened in the App and the sale
+   * moments. Same modes as `ondaA`. The public site (no account) follows only "on".
+   */
+  ondaB: UiV2Mode;
+  ondaBPreview: string[];
+  /** Accounts created before this instant keep the free week they were promised. Null = every account keeps it. */
+  ondaBSince: Date | null;
+  /** The struck-through old price next to the new one (29 € → 19 €). On by default (Pedro 2026-12-13); "off" hides it. */
+  ondaBAnchor: boolean;
+  /** Sale moments switched on one by one (pct, prep, counter, cvcheck, email). Empty by default. */
+  ondaBMoments: OndaBMoment[];
+  /** Job details a free account opens in the App per week (Lisbon Monday). Default 15. */
+  freeJobDetailsWeek: number;
   /** APP-554 · the full-week chest grants 1 extra AI preparation. Off by default (billing and AI are not live). */
   gamificationChestReward: boolean;
   /** APP-554 phase 2 · anonymous comparison (k ≥ 20). Off by default: Pedro reviews the privacy text first. */
@@ -146,6 +161,23 @@ export function parseEuros(raw: string | undefined, fallback: number): number {
 
 export type UiV2Mode = "off" | "preview" | "on";
 
+export const ONDA_B_MOMENTS = ["pct", "prep", "counter", "cvcheck", "email"] as const;
+export type OndaBMoment = (typeof ONDA_B_MOMENTS)[number];
+export const DEFAULT_FREE_JOB_DETAILS_WEEK = 15;
+
+export function parseSince(raw: string | undefined): Date | null {
+  const d = raw ? new Date(raw) : null;
+  return d && Number.isFinite(d.getTime()) ? d : null;
+}
+export function parseMoments(raw: string | undefined): OndaBMoment[] {
+  const set = new Set((raw ?? "").split(",").map((x) => x.trim()));
+  return ONDA_B_MOMENTS.filter((m) => set.has(m));
+}
+export function parseDetailsWeek(raw: string | undefined): number {
+  const n = raw === undefined || raw.trim() === "" ? NaN : Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : DEFAULT_FREE_JOB_DETAILS_WEEK;
+}
+
 export function parseUiV2Mode(raw: string | undefined): UiV2Mode {
   const v = raw?.trim();
   return v === "preview" || v === "on" ? v : "off";
@@ -182,6 +214,12 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     gamificationPreview: parseUiV2Preview(get("gamification_preview")),
     ondaA: parseUiV2Mode(get("onda_a")),
     ondaAPreview: parseUiV2Preview(get("onda_a_preview")),
+    ondaB: parseUiV2Mode(get("onda_b")),
+    ondaBPreview: parseUiV2Preview(get("onda_b_preview")),
+    ondaBSince: parseSince(get("onda_b_since")),
+    ondaBAnchor: get("onda_b_anchor") !== "off",
+    ondaBMoments: parseMoments(get("onda_b_moments")),
+    freeJobDetailsWeek: parseDetailsWeek(get("free_job_details_week")),
     gamificationChestReward: get("gamification_chest_reward") === "true",
     gamificationPeers: get("gamification_peers") === "true",
     appInvites: get("app_invites") === "true",

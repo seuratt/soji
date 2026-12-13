@@ -58,6 +58,10 @@ export type BonusInput = {
   periodEnd: number | null;
   /** How the monthly bonus is given (default "extend"). */
   monthlyMode?: MonthlyMode;
+  /** Months between renewals (3 for the Onda B quarter): a coupon would give a whole period, so it always extends. */
+  intervalCount?: number;
+  /** Onda B: both founder groups get the extra month (bfBonusMonth). */
+  allFounders?: boolean;
 };
 export type BonusDecision =
   | { apply: "coupon" }
@@ -80,14 +84,14 @@ export function bonusDecision(i: BonusInput): BonusDecision {
   if (!i.row) return { skip: "no_row" };
   // The subscription must have been started for this seat (legacy checkouts only carried the group).
   if (i.seatId ? i.seatId !== i.row.id : i.group !== "1") return { skip: "seat_mismatch" };
-  if (!bfBonusMonth(i.row)) return { skip: "not_eligible" };
+  if (!bfBonusMonth(i.row, i.allFounders)) return { skip: "not_eligible" };
   if (i.row.bonusAppliedAt) return { skip: "already" };
   if (i.windowEndsAt && i.paidAt.getTime() > i.windowEndsAt.getTime()) return { skip: "after_window" };
   // "trialing" too: invite days may already have moved the renewal (round 3).
   if (i.status !== "active" && i.status !== "trialing") return { skip: "not_active" };
   // Cancelled before the 2nd month: nothing to give (D4: "cancelar antes do 2.º mês perde o bónus").
   if (i.cancelAtPeriodEnd) return { skip: "canceling" };
-  if (i.interval === "month" && i.monthlyMode === "coupon") return { apply: "coupon" };
+  if (i.interval === "month" && i.monthlyMode === "coupon" && (i.intervalCount ?? 1) === 1) return { apply: "coupon" };
   if (i.interval === "month" || i.interval === "year") return i.periodEnd ? { apply: "extend", trialEnd: addMonth(i.periodEnd) } : { skip: "no_period" };
   return { skip: "interval" };
 }
@@ -96,8 +100,8 @@ export function bonusDecision(i: BonusInput): BonusDecision {
  * The free month is still to come for this list row (shown on the plan page and in Checkout; the webhook decides for real).
  * With an account, also only while its deadline (bonusDeadline) has not passed.
  */
-export const bonusPromised = (row: (BonusRow & { confirmedAt?: Date | null }) | null | undefined, acc?: DeadlineAccount | null, now = new Date()) => {
-  if (!row || row.wave !== 1 || row.bonusAppliedAt || !bfBonusMonth(row)) return false;
+export const bonusPromised = (row: (BonusRow & { confirmedAt?: Date | null }) | null | undefined, acc?: DeadlineAccount | null, now = new Date(), allFounders = false) => {
+  if (!row || (!allFounders && row.wave !== 1) || row.bonusAppliedAt || !bfBonusMonth(row, allFounders)) return false;
   const deadline = acc ? bonusDeadline(acc) : null;
   return !deadline || now.getTime() <= deadline.getTime();
 };
@@ -139,6 +143,16 @@ export type BonusOutcome = BonusDecision | { skip: "no_account" | "no_coupon" | 
  * the month is an entry of the subscription's extension ledger (subscription-extensions.ts), written under the per-subscription
  * lock, so the renewal date is always the paid end + every active extension.
  */
+/** Onda B for this account: both founder groups keep the extra month. Off on any read error. */
+async function allFoundersFor(acc: { email: string }): Promise<boolean> {
+  try {
+    const [{ getAppSettings }, { ondaBOn }] = await Promise.all([import("./settings"), import("@/lib/pro/onda-b")]);
+    return ondaBOn(await getAppSettings(), acc, { env: "production" });
+  } catch {
+    return false;
+  }
+}
+
 export async function applyFounderBonus(
   inv: Stripe.Invoice,
   sub: Stripe.Subscription,
@@ -163,6 +177,8 @@ export async function applyFounderBonus(
     windowEndsAt: bonusDeadline(acc),
     periodEnd: subscriptionEnd(sub),
     monthlyMode: item?.price.recurring?.interval === "month" ? await monthlyMode() : "extend",
+    intervalCount: item?.price.recurring?.interval_count ?? 1,
+    allFounders: await allFoundersFor(acc),
   });
   if ("skip" in decision || !row) return decision;
   // The paid first period ends where the first invoice's line ends (invite days pushed before this webhook are not "paid").

@@ -135,6 +135,15 @@ export async function syncSubscription(sub: Stripe.Subscription, confirmedChecko
 export async function handleAppCheckout(s: Stripe.Checkout.Session) {
   const accountId = s.client_reference_id || s.metadata?.accountId;
   // One-off pack (spec 2026-11-18 §11): credits once the payment is in.
+  // Onda B · 7-day pass: Pro for 7 days once the payment is in, no renewal.
+  if (s.mode === "payment" && s.metadata?.pass === "7d") {
+    if (accountId && s.payment_status === "paid") {
+      const [{ grantPass }, { PASS_DAYS }] = await Promise.all([import("./pro-grant"), import("@/lib/pro/onda-b")]);
+      const r = await grantPass(accountId, s.id, PASS_DAYS);
+      if (r === "subscription") console.error("[app] pass paid while a subscription runs: refund by hand", s.id);
+    }
+    return;
+  }
   if (s.mode === "payment" && s.metadata?.pack) {
     if (accountId && s.payment_status === "paid") {
       const { grantPack } = await import("./plus");

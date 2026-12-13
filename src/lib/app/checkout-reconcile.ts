@@ -20,7 +20,7 @@ export async function releaseCheckout(accountId: string, ref: string) {
 }
 
 /** Stripe arbitrates between an open session and a completed payment. Keep the hold if Stripe can't answer. */
-export async function reconcileCheckout(acc: PendingCheckout, stripe: Stripe, now: Date, resume = false, deadlinePassed = false, interval?: "month" | "year"): Promise<Result> {
+export async function reconcileCheckout(acc: PendingCheckout, stripe: Stripe, now: Date, resume = false, deadlinePassed = false, interval?: "month" | "year" | "quarter"): Promise<Result> {
   if (!acc.checkoutRef) return { kind: "released" };
   const due = !!acc.checkoutReviewAt && acc.checkoutReviewAt <= now;
   if (!acc.checkoutSessionId) {

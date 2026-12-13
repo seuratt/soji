@@ -1665,6 +1665,19 @@ model InterviewSim {
   @@index([status, submittedAt])
 }
 
+/// Onda B · job details a free account opened in the App, one row per account, job and week (Lisbon Monday, YYYY-MM-DD).
+/// The free plan opens `free_job_details_week` (default 15) different jobs a week; the same job again costs nothing.
+model JobDetailView {
+  id        String   @id @default(cuid())
+  accountId String
+  jobRef    String   @db.VarChar(200)
+  week      String   @db.VarChar(10)
+  createdAt DateTime @default(now())
+
+  @@unique([accountId, week, jobRef])
+  @@index([accountId, week])
+}
+
 /// Credits from one-off packs (§11): +qty when bought, -1 when used. kind: INTERVIEW | CV_REVIEW | MATCH | HUMAN_REVIEW.
 model ProCredit {
   id        String   @id @default(cuid())

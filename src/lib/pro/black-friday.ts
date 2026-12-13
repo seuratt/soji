@@ -40,8 +40,11 @@ export const shownGiven = (given: number, now: Date = new Date()) => (bfOn(now) 
  * The extra free month for billing at launch: a group-1 seat saved (signed up) before the deadline.
  * Derived from the reservation row (wave + consentAt), so no extra column is needed.
  */
-export const bfBonusMonth = (row: { wave: number | null; consentAt: Date; forfeitedAt?: Date | null }) =>
-  row.wave === 1 && !row.forfeitedAt && row.consentAt.getTime() < BF_END.getTime();
+export const bfBonusMonth = (row: { wave: number | null; consentAt: Date; forfeitedAt?: Date | null }, allFounders = false) =>
+  allFounders
+    ? // Onda B (Pedro 2026-12-13): both founder groups pay the new 19 € and keep the extra free month.
+      (row.wave === 1 || row.wave === 2) && !row.forfeitedAt
+    : row.wave === 1 && !row.forfeitedAt && row.consentAt.getTime() < BF_END.getTime();
 
 const COPY = {
   en: {

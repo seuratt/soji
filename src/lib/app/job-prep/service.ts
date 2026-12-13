@@ -74,7 +74,7 @@ const gapsOf = (report: unknown): { requirement: string; why: string; question: 
 export async function jobPrepUsage(accountId: string, ent: Entitlement, now: Date) {
   // APP-559: the one AI pool (preparations + CV AI requests).
   const [used, extra] = await Promise.all([aiPoolCounts(accountId, asDate(quotaWeek(now))), extraPrepCredits(accountId)]);
-  return { ...jobPrepAllowance({ paid: ent.paid, trial: ent.trialLimited }, used, extra), trial: ent.trialLimited };
+  return { ...jobPrepAllowance({ paid: ent.paid, trial: ent.trialLimited, packs: !!ent.freePrep }, used, extra), trial: ent.trialLimited };
 }
 
 /**
@@ -225,7 +225,7 @@ export async function requestJobPrep(
     if (existing && (!from || existing.id !== from.id)) return { ok: true as const, id: existing.id, existing: true };
     const { week, trial: total } = await aiPoolCounts(account.id, weekOf, tx);
     const extra = await extraPrepCredits(account.id, tx);
-    const plan = { paid: ent.paid, trial: ent.trialLimited };
+    const plan = { paid: ent.paid, trial: ent.trialLimited, packs: !!ent.freePrep };
     // Funnel audit 2026-12-11: the questions of a preparation only exist after its analysis, so the FIRST run with their answers
     // is free (not counted, no credit). A run from an earlier regeneration, or any run without answers, is paid as before.
     const freeRegen = !!from && from.confirmed == null && !from.freeRegen;

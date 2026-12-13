@@ -22,7 +22,7 @@ import { MATCH_CARD_ID, getMatchResult, openMatchCard, sendMatchEvent, subscribe
  */
 
 /** `match`: the "your match with this job" line (switch job_match_card); null/absent while the switch is off. */
-export type ProApplyGate = { copy: { popup: ProCopy["applyPopup"]; waitlist: WaitlistCopy }; locale: string; mode: "open" | "seat"; monthCents: number; match?: MatchPopupProps | null };
+export type ProApplyGate = { copy: { popup: ProCopy["applyPopup"]; waitlist: WaitlistCopy }; locale: string; mode: "open" | "seat"; monthCents: number; match?: MatchPopupProps | null; ondaB?: { price: string; unit: string; was: string | null; wasLabel: string | null; terms: string; matchCta: string; matchNote: string } | null };
 export type ApplyJob = { ref: string; title: string };
 
 /** The newsletter / CV popup's once-per-session flag: after this popup, no second popup in the same visit. */
@@ -112,8 +112,26 @@ export function ProApplyDialog({ gate, job, onContinue, onDismiss, onMatch }: { 
             ))}
           </ul>
           <div className={gate.match ? "mt-3" : "mt-5"}>
-            <p className="text-lg font-semibold text-text tabular-nums">{fill(c.perDay, { price: eurFromCents(dailyCents(gate.monthCents), gate.locale, 2) })}</p>
-            <p className="mt-0.5 text-sm text-text/80">{fill(c.terms, { month: eurFromCents(gate.monthCents, gate.locale, 0) })}</p>
+            {gate.ondaB ? (
+              <>
+                <p className="flex flex-wrap items-baseline gap-2 tabular-nums">
+                  {gate.ondaB.was && (
+                    <s className="text-base text-text-muted">
+                      <span className="sr-only">{gate.ondaB.wasLabel} </span>
+                      <span aria-hidden>{gate.ondaB.was}</span>
+                    </s>
+                  )}
+                  <span className="text-lg font-semibold text-text">{gate.ondaB.price}</span>
+                  <span className="text-sm text-text/80">{gate.ondaB.unit}</span>
+                </p>
+                <p className="mt-0.5 text-sm text-text/80">{gate.ondaB.terms}</p>
+              </>
+            ) : (
+              <>
+                <p className="text-lg font-semibold text-text tabular-nums">{fill(c.perDay, { price: eurFromCents(dailyCents(gate.monthCents), gate.locale, 2) })}</p>
+                <p className="mt-0.5 text-sm text-text/80">{fill(c.terms, { month: eurFromCents(gate.monthCents, gate.locale, 0) })}</p>
+              </>
+            )}
           </div>
           {gate.mode === "open" ? (
             // Subscriptions open: straight to the free week (sign-up, then the App opens this job).

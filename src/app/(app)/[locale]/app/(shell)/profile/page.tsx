@@ -2,6 +2,8 @@ import { asAreas } from "@/lib/app/profile-profession";
 import { ESCO_ATTRIBUTION, escoLocale } from "@/lib/app/esco-search";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale, appPath } from "@/lib/app/copy";
+import { ondaBFor } from "@/lib/pro/onda-b-server";
+import { ONDA_B_APP } from "@/lib/pro/onda-b-copy";
 import { PROFILE_COPY } from "@/lib/app/copy-profile";
 import { loadProfile, syncAcademyCertificates } from "@/lib/app/profile-load";
 import { ROLE_TYPES, TARGET_FIELDS } from "@/lib/cv/constants";
@@ -43,6 +45,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   const c = PROFILE_COPY[l];
   await syncAcademyCertificates(account.id, c.skills.academy).catch(() => {});
   const { data, percent } = await loadProfile(account.id);
+  const ondaB = await ondaBFor(account);
 
   const country = new Intl.DisplayNames([intlLocale(l)], { type: "region" });
   const lang = new Intl.DisplayNames([intlLocale(l)], { type: "language" });
@@ -84,6 +87,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
       data={data}
       percent={percent}
       paid={ent.can("profile", "edit")}
+      checkCut={!ent.paid && ondaB.on && ondaB.settings.ondaBMoments.includes("cvcheck") ? { n: 3, text: ONDA_B_APP[l].moments.cvcheck, cta: ONDA_B_APP[l].moments.cta, href: appPath(l, "/billing") } : null}
       name={account.name ?? ""}
       email={account.email}
       roles={roles}

@@ -19,7 +19,7 @@
 5. [Componentes](#componentes)
    - [Ações: Button](#button)
    - [Cabeçalho de página: PageHeader, BackLink](#page-header)
-   - [Estrutura: Section, List, Panel, Row, RowIcon, RowControl, StatStrip, Chip, EligibilityIcon, FitScore, MatchLevel, CountFilters, StatusDot, RowGroup](#estrutura)
+   - [Estrutura: Section, List, Panel, Row, RowIcon, RowControl, StatStrip, Chip, EligibilityIcon, FitScore, MatchLevel, PriceTag, CountFilters, StatusDot, RowGroup](#estrutura)
    - [Controlos: Segmented, PageTabs, Field, Input, Textarea, Select, Combobox, Checkbox, Switch, FileDrop, ChoiceList](#controlos)
    - [Camadas: Sheet, Dialog, AlertDialog, Menu, CommandDialog, Toast](#camadas)
    - [Vazios e carregamento: EmptyState, Illustration, Skeleton, RowSkeleton, LoadingStatus](#vazios)
@@ -487,6 +487,12 @@ import { List } from "@/components/app/v2/ui/list";
 - **O que é:** o match de uma vaga no plano Grátis, em palavras (forte / bom / fraco), pílula de 24 px, 12/650. Mesmas cores das faixas do `FitScore` (`matchLevel` em `src/lib/app/onda-a.ts`: forte ≥ 85, bom 70–84, fraco abaixo). Nunca mostra um número.
 - **Cadeado honesto:** com `locked` aparece um cadeado de 12 px e o leitor de ecrã lê também `lockedLabel` (o que o Pro acrescenta). Nunca um % desfocado ou inventado: o número nem sai do servidor (`teaserRows`).
 - **Quando usar:** na linha e no painel de uma vaga compatível no Grátis com o switch `onda_a` ligado, e no passo 3 do wizard de 3 passos. **Quando não usar:** no Pro/trial (é o `FitScore`), em vagas que não são compatíveis.
+
+#### PriceTag · `v2/ui/price-tag.tsx` · Onda B (13/12)
+`<PriceTag was="29 €" wasLabel="Antes 29 €" price="19 €" unit="/ mês" save="−34%" />`
+- **O que é:** um preço com o antigo riscado antes dele, em todos os pontos de venda (pedido do Pedro). O riscado é um `<s>` real com texto para o leitor de ecrã (`wasLabel`), por isso o desconto não depende só do visual. `save` junta um selo verde pequeno. Tamanhos `sm` / `md` / `lg`.
+- **Regras:** os valores vêm de `src/lib/pro/onda-b.ts` (`ONDA_B_PRICE`, `ONDA_B_WAS`). O passe de 7 dias não tem preço antigo: mostra-se sem `was` ("sem renovação" na nota). Com `onda_b_anchor=off` o `was` vem `null` e nada aparece riscado.
+- **Quando usar:** Plano, linhas de planos, momentos de venda, registo. **Quando não usar:** valores que não são preço de venda (faturas, €/hora).
 
 #### VisaTag · `v2/ui/visa-tag.tsx` · APP-553
 `<VisaTag state="sponsors" text="Visto · patrocina" label="Visto: Precisas de visto · patrocina (Estados Unidos)" />`

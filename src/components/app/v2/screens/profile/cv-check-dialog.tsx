@@ -36,6 +36,7 @@ export function CvCheckDialog({
   hasProfileCv,
   onLeft,
   returnFocus,
+  cut = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -46,6 +47,8 @@ export function CvCheckDialog({
   onLeft: (left: number | "unlimited") => void;
   /** Where focus goes on close when the dialog was opened by `?check=1` (no opener on the page): the CV check row. */
   returnFocus?: () => HTMLElement | null;
+  /** Onda B "cvcheck" moment (free plan): the first `n` problems, then "N more problems · Fix them all with Pro". */
+  cut?: CheckCut | null;
 }) {
   const opener = React.useRef<HTMLElement | null>(null);
   const router = useRouter();
@@ -131,7 +134,7 @@ export function CvCheckDialog({
             </div>
           </div>
         ) : res ? (
-          <CheckResultView res={res} k={k} />
+          <CheckResultView res={res} k={k} cut={cut} />
         ) : (
           <form id="pf-cvcheck" onSubmit={submit} className="grid gap-4" noValidate>
             <FileDrop
@@ -192,7 +195,11 @@ export function CvCheckDialog({
 }
 
 /** Score, categories and what to fix first. No frames inside the dialog: one list separated by hairlines. */
-export function CheckResultView({ res, k }: { res: Ok; k: K }) {
+export type CheckCut = { n: number; text: string; cta: string; href: string };
+
+export function CheckResultView({ res, k, cut = null }: { res: Ok; k: K; cut?: CheckCut | null }) {
+  const shown = cut && res.findings.length > cut.n ? res.findings.slice(0, cut.n) : res.findings;
+  const more = res.findings.length - shown.length;
   return (
     <div className="grid gap-5">
       <div className="flex items-center gap-4">
@@ -220,7 +227,7 @@ export function CheckResultView({ res, k }: { res: Ok; k: K }) {
           <p className="v2-meta">{k.none}</p>
         ) : (
           <ol className="grid">
-            {res.findings.map((f, i) => (
+            {shown.map((f, i) => (
               <li key={f.id} className={i ? "grid gap-1 border-t border-[var(--v2-border)] py-3" : "grid gap-1 pb-3"}>
                 <p className="v2-label flex items-start gap-2">
                   <Chip tone={TONE[f.severity]} size="sm">
@@ -241,6 +248,14 @@ export function CheckResultView({ res, k }: { res: Ok; k: K }) {
               </li>
             ))}
           </ol>
+        )}
+        {cut && more > 0 && (
+          <p className="v2-meta mt-1" data-onda-b-moment="cvcheck">
+            {cut.text.replace("{n}", String(more))}{" "}
+            <Button variant="link" size="sm" asChild>
+              <a href={cut.href}>{cut.cta}</a>
+            </Button>
+          </p>
         )}
       </section>
     </div>

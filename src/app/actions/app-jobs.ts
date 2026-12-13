@@ -1,5 +1,7 @@
 "use server";
 
+import { ondaBFor } from "@/lib/pro/onda-b-server";
+import { openJobDetail } from "@/lib/app/job-details-week";
 import { jobPrepState } from "./app-job-prep";
 import { loadApplyData, type ApplyData } from "@/lib/app/apply-data";
 
@@ -42,6 +44,12 @@ export type JobPanelData = {
   apply?: ApplyData;
   /** APP-553: the visa state of a Worldwide role opened by link (rows in the list carry their own). */
   visa?: SojiJob["visa"];
+  /**
+   * Onda B (free plan): the week's job details. `limited` = this job was not opened because the week's limit is reached;
+   * the panel then shows only the apply link (applying stays free) and the limit. `week` = the counter after this open.
+   */
+  limited?: { applyHref: string | null; used: number; limit: number };
+  week?: { used: number; limit: number; left: number };
 };
 
 export async function jobPanelData(locale: string, slug: string, opts: { prep: boolean }): Promise<JobPanelData> {
@@ -49,6 +57,16 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
   if (!account || typeof slug !== "string" || slug.length > 200) return { detail: null, closed: null, missing: true, prep: undefined };
   const view = await loadJobPanel(slug, appLocale(locale), { early: ent.paid });
   const detail = "detail" in view ? view.detail : null;
+  // Onda B: a free account opens a limited number of different jobs a week (the same job again is free).
+  let week: JobPanelData["week"];
+  if (detail && !ent.paid) {
+    const b = await ondaBFor(account);
+    if (b.on) {
+      const gate = await openJobDetail(account.id, slug, b.settings.freeJobDetailsWeek);
+      if (!gate.allowed) return { detail: null, closed: null, missing: false, prep: undefined, limited: { applyHref: detail.applyHref ?? null, used: gate.used, limit: gate.limit } };
+      week = { used: gate.used, limit: gate.limit, left: gate.left };
+    }
+  }
   const [prep, profile, apply] = await Promise.all([
     detail && opts.prep ? jobPrepState(slug) : Promise.resolve(undefined),
     detail
@@ -63,7 +81,7 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
   ]);
   const visa = detail && parseJobRef(slug)?.source === "world" ? await worldVisaForAccount(account.id, slug).catch(() => null) : undefined;
   const h = detail && profile ? hintTexts(detail, profile, appLocale(locale)) : { texts: [] as string[], level: undefined };
-  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level, apply, visa };
+  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level, apply, visa, ...(week ? { week } : {}) };
 }
 
 /**

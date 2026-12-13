@@ -7,7 +7,7 @@ import { founderRestoreReasons, afterAuditedWrite, recordAppAdminAudit } from "@
 import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
 import { revalidatePublicSite } from "@/lib/revalidate";
-import { setAppSetting, parseEuros, parseAiExecutor, parseSoftFlagsMode, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, APP_PUBLIC_LAUNCH_KEY, SUPPORT_PILOT_INTAKE_KEY, expirePublicLaunchCache, launchSwitchAuditField, type AppSettingKey } from "@/lib/app/settings";
+import { setAppSetting, parseEuros, parseAiExecutor, parseSoftFlagsMode, parseUiV2Mode, parseUiV2Preview, parseSince, parseDetailsWeek, ONDA_B_MOMENTS, APP_ADMISSIONS_KEY, APP_PUBLIC_LAUNCH_KEY, SUPPORT_PILOT_INTAKE_KEY, expirePublicLaunchCache, launchSwitchAuditField, type AppSettingKey } from "@/lib/app/settings";
 
 export async function saveAppSettings(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");
@@ -64,6 +64,25 @@ export async function saveAppSettings(fd: FormData) {
     // Onda A (2026-12-13): 3-step wizard + free match level + free weekly alerts (off by default) and its preview list.
     if (fd.has("ondaA")) await setAppSetting("onda_a", parseUiV2Mode(String(fd.get("ondaA"))), tx);
     if (fd.has("ondaAPreview")) await setAppSetting("onda_a_preview", parseUiV2Preview(String(fd.get("ondaAPreview"))).join(","), tx);
+    // Onda B (2026-12-13): new prices, no free week for new accounts, weekly job-detail limit, sale moments (off by default).
+    if (fd.has("ondaB")) {
+      const mode = parseUiV2Mode(String(fd.get("ondaB")));
+      await setAppSetting("onda_b", mode, tx);
+      // The cut-off for "new accounts" is the first time Onda B leaves "off"; it is never moved after that (only by hand).
+      const since = await tx.appSetting.findUnique({ where: { key: "onda_b_since" } });
+      if (mode !== "off" && !parseSince(since?.value)) await setAppSetting("onda_b_since", new Date().toISOString(), tx);
+    }
+    if (fd.has("ondaBPreview")) await setAppSetting("onda_b_preview", parseUiV2Preview(String(fd.get("ondaBPreview"))).join(","), tx);
+    if (fd.has("ondaBSince")) {
+      const raw = String(fd.get("ondaBSince")).trim();
+      const d = parseSince(raw);
+      if (d || raw === "") await setAppSetting("onda_b_since", d ? d.toISOString() : "", tx);
+    }
+    if (fd.has("ondaBForm")) {
+      await setAppSetting("onda_b_anchor", fd.get("ondaBAnchor") === "on" ? "on" : "off", tx);
+      await setAppSetting("onda_b_moments", ONDA_B_MOMENTS.filter((m) => fd.get(`ondaBMoment_${m}`) === "on").join(","), tx);
+    }
+    if (fd.has("freeJobDetailsWeek")) await setAppSetting("free_job_details_week", String(parseDetailsWeek(String(fd.get("freeJobDetailsWeek")))), tx);
     await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "APP_SETTINGS_UPDATE" });
     // QA 2026-12-07: one extra row per launch switch that moved, with its old and new value (the row above keeps its format).
     for (const c of changes) {

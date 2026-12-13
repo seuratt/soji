@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { ondaBFor, trialOfferedFor } from "@/lib/pro/onda-b-server";
+import { ONDA_B_APP, withPrices } from "@/lib/pro/onda-b-copy";
 import { localizedPath } from "@/lib/seo";
 import { headers } from "next/headers";
 import { safeNext } from "@/lib/app/auth-helpers";
@@ -28,6 +30,15 @@ import { invitesModeNow } from "@/lib/app/invites/service";
 const daysUntil = (end: Date | null) => (end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86_400_000)) : null);
 
 /** Signed-in area with the sidebar (APP-021). Signed out → the app sign-in page. */
+/** Onda B: an account without the free week sees "SOJI Pro from 6,90 €" in the side note, not "7 days of Pro for free". */
+async function freeNoteOndaB(account: Parameters<typeof ondaBFor>[0], loc: string) {
+  const locale = loc === "pt" || loc === "es" ? loc : "en";
+  const b = await ondaBFor(account);
+  if (!b.on || (await trialOfferedFor(account))) return {};
+  const lock = ONDA_B_APP[locale].lock;
+  return { title: withPrices(lock.title, locale, b.settings.ondaBAnchor), link: lock.cta };
+}
+
 export default async function ShellLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const { account, ent } = await currentAccess();
@@ -71,7 +82,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
     : ent.readOnly
       ? { kind: "readOnly", href: billing }
       // While the set-up banner shows on Today (onboarding not done), the sidebar does not repeat the trial invite (§7).
-      : { kind: "free", href: billing, hidden: (account.onboardingStep ?? 0) < 5 };
+      : { kind: "free", href: billing, hidden: (account.onboardingStep ?? 0) < 5, ...(await freeNoteOndaB(account, locale)) };
   return (
     <AppShellV2
       locale={locale}
@@ -84,7 +95,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
         ent.paid
           ? null
           : {
-              trialAvailable: !account.trialUsedAt,
+              trialAvailable: !account.trialUsedAt && (await trialOfferedFor(account)),
               billingHref: billing,
               t: JOBS_COPY[lc].v2.panel.trial,
               errors: BILLING_COPY[lc].errors,

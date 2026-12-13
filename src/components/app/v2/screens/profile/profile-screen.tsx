@@ -19,7 +19,7 @@ import { CVCHECK_COPY } from "@/lib/app/copy-cvcheck";
 import { PROFILE_V2_COPY } from "@/lib/app/copy-profile-v2";
 import { EDITOR_SECTIONS, nextProfileStep, type EditorSection, type ProfileData } from "@/lib/app/profile-v2";
 import { ProfileEditorSheet } from "./profile-editor-sheet";
-import { CvCheckDialog } from "./cv-check-dialog";
+import { CvCheckDialog, type CheckCut } from "./cv-check-dialog";
 import { ImportCvDialog } from "./import-cv-dialog";
 import { CvList, type CvListProps } from "./cv-list";
 import { cvCopyFor } from "@/lib/app/copy-cv";
@@ -29,6 +29,8 @@ export type ProfileScreenProps = {
   percent: number;
   /** `profile:edit` (paid plans): the full profile; otherwise preferences and eligibility basics (server rule). */
   paid: boolean;
+  /** Onda B "cvcheck" moment on the free plan (null = every problem shown). */
+  checkCut?: CheckCut | null;
   name: string;
   email: string;
   roles: { slug: string; label: string }[];
@@ -237,7 +239,7 @@ export function ProfileScreen(p: ProfileScreenProps) {
         countries={p.countries}
         languages={p.languages}
       />
-      <CvCheckDialog open={checkOpen} onOpenChange={setCheckOpen} c={c} k={k} left={left} hasProfileCv={p.hasProfileCv} onLeft={setLeft} returnFocus={checkTrigger} />
+      <CvCheckDialog open={checkOpen} onOpenChange={setCheckOpen} c={c} k={k} left={left} hasProfileCv={p.hasProfileCv} onLeft={setLeft} returnFocus={checkTrigger} cut={p.checkCut ?? null} />
       <ImportCvDialog open={importOpen} onOpenChange={setImportOpen} c={c} pc={pc} paid={p.paid} />
     </>
   );

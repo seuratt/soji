@@ -56,6 +56,7 @@ import { SHELL_V3_COPY } from "@/lib/app/copy-shell-v3";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { Lock } from "lucide-react";
+import { ActivityProvider, AiRing, Dock, TabStrip, useShellActivity } from "./shell-v3-extras";
 
 /**
  * v2 shell (PLANO_REDESIGN_UX_UI.md §5.1, APP-511). Docs: docs/design-system/SOJI_APP_UI.md §5 "Shell".
@@ -196,6 +197,7 @@ export function AppShellV2(props: AppShellV2Props) {
   );
   return (
     <V3Provider on={props.v3 === true}>
+      <ActivityProvider on={props.v3 === true}>
       <UpgradeProvider config={props.upgrade ?? null}>
         <CaptureProvider labels={c.capture}>
           {/* v3 (Pedro, 2026-12-13): no first-visit tips. Without a provider, useTip never opens one. */}
@@ -206,6 +208,7 @@ export function AppShellV2(props: AppShellV2Props) {
           )}
         </CaptureProvider>
       </UpgradeProvider>
+      </ActivityProvider>
     </V3Provider>
   );
 }
@@ -284,6 +287,8 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
   const titlePath = navPending?.intent === "page" ? navPending.target.pathname : pathname;
   const title = shellTitle({ destinationLabel: active ? label(active) : null, atDestinationRoot: !!root && titlePath.replace(/\/$/, "") === root.replace(/\/$/, ""), pageTitle: navPending?.intent === "page" ? null : pageTitle });
   const meProps = { c, base, user, hidden, signOut, planLabel };
+  const sp = useSearchParams();
+  const search = sp?.toString() ?? "";
 
   return (
     <PageTitleProvider value={titleCtx}>
@@ -379,6 +384,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
               <PanelLeft aria-hidden="true" />
             </Button>
             <span className="v2-top-title">{title}</span>
+            {v3 && <TabStrip locale={locale} base={base} href={`${pathname}${search ? `?${search}` : ""}`} title={title} />}
             <Tip open={cmdkTip.open} onClose={cmdkTip.close} onShow={cmdkTip.announce} text={tipsCopy.tips.cmdk.replace("{key}", cmdkTip.open ? cmdkLabel() : "⌘K")} closeLabel={tipsCopy.close} side="bottom" align="start">
               <button type="button" className="v2-search" onClick={() => window.dispatchEvent(new Event("soji:palette"))}>
                 <Search aria-hidden="true" />
@@ -401,6 +407,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
             </div>
             <NavPendingOverlay pending={navPending} base={base} label={c.top.loading} />
           </main>
+          {v3 && <Dock locale={locale} base={base} jobsNew={jobsNew} />}
         </div>
       </div>
 
@@ -635,6 +642,9 @@ function RailV3({ locale, base, pathname, active, collapsed, jobsNew, applicatio
     },
   });
   const atProgress = game && pathname.replace(/\/$/, "") === `${base}/progress`;
+  const act = useShellActivity();
+  // AI rings: preparations work for Vagas, CV with AI for Perfil.
+  const working: Partial<Record<DestinationKey, boolean>> = { jobs: (act?.prep.running ?? 0) > 0, profile: (act?.cv.running ?? 0) > 0 };
   return (
     <aside className="v2-side v3-side" aria-label={c.nav.label}>
       <div className="v3-rail">
@@ -654,6 +664,8 @@ function RailV3({ locale, base, pathname, active, collapsed, jobsNew, applicatio
               <SideTip key={d.key} label={c.nav[d.key]} show>
                 <Link href={d.href} className="v3-rail-item" aria-current={active === d.key && !(d.key === "today" && atProgress) ? "page" : undefined} aria-label={c.nav[d.key]}>
                   <Icon aria-hidden="true" />
+                  <AiRing running={!!working[d.key]} />
+                  {working[d.key] && <span className="sr-only">{v.dock.working}</span>}
                   {d.key === "jobs" && jobsNew > 0 && (
                     <span className="v3-rail-badge num">
                       <span aria-hidden="true">{jobsNew > 9 ? "9+" : jobsNew}</span>

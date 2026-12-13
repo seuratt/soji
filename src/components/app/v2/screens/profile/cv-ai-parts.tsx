@@ -191,6 +191,8 @@ export function CreateCvSheet({
     start(async () => {
       // R4-M1 · the version of the text the dialog showed (or the one ticked before), never a bare true.
       const r = await createCvWithAi(draftAnswers(draft, ui), { consentVersion: withConsent ? (consentVersion ?? null) : shownConsent.version }).catch(() => null);
+      // v3 dock and rings: look at the AI queue now, not at the next poll.
+      if (r && "ok" in r && r.ok) window.dispatchEvent(new Event("soji:ai-started"));
       if (r?.ok) {
         writeDraft(key, null);
         toast.success(k.queued);
@@ -408,6 +410,8 @@ export function CvAiReview({ v, ui, c, cost, usable, paused, canEdit, consented,
   const regen = () =>
     start(async () => {
       const r = await requestCvAi(v.id, "REVIEW", null, { answers: filled, consentVersion: shownConsent.version }).catch(() => null);
+      // v3 dock and rings: look at the AI queue now, not at the next poll.
+      if (r && "ok" in r && r.ok) window.dispatchEvent(new Event("soji:ai-started"));
       if (r?.ok) {
         setAsking(false);
         toast.success(ui.states.queued);

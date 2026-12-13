@@ -322,6 +322,8 @@ function ChooseStep(
     start(async () => {
       const versionId = kind === "MESSAGE" ? (picked?.id ?? null) : version || null;
       const r = await prepareForJob({ jobRef: p.job.slug, versionId, note, consentVersion: shownConsent.version, kind, language }).catch(() => null);
+      // v3 dock and rings: look at the AI queue now, not at the next poll.
+      if (r && "ok" in r && r.ok) window.dispatchEvent(new Event("soji:ai-started"));
       if (r?.ok) p.onRequested();
       else {
         if (r && !r.ok && r.error === "consent") p.onConsentStale?.();

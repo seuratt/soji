@@ -201,6 +201,8 @@ export function PrepCvReview({
   const regenerate = () =>
     start(async () => {
       const r = await prepareForJob({ jobRef, consentVersion: shownConsent.version, regenerateFrom: prep.id }).catch(() => null);
+      // v3 dock and rings: look at the AI queue now, not at the next poll.
+      if (r && "ok" in r && r.ok) window.dispatchEvent(new Event("soji:ai-started"));
       if (r?.ok) onRegenerated();
       else {
         if (r && !r.ok && r.error === "consent") onConsentStale?.();
@@ -392,6 +394,8 @@ export function LetterBlock({
   const ask = () =>
     start(async () => {
       const r = await prepareForJob({ jobRef, versionId, consentVersion: shownConsent.version, kind: "LETTER", language }).catch(() => null);
+      // v3 dock and rings: look at the AI queue now, not at the next poll.
+      if (r && "ok" in r && r.ok) window.dispatchEvent(new Event("soji:ai-started"));
       if (r?.ok) {
         setAsking(false);
         onRequested();

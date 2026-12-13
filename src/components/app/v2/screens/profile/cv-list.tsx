@@ -241,6 +241,8 @@ export function CvList(props: CvListProps) {
   const askAi = (id: string, kind: "REVIEW" | "LANGUAGE", target?: string, consent = false) =>
     start(async () => {
       const r = await requestCvAi(id, kind, target ?? null, { consentVersion: consent ? (p.ai.consentVersion ?? null) : null }).catch(() => null);
+      // v3 dock and rings: look at the AI queue now, not at the next poll.
+      if (r && "ok" in r && r.ok) window.dispatchEvent(new Event("soji:ai-started"));
       if (!r) return void toast.error(c.ai.errors.rate_limited);
       if (r.ok) {
         toast.success(c.ai.pending);

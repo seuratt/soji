@@ -11,9 +11,9 @@ import type { MatchLevel as Level } from "@/lib/app/onda-a";
  */
 export function MatchLevel({ level, text, label, locked, lockedLabel, className }: { level: Level; text: string; label: string; locked?: boolean; lockedLabel?: string; className?: string }) {
   return (
-    <span className={cn("v2-level", `v2-level--${level}`, className)} data-slot="v2-match-level" data-level={level} title={locked ? lockedLabel : undefined}>
+    <span className={cn("v2-mlevel", `v2-mlevel--${level}`, className)} data-slot="v2-match-level" data-level={level} title={locked ? lockedLabel : undefined}>
       <span aria-hidden>{text}</span>
-      {locked ? <Lock aria-hidden className="v2-level-lock" /> : null}
+      {locked ? <Lock aria-hidden className="v2-mlevel-lock" /> : null}
       <span className="sr-only">{locked && lockedLabel ? `${label}. ${lockedLabel}` : label}</span>
     </span>
   );

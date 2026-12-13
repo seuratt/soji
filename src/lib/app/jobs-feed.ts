@@ -159,6 +159,10 @@ export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
   visa?: VisaStatus | null;
   /** The row tag's words, computed on the server (visa-text.ts; country names differ between Node and browser ICU). */
   visaText?: { text: string; short: string; label: string };
+  /** Onda A · free plan: the match level of a fit (forte / bom / fraco); the score itself never leaves the server. */
+  level?: "strong" | "good" | "weak" | null;
+  /** Onda A · free plan: the fit's place in the paid "Para ti" order (0 = best). */
+  teaserRank?: number;
 };
 
 /** How many Tech & Startups roles the App list carries: the newest for the free plan, the best fits for paid plans. */

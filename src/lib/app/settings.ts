@@ -19,8 +19,8 @@ export const APP_ADMISSIONS_KEY = "app_admissions_open";
  */
 export const APP_PUBLIC_LAUNCH_KEY = "app_public_launch";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -77,6 +77,13 @@ export type AppSettings = {
    */
   gamification: UiV2Mode;
   gamificationPreview: string[];
+  /**
+   * Onda A (sales plan 2026-12-13): the 3-step wizard, the free match level (forte/bom/fraco) with the exact % locked behind
+   * Pro, the full CV import and weekly job alerts on the free plan. Same modes as `gamification`: off (default, the App is
+   * exactly as before), preview (only the e-mails in `ondaAPreview`), on (everyone).
+   */
+  ondaA: UiV2Mode;
+  ondaAPreview: string[];
   /** APP-554 · the full-week chest grants 1 extra AI preparation. Off by default (billing and AI are not live). */
   gamificationChestReward: boolean;
   /** APP-554 phase 2 · anonymous comparison (k ≥ 20). Off by default: Pedro reviews the privacy text first. */
@@ -173,6 +180,8 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     uiV2Preview: parseUiV2Preview(get("app_v2_preview")),
     gamification: parseUiV2Mode(get("gamification")),
     gamificationPreview: parseUiV2Preview(get("gamification_preview")),
+    ondaA: parseUiV2Mode(get("onda_a")),
+    ondaAPreview: parseUiV2Preview(get("onda_a_preview")),
     gamificationChestReward: get("gamification_chest_reward") === "true",
     gamificationPeers: get("gamification_peers") === "true",
     appInvites: get("app_invites") === "true",

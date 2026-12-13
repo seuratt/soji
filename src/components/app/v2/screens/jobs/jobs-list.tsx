@@ -9,7 +9,7 @@ import { useDelayedFlag } from "@/components/app/v2/hooks/use-delayed-flag";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 import { COMPARE_MAX } from "@/lib/app/jobs-compare";
-import { JobRow } from "./job-row";
+import { JobRow, type JobRowLevels } from "./job-row";
 import { useFlip } from "@/components/app/v2/hooks/use-flip";
 import { useSkeletonSwap } from "@/components/app/v2/hooks/use-skeleton-swap";
 import { useTipProps } from "@/components/app/v2/hooks/tips";
@@ -55,6 +55,8 @@ export type JobsListProps = {
   /** Rows come sorted by fit (paid plan with a profile) or newest first; only changes the caption. */
   byFit: boolean;
   locked: boolean;
+  /** Onda A · free plan: the level words for fits (see JobRow). */
+  levels?: JobRowLevels;
   selectable: boolean;
   selected: ReadonlySet<string>;
   onSelectedChange: (slug: string, selected: boolean) => void;
@@ -82,7 +84,7 @@ export type JobsListProps = {
  * Jobs list v2 (APP-515): caption, one `List` of `JobRow` entering with `.v2-stagger`, "Mostrar mais" by pages of 30,
  * empty state per view (illustration `jobs-saved`) and loading skeleton (6 rows, only after 300 ms).
  */
-export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", emptyPending = false, onClearSelection, captionNote, total, totalAtLeast }: JobsListProps) {
+export function JobsList({ jobs, c, locale, now, byFit, locked, levels, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", emptyPending = false, onClearSelection, captionNote, total, totalAtLeast }: JobsListProps) {
   const [limit, setLimit] = React.useState(JOBS_PAGE);
   const showSkeleton = useDelayedFlag(loading);
   const fromSkeleton = useSkeletonSwap(showSkeleton); // motion M8
@@ -165,6 +167,7 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
             locale={locale}
             now={now}
             locked={locked}
+            levels={levels}
             selectable={selectable}
             selected={selected.has(j.slug)}
             selectDisabled={full}

@@ -58,6 +58,8 @@ export type JobsClientProps = {
   worldBusy?: boolean;
   /** Funnel wave 0 (F1.1): the job the account signed up from while its profile is still empty (the panel for it asks 2 questions + the CV). */
   entrySlug?: string | null;
+  /** Onda A (free plan, switch on): levels + "Para ti", the match offer after applying, the weekly alert offer. */
+  onda?: { teaser: boolean; matchHref: string | null; alert: "WEEKLY" | "OFF" | null } | null;
   /** 02/12: the scored Worldwide rows (fits first): how many there are, and where the next page starts (null = all sent). */
   worldScored?: { total: number; fits: number; next: WorldFitCursor | null };
 };
@@ -85,7 +87,7 @@ function unpackRow(j: SojiJob): SojiJob {
   };
 }
 
-export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false, worldScored, entrySlug = null }: JobsClientProps) {
+export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false, worldScored, entrySlug = null, onda = null }: JobsClientProps) {
   // 02/12: facets come without their defaults; restored once here, so every filter reads full facets.
   const jobs = React.useMemo(() => packedJobs.map(unpackRow), [packedJobs]);
   const router = useRouter();
@@ -381,6 +383,7 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
         locale={locale}
         now={now}
         scored={scored}
+        teaser={!!onda?.teaser}
         hasProfile={hasProfile}
         prepared={prepared}
         alerts={freq ? { value: freq, onChange: changeAlert } : undefined}
@@ -419,6 +422,7 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
         onStatus={onStatus}
         wizardHref={wizardHref}
         entrySlug={entrySlug}
+        onda={onda ? { matchHref: onda.matchHref, alert: onda.alert } : null}
         residenceHint={residence && !(visaRights ?? []).includes(residence) ? { country: residence, href: profileWhereHref } : undefined}
       />
     </>

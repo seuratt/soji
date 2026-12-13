@@ -8,6 +8,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { PROFILE_LIMITS as L } from "@/lib/app/profile-limits";
 import { currentAccess } from "@/lib/app/entitlements-server";
+import { ondaAFor } from "@/lib/app/onda-a-server";
+import { PASTE_MAX, PASTE_MIN } from "@/lib/app/onda-a";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { extractFile, ExtractError } from "@/lib/cv/extract";
 import { parseCvStructure } from "@/lib/cv/structure";
@@ -89,11 +91,20 @@ export type SaveOpts = { quiet?: boolean };
 export async function saveProfileSection(section: ProfileSection, payload: unknown, opts: SaveOpts = {}): Promise<ProfileResult> {
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
+  return saveSectionFor(account, ent.can("profile", "edit"), section, payload, opts);
+}
+
+type Account = NonNullable<Awaited<ReturnType<typeof currentAccess>>["account"]>;
+
+/**
+ * The save itself. `paid` = may write the full professional profile: a paid plan, or (Onda A, decided on the server only)
+ * a free account saving what its own CV brought.
+ */
+async function saveSectionFor(account: Account, paid: boolean, section: ProfileSection, payload: unknown, opts: SaveOpts): Promise<ProfileResult> {
   const schema = SECTIONS[section];
   if (!schema) return { ok: false, error: "invalid" };
   const parsed = schema.safeParse(payload);
   if (!parsed.success) return { ok: false, error: "invalid", fields: [...new Set(parsed.error.issues.map((i) => i.path.join(".")))] };
-  const paid = ent.can("profile", "edit");
   // Basics (country, languages) and what the person looks for (onboarding step 3, UX O1) are open to everyone;
   // every other section needs a paid plan.
   if (section !== "eligibility" && section !== "preferences" && !paid) return { ok: false, error: "forbidden" };
@@ -178,11 +189,31 @@ export async function readCvForProfile(fd: FormData): Promise<{ ok: true; draft:
   }
 }
 
+/**
+ * Onda A · "Cola o teu LinkedIn ou escreve sobre ti": the same local CV reader on pasted text (Pedro 2026-12-13: no AI).
+ * Nothing is saved; the draft is confirmed like an uploaded CV's.
+ */
+export async function readCvText(text: string): Promise<{ ok: true; draft: ProfileDraft } | Exclude<ProfileResult, { ok: true }>> {
+  const { account } = await currentAccess();
+  if (!account) return { ok: false, error: "signed_out" };
+  if (!importLimit.check(account.id).ok) return { ok: false, error: "rate_limited" };
+  const t = typeof text === "string" ? text.replace(/\r\n?/g, "\n").trim() : "";
+  if (t.length < PASTE_MIN || t.length > PASTE_MAX) return { ok: false, error: "invalid" };
+  try {
+    return { ok: true, draft: structureToDraft(parseCvStructure(t)) };
+  } catch {
+    return { ok: false, error: "file_unreadable" };
+  }
+}
+
 /** Saves a confirmed draft. Paid plans: everything (replaces experience/education/skills). Free plan: languages only (basics). */
 export async function applyProfileDraft(draft: ProfileDraft, opts: SaveOpts = {}): Promise<ProfileResult> {
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
-  const paid = ent.can("profile", "edit");
+  // Onda A (Pedro 2026-12-13): with the switch on, the free plan saves the whole CV too (the match needs it); editing the
+  // full profile by hand stays Pro.
+  const paid = ent.can("profile", "edit") || (await ondaAFor(account));
+  const saveProfileSection = (section: ProfileSection, payload: unknown, o: SaveOpts) => saveSectionFor(account, paid, section, payload, o);
   const langs = languagesSchema.safeParse(uniqueLanguages(draft.languages));
   if (!langs.success) return { ok: false, error: "invalid" };
   const existing = await appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { country: true, headline: true, summary: true, languages: true, links: true } });

@@ -55,7 +55,7 @@ const shortDay = (d: Date, l: AppLocale, timeZone: string) => {
  * and their history, finance this month and the goal, works, profile completeness, reminders, AI preparations, the
  * weekly picks and the jobs feed. Every text is built here, in the account's locale and time zone.
  */
-export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now = new Date(), opts: { game?: GameData | null } = {}): Promise<TodayData> {
+export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now = new Date(), opts: { game?: GameData | null; /** Onda A: the 3-step wizard (the set-up counts 3 steps). */ quick?: boolean } = {}): Promise<TodayData> {
   const c = HOME_COPY[l].v2;
   const tz = account.timezone;
   const today = todayIn(tz, now);
@@ -93,8 +93,9 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   ]);
   // Steps of the adaptive wizard this person sees (they depend on the answers) and how many are done (APP-546).
   const steps = stepsDone(storedProgress(account), { goals: goalsOf(answers), workTypes: asWorkTypes(answers?.workTypes) });
-  const wizardDone = steps.done;
-  const WIZARD_TOTAL = Math.max(1, steps.total);
+  // Onda A: the set-up is the 3-step wizard (CV → essentials → match); "Passo 1 de 18" scared people off before any value.
+  const wizardDone = opts.quick ? 0 : steps.done;
+  const WIZARD_TOTAL = opts.quick ? 3 : Math.max(1, steps.total);
 
   // Replies, as in v1 (older imports can lack event history; their recorded status still counts).
   const historyIds = apps.filter((a) => !REPLY_STAGES.includes(a.status)).map((a) => a.id);

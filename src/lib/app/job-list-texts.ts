@@ -40,7 +40,7 @@ export function withListTexts(jobs: SojiJob[], l: AppLocale, scored: boolean): S
 }
 
 /** Keys the row reads as `== null` / falsy anyway: sent only when set (02/12, payload). */
-const OPTIONAL = ["earlyUntil", "status", "reason", "salaryText", "fitParts", "scoreCap", "missingLangs", "notFit", "notFitText", "why", "fitText", "visaText", "typeRank", "avoided", "payLow", "levelGap", "sizeFit", "employmentTypes", "techId", "worldId", "visa", "fit", "elig", "score"] as const;
+const OPTIONAL = ["earlyUntil", "status", "reason", "salaryText", "fitParts", "scoreCap", "missingLangs", "notFit", "notFitText", "why", "fitText", "visaText", "typeRank", "avoided", "payLow", "levelGap", "sizeFit", "employmentTypes", "techId", "worldId", "visa", "fit", "elig", "score", "level", "teaserRank"] as const;
 function lighten(j: SojiJob): SojiJob {
   const out = { ...j } as Record<string, unknown>;
   for (const k of OPTIONAL) {

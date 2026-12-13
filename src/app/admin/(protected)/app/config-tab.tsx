@@ -134,6 +134,17 @@ export async function ConfigTab({ params }: { params: Record<string, string | st
               <Label htmlFor="gamificationPreview" className="mt-2">Gamification preview e-mails (comma separated)</Label>
               <Input id="gamificationPreview" name="gamificationPreview" defaultValue={settings.gamificationPreview.join(", ")} placeholder="you@example.com" />
             </Field>
+            <Field>
+              <Label htmlFor="ondaA">Onda A: 3-step wizard, free match level, free weekly alerts (onda_a)</Label>
+              <select id="ondaA" name="ondaA" defaultValue={settings.ondaA} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
+                <option value="off">Off: the App looks as before</option>
+                <option value="preview">Preview: only the e-mails below</option>
+                <option value="on">On: everyone</option>
+              </select>
+              <span className="text-sm text-muted-foreground">On: new accounts get the 3-step wizard (CV or pasted text → country, role, workplace → top 10 matches); the free plan sees the match level (strong/good/weak) and &quot;Para ti&quot;, the exact %, why and what is missing stay Pro; the CV import saves the whole CV on the free plan; free accounts may turn on weekly job alerts; the job panel offers the match after applying. The old wizard stays under &quot;Melhora o teu match&quot;.</span>
+              <Label htmlFor="ondaAPreview" className="mt-2">Onda A preview e-mails (comma separated)</Label>
+              <Input id="ondaAPreview" name="ondaAPreview" defaultValue={settings.ondaAPreview.join(", ")} placeholder="you@example.com" />
+            </Field>
             <Toggle name="gamificationChestReward" title="Full-week chest: 1 extra AI preparation" checked={settings.gamificationChestReward}>At most once a week, paid plans only, logged. Leave off until billing and AI preparations are live.</Toggle>
             <Toggle name="gamificationPeers" title="Anonymous comparison (k ≥ 20)" checked={settings.gamificationPeers}>&quot;People with a profile like yours…&quot; on Progresso. Review the privacy text (legal draft §B) before turning it on.</Toggle>
             <div className="grid gap-1 py-3 text-sm">

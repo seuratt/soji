@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
 import { useSearchParams } from "next/navigation";
 import { BellRing, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
@@ -52,6 +53,8 @@ export type JobsScreenProps = {
   now: string;
   /** Paid plan (Pro or trial): eligibility, order by fit, compare, Para ti, Preparadas. */
   scored: boolean;
+  /** Onda A · free plan with match levels: "Para ti" by level, the level on each fit's row (the % stays Pro). */
+  teaser?: boolean;
   hasProfile: boolean;
   /** Job slug → AI preparation state (paid plans), for the Preparadas view. */
   prepared?: Record<string, string>;
@@ -118,11 +121,15 @@ function setUrl(search: string, mode: "push" | "replace") {
  * list (APP-515). The panel (APP-517) and the compare bar (APP-518) plug in here. The selection to compare (max 3)
  * lives here so the compare bar can read it.
  */
-export function JobsScreen({ jobs: allJobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld, fitMore, remote }: JobsScreenProps) {
+export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = false, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld, fitMore, remote }: JobsScreenProps) {
   const params = useSearchParams();
   const jobs = allJobs;
-  const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, forYou: hasForYou(jobs, scored, hasProfile) }), [jobs, scored, hasProfile]);
+  const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, teaser, forYou: hasForYou(jobs, scored, hasProfile, teaser) }), [jobs, scored, hasProfile, teaser]);
   const query = React.useMemo(() => parseJobsQuery(params, ctx), [params, ctx]);
+  const levelCopy = React.useMemo(() => {
+    const o = ONDA_A_COPY[appLocale(locale)];
+    return { text: o.levelShort, label: o.level, locked: o.lockedPctLabel, caption: o.forYouCaption };
+  }, [locale]);
   // APP-553: the filters of the panel (country, city, mode, kind, area, sector, level, salary, visa), also in the URL.
   const filters = React.useMemo(() => parseJobFilters(params), [params]);
   const filtersQS = React.useMemo(() => writeJobFilters("", filters), [filters]);
@@ -465,8 +472,9 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, hasProfile, 
           locale={locale}
           now={now}
           // QA I1 (V9): "ordenadas por compatibilidade" only when the rows shown carry a score; otherwise they are the newest.
-          byFit={scored && hasProfile && rows.some((j) => j.score != null)}
+          byFit={(scored && hasProfile && rows.some((j) => j.score != null)) || (teaser && query.view === "foryou")}
           locked={!scored}
+          levels={teaser ? levelCopy : undefined}
           selectable={scored}
           selected={selected}
           onSelectedChange={onSelectedChange}
@@ -475,7 +483,7 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, hasProfile, 
           emptyAction={emptyAction}
           emptyLabel={emptyLabel}
           emptyQuery={query.q}
-          captionNote={world?.mixed && query.origin === "world" ? t.worldMixed : undefined}
+          captionNote={teaser && query.view === "foryou" ? levelCopy.caption : world?.mixed && query.origin === "world" ? t.worldMixed : undefined}
           total={listTotal}
           totalAtLeast={totalAtLeast}
           // I6: a shared or reloaded link shows the skeleton until the first filtered Worldwide page arrives (never "0 vagas").

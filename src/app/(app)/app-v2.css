@@ -972,6 +972,24 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-fit--top { background: var(--v2-success-soft); color: var(--v2-success); }
 .soji-app[data-ui="v2"] .v2-fit--high { background: var(--v2-brand-soft); color: var(--v2-brand-text); }
 .soji-app[data-ui="v2"] .v2-fit--mid { background: var(--v2-surface-2); color: var(--v2-fg-2); }
+/* MatchLevel (Onda A): the free plan's level in words, FitScore's colours, a lock when the % is Pro. */
+.soji-app[data-ui="v2"] .v2-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+}
+.soji-app[data-ui="v2"] .v2-level--strong { background: var(--v2-success-soft); color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-level--good { background: var(--v2-brand-soft); color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-level--weak { background: var(--v2-surface-2); color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-level-lock { width: 12px; height: 12px; opacity: .75; }
 /* Motion M9 · "encaixa": once per session (FitScore motionKey). "full" counts 0 → value with a registered integer and
  * settles the pill; "glow" (already painted) only sweeps the light. Reduced motion: the hook never sets data-enter. */
 @property --v2-fit-n { syntax: "<integer>"; inherits: false; initial-value: 0; }

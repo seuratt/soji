@@ -10,6 +10,10 @@ import { Tip } from "@/components/app/v2/ui/tip";
 import type { TipBinding } from "@/components/app/v2/hooks/tips";
 import { EligibilityIcon, type EligibilityStatus } from "@/components/app/v2/ui/eligibility-icon";
 import { FitScore } from "@/components/app/v2/ui/fit-score";
+import { MatchLevel } from "@/components/app/v2/ui/match-level";
+import type { MatchLevel as Level } from "@/lib/app/onda-a";
+
+export type JobRowLevels = { text: Record<Level, string>; label: Record<Level, string>; locked: string };
 import { fitBand, fitPercent } from "@/lib/app/fit-band";
 import { fmtRelative } from "@/lib/app/format";
 import { formatPay } from "@/lib/app/format-pay";
@@ -32,6 +36,8 @@ export type JobRowProps = {
   now: string;
   /** Free plan: lock instead of eligibility, never a compare checkbox (PLANO §7.6). */
   locked?: boolean;
+  /** Onda A · free plan: a fit shows its level in words (forte / bom / fraco) with a lock, never the %. */
+  levels?: JobRowLevels;
   /** Pro and trial: compare checkbox on the left (APP-518 uses the selection). */
   selectable?: boolean;
   /** APP-536: the "compare up to 3" tip, pointing at this row's checkbox (first row only). */
@@ -66,7 +72,7 @@ function Sep() {
   );
 }
 
-export function JobRow({ job, c, locale, now, locked, selectable, selectTip, selected, selectDisabled, selectReasonId, onSelectedChange, onOpen, href }: JobRowProps) {
+export function JobRow({ job, c, locale, now, locked, levels, selectable, selectTip, selected, selectDisabled, selectReasonId, onSelectedChange, onOpen, href }: JobRowProps) {
   const at = new Date(now);
   const pay = formatPay(job, locale);
   const early = job.earlyUntil && new Date(job.earlyUntil).getTime() > at.getTime();
@@ -137,7 +143,9 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
   const fitPct = fitPercent(job, !locked);
   const warn = !!job.elig && (job.elig.status === "check" || (fitNote && job.elig.status === "ok"));
   const fitFill = (t: string) => t.replace("{n}", String(fitPct)).replace("{band}", c.v2.panel.fitBands[fitBand(fitPct)]);
-  const trailing = locked ? (
+  const trailing = locked && levels && job.level ? (
+    <MatchLevel level={job.level} text={levels.text[job.level]} label={levels.label[job.level]} locked lockedLabel={levels.locked} />
+  ) : locked ? (
     <EligibilityIcon status="locked" label={c.v2.eligLocked} />
   ) : fitBlocked && fitLabel ? (
     // The reason in words on wide rows (the icon's label carries it for screen readers and on phones).

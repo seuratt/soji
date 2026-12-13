@@ -61,6 +61,9 @@ export async function saveAppSettings(fd: FormData) {
     // APP-554: gamification switch (off by default) and its preview list.
     if (fd.has("gamification")) await setAppSetting("gamification", parseUiV2Mode(String(fd.get("gamification"))), tx);
     if (fd.has("gamificationPreview")) await setAppSetting("gamification_preview", parseUiV2Preview(String(fd.get("gamificationPreview"))).join(","), tx);
+    // Onda A (2026-12-13): 3-step wizard + free match level + free weekly alerts (off by default) and its preview list.
+    if (fd.has("ondaA")) await setAppSetting("onda_a", parseUiV2Mode(String(fd.get("ondaA"))), tx);
+    if (fd.has("ondaAPreview")) await setAppSetting("onda_a_preview", parseUiV2Preview(String(fd.get("ondaAPreview"))).join(","), tx);
     await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "APP_SETTINGS_UPDATE" });
     // QA 2026-12-07: one extra row per launch switch that moved, with its old and new value (the row above keeps its format).
     for (const c of changes) {

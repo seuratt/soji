@@ -20,6 +20,10 @@ import { initialStep, storedProgress } from "@/lib/app/wizard-graph";
 import { asCities, asCountries, asDistance, asRelocate, asRelocateWhen, asScope, asTzRange, asVisaNeed, asWorkCountries, asWorkplaces } from "@/lib/app/wizard-where";
 import { CITIES } from "@/lib/jobs/cities";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
+import { ondaAFor } from "@/lib/app/onda-a-server";
+import { improveList, isQuickStep, quickStart } from "@/lib/app/onda-a";
+import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
+import { QuickStartScreen } from "@/components/app/v2/screens/onboarding/quick-start-screen";
 
 export const dynamic = "force-dynamic";
 const LANGUAGE_CODES = ["en", "pt", "es", "fr", "de", "it", "nl", "pl", "ro", "ru", "uk", "tr", "ar", "hi", "zh", "ja", "ko", "id", "vi", "sv"];
@@ -28,6 +32,7 @@ const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const l = appLocale((await params).locale);
   return { title: ONBOARDING_V2_COPY[l].docTitle };
+
 }
 
 /** Onboarding (APP-060). Reached after sign-up; can be reopened any time from the home page. */
@@ -42,6 +47,35 @@ export default async function OnboardingPage({ params, searchParams }: { params:
   const coll = new Intl.Collator(intlLocale(l));
   const labels = roleLabels(l);
   const settings = await getAppSettings();
+  // Onda A (Pedro 2026-12-13): the 3-step wizard. The full wizard stays one link away ("Melhora o teu match", `?full=1`) and
+  // for direct links to its other steps (Perfil "Rever respostas", the visa invite).
+  const rawStep = search.get("step");
+  if ((await ondaAFor(account)) && search.get("full") !== "1" && (!rawStep || isQuickStep(rawStep))) {
+    const [cvFile, skillCount] = await Promise.all([
+      appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { accountId: true } }).catch(() => null),
+      appDb().proSkill.count({ where: { accountId: account.id } }),
+    ]);
+    const roles = arr<string>(p?.targetRoles);
+    const workplaces = asWorkplaces(p?.workplaces);
+    const has = { cv: !!cvFile, basics: !!p?.country && (roles.length > 0 || !!p?.profession) && workplaces.length > 0 };
+    const coll2 = new Intl.Collator(intlLocale(l));
+    return (
+      <QuickStartScreen
+        t={ONDA_A_COPY[l]}
+        pc={PROFILE_COPY[l]}
+        locale={l}
+        startStep={quickStart(search.toString(), has)}
+        initial={{ country: p?.country ?? "", profession: p?.profession ?? asTitles(p?.targetTitles)[0] ?? "", roles, workplaces }}
+        countries={COUNTRY_CODES.map((code) => ({ code, name: country.of(code) ?? code })).sort((a, b) => coll2.compare(a.name, b.name))}
+        roles={ROLE_TYPES.map((slug) => ({ slug, label: labels.roles[slug] ?? slug }))}
+        improve={improveList({ languages: p?.languages, skills: skillCount, seniority: p?.seniority, nationalities: p?.nationalities, workCountries: p?.workCountries, remoteScope: p?.remoteScope, minPay: p?.minPay, startWhen: p?.startWhen, sectorsSeek: p?.sectorsSeek, sectorsAvoid: p?.sectorsAvoid })}
+        homeHref={appPath(l)}
+        jobsHref={appPath(l, "/jobs")}
+        billingHref={appPath(l, "/billing")}
+        fullWizardHref={appPath(l, "/onboarding?full=1&step=")}
+      />
+    );
+  }
   const roleOpts = ROLE_TYPES.map((slug) => ({ slug, label: labels.roles[slug] ?? slug }));
   const fieldOpts = TARGET_FIELDS.map((slug) => ({ slug, label: labels.fields[slug] ?? slug }));
   const countryOpts = COUNTRY_CODES.map((code) => ({ code, name: country.of(code) ?? code })).sort((a, b) => coll.compare(a.name, b.name));

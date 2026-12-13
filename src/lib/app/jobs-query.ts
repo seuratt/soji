@@ -29,6 +29,8 @@ export type JobsQueryCtx = {
   scored: boolean;
   /** Paid plan with target roles and at least one pick: "Para ti" exists and is the default view. */
   forYou: boolean;
+  /** Onda A · free plan with match levels: "Para ti" exists (by level), nothing else of the paid views. */
+  teaser?: boolean;
 };
 
 /** "Novas esta semana": the same 7 days as the v1 "New this week" filter (`NEW_DAYS` in jobs-feed.ts). */
@@ -37,7 +39,7 @@ export const JOBS_Q_MAX = 80;
 
 /** The views of the segmented control, in order. Free: Todas · IA · Remotas · Guardadas (no score, no AI preparation). */
 export function jobsViews(ctx: JobsQueryCtx): JobsView[] {
-  if (!ctx.scored) return ["all", "ai", "remote", "saved"];
+  if (!ctx.scored) return ctx.teaser && ctx.forYou ? ["foryou", "all", "ai", "remote", "saved"] : ["all", "ai", "remote", "saved"];
   return ctx.forYou ? ["foryou", "all", "ai", "remote", "saved", "prepared"] : ["all", "ai", "remote", "saved", "prepared"];
 }
 
@@ -252,6 +254,6 @@ export function applyJobsQuery<T extends JobsQueryRow>(jobs: T[], query: JobsQue
 }
 
 /** Whether "Para ti" can exist for this list (paid plan, target roles, at least one pick). */
-export function hasForYou<T extends JobsQueryRow>(jobs: T[], scored: boolean, hasProfile: boolean): boolean {
-  return scored && hasProfile && pickForYou(jobs).length > 0;
+export function hasForYou<T extends JobsQueryRow>(jobs: T[], scored: boolean, hasProfile: boolean, teaser = false): boolean {
+  return ((scored && hasProfile) || teaser) && pickForYou(jobs).length > 0;
 }

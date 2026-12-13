@@ -7,6 +7,8 @@ import { appLocale, appPath } from "@/lib/app/copy";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { sendTransactional } from "@/lib/mail/transactional";
 import { renderAppEmail } from "@/lib/mail/layout";
+import { getAppSettings } from "@/lib/app/settings";
+import { ondaAOn } from "@/lib/app/onda-a";
 
 const BATCH = 100;
 const MAX_IN_MAIL = 10;
@@ -23,15 +25,20 @@ export async function runJobAlerts(now = new Date()) {
   const prefs = await appDb().jobAlertPref.findMany({ where, orderBy: { lastSentAt: { sort: "asc", nulls: "first" } }, take: BATCH });
   const accounts = new Map((await appDb().academyLearner.findMany({ where: { id: { in: prefs.map((p) => p.accountId) }, deletedAt: null } })).map((a) => [a.id, a]));
 
+  const settings = await getAppSettings();
   let sent = 0;
   let empty = 0;
   for (const pref of prefs) {
     const acc = accounts.get(pref.accountId);
-    if (!acc || !getEntitlement(acc, now).can("alerts", "view")) continue;
+    if (!acc) continue;
+    const paid = getEntitlement(acc, now).can("alerts", "view");
+    // Onda A (Pedro 2026-12-13): free accounts get the weekly e-mail while the switch is on for them (never daily).
+    const freeWeekly = !paid && pref.frequency === "WEEKLY" && ondaAOn(settings, acc, { env: "production" });
+    if (!paid && !freeWeekly) continue;
     const back = (pref.frequency === "WEEKLY" ? 7 : 1) * DAY;
     const since = pref.lastSentAt ?? new Date(now.getTime() - back);
     const l = appLocale(acc.locale);
-    const jobs = ((await jobsForAccount(acc.id, l, 60, { early: true })) ?? []).filter((j) => new Date(j.createdAt) > since && j.elig.status !== "no" && !j.status);
+    const jobs = ((await jobsForAccount(acc.id, l, 60, { early: paid })) ?? []).filter((j) => new Date(j.createdAt) > since && j.elig.status !== "no" && !j.status);
     await appDb().jobAlertPref.update({ where: { accountId: acc.id }, data: { lastSentAt: now } });
     if (!jobs.length) {
       empty++;

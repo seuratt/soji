@@ -46,6 +46,9 @@ import { aiOption, applyStage, shouldAskApplied, type ApplyStage } from "@/lib/a
 import type { ApplyData } from "@/lib/app/apply-data";
 import { applyCopyFor, type APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import { CV_V2_COPY } from "@/lib/app/copy-cv-v2";
+import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
+import { MatchLevel } from "@/components/app/v2/ui/match-level";
+import { setAlertFrequency } from "@/app/actions/app-alerts";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { answerApplied, undoApplyAnswer } from "@/app/actions/app-apply";
 import { celebrate } from "@/components/app/v2/celebrate/celebrations";
@@ -95,6 +98,11 @@ export type JobPanelProps = {
   residenceHint?: { country: string; href: string };
   /** Funnel wave 0 (F1.1): the job the account signed up from while its profile is empty; its panel shows `EntrySetup`. */
   entrySlug?: string | null;
+  /**
+   * Onda A (free plan, switch on): `matchHref` = the 3-step wizard, offered once the role is applied to while there is no
+   * usable profile; `alert` = the stored alert frequency (WEEKLY / OFF / null), the weekly alert offered when not on.
+   */
+  onda?: { matchHref: string | null; alert: "WEEKLY" | "OFF" | null } | null;
 };
 
 /** The last non-null value, so the panel keeps its content during the exit animation. */
@@ -148,7 +156,7 @@ export function JobPanel(props: JobPanelProps) {
   );
 }
 
-function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint, entrySlug = null }: JobPanelProps & { job: SojiJob }) {
+function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint, entrySlug = null, onda = null }: JobPanelProps & { job: SojiJob }) {
   const nav = useNavigate();
   const t = c.v2.panel;
   const run = useUndoable();
@@ -226,6 +234,16 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
   const [reopenApply, setReopenApply] = React.useState(false);
   // Funnel wave 0 (F1.1): the job this account signed up from, with an empty profile: 2 questions + the CV inside the panel.
   const router = useRouter();
+  const oa = ONDA_A_COPY[appLocale(locale)];
+  const [alertOn, setAlertOn] = React.useState(onda?.alert === "WEEKLY");
+  const [alertBusy, setAlertBusy] = React.useState(false);
+  const turnOnAlerts = async () => {
+    setAlertBusy(true);
+    const r = await setAlertFrequency("WEEKLY").catch(() => null);
+    setAlertBusy(false);
+    if (r?.ok) setAlertOn(true);
+    else toast.error(oa.panel.alertError);
+  };
   const [entryOpen, setEntryOpen] = React.useState(() => needsEntrySetup({ entryJobSlug: entrySlug, jobSlug: job.slug, profile: null }));
   // The CV the person added here; on the free plan only its basics were saved, the rest is saved when the free week starts.
   const entryDraft = React.useRef<ProfileDraft | null>(null);
@@ -514,6 +532,20 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
                 </Button>
               </div>
             </section>
+          ) : !paid && onda && job.level ? (
+            // Onda A: the free match level, the % / why / what is missing behind an honest lock (no number shown).
+            <section aria-labelledby="jp-level" className="flex flex-col gap-2" data-testid="panel-level">
+              <h3 id="jp-level" className="v2-heading flex flex-wrap items-center gap-2">
+                {oa.panel.levelTitle}
+                <MatchLevel level={job.level} text={oa.levelShort[job.level]} label={oa.level[job.level]} locked lockedLabel={oa.lockedPctLabel} />
+              </h3>
+              <p className="v2-meta">
+                {oa.panel.lockLine}{" "}
+                <Button variant="link" size="sm" asChild>
+                  <Link href={billingHref}>{oa.panel.lockCta}</Link>
+                </Button>
+              </p>
+            </section>
           ) : !paid ? (
             <section className="flex items-start gap-3">
               <EligibilityIcon status="locked" label={c.v2.eligLocked} />
@@ -565,6 +597,37 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
               <Button variant="secondary" size="sm" onClick={openApply}>
                 {prepCopy.retry}
               </Button>
+            </section>
+          )}
+
+          {!paid && onda && stage === "applied" && onda.matchHref && (
+            <section aria-labelledby="jp-match-offer" className="rounded-v2-md bg-v2-surface-2 p-4" data-testid="panel-match-offer">
+              <h3 id="jp-match-offer" className="v2-heading">
+                {oa.panel.title}
+              </h3>
+              <p className="v2-meta mt-1">{oa.panel.body}</p>
+              <Button asChild className="mt-3">
+                <Link href={onda.matchHref}>{oa.panel.cta}</Link>
+              </Button>
+            </section>
+          )}
+          {!paid && onda && stage === "applied" && (
+            <section aria-labelledby="jp-alert-offer" className="flex flex-col items-start gap-2" data-testid="panel-alert-offer">
+              <h3 id="jp-alert-offer" className="v2-heading">
+                {oa.panel.alertTitle}
+              </h3>
+              {alertOn ? (
+                <p className="v2-meta" role="status">
+                  {oa.panel.alertOn}
+                </p>
+              ) : (
+                <>
+                  <p className="v2-meta">{oa.panel.alertBody}</p>
+                  <Button variant="secondary" size="sm" loading={alertBusy} onClick={() => void turnOnAlerts()}>
+                    {oa.panel.alertCta}
+                  </Button>
+                </>
+              )}
             </section>
           )}
 

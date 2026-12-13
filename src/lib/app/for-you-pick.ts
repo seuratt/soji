@@ -6,7 +6,7 @@ export const FOR_YOU_TOP = 10;
  * Every open job that fits the profile and that the ad does not rule out, best first (APP-544). Its length is the
  * wizard's "N vagas abertas encaixam no teu perfil"; `pickForYou` (Vagas › Para ti) is its first 10.
  */
-type Fit = { matched: boolean; score: number | null; elig: { status: string } | null; typeRank?: 0 | 1 | 2 | null; avoided?: boolean; fit?: { eligible: boolean; reasons: { blocking: boolean }[] } | null; payLow?: boolean; levelGap?: boolean; sizeFit?: boolean | null; createdAt?: string };
+type Fit = { matched: boolean; score: number | null; elig: { status: string } | null; typeRank?: 0 | 1 | 2 | null; avoided?: boolean; fit?: { eligible: boolean; reasons: { blocking: boolean }[] } | null; payLow?: boolean; levelGap?: boolean; sizeFit?: boolean | null; createdAt?: string; /** Onda A · free rows: the paid order, computed on the server (no score sent). */ teaserRank?: number };
 
 /**
  * APP-546 B/C: roles carrying a note go after the others (remote only for other regions, office away from the chosen
@@ -21,6 +21,7 @@ const hinted = (r: Pick<Fit, "fit" | "payLow" | "levelGap" | "avoided">) => !!r.
  */
 const BAND_RANK: Record<FitBand, number> = { top: 0, high: 1, mid: 2 };
 export function fitOrder(a: Omit<Fit, "elig" | "matched">, b: Omit<Fit, "elig" | "matched">): number {
+  if (a.teaserRank != null && b.teaserRank != null) return a.teaserRank - b.teaserRank;
   return (
     BAND_RANK[fitBand(a.score)] - BAND_RANK[fitBand(b.score)] ||
     Number(hinted(a)) - Number(hinted(b)) ||

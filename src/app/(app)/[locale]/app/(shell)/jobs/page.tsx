@@ -10,6 +10,9 @@ import { workRights } from "@/lib/app/visa-status";
 import { withListTexts } from "@/lib/app/job-list-texts";
 import { profileIsEmpty } from "@/lib/app/entry-setup";
 import { entryJobRef } from "@/lib/app/preparation";
+import { ondaAFor } from "@/lib/app/onda-a-server";
+import { teaserRows } from "@/lib/app/onda-a";
+import { profileToPrefs } from "@/lib/app/match-adapter";
 
 export const dynamic = "force-dynamic";
 
@@ -30,15 +33,22 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
   if (!account) return null;
   // Spec 2026-11-12 §4: everyone sees every open SOJI job; paid plans get score, eligibility, order by profile and alerts.
   const scored = ent.can("alerts", "view");
-  const [jobs, pref, profile, prepared, worldTotal] = await Promise.all([
+  // Onda A (Pedro 2026-12-13): the free plan sees the match level (forte / bom / fraco) and "Para ti"; the exact %, why and
+  // what is missing stay Pro. The list is scored on the server and stripped by `teaserRows` before it leaves.
+  const onda = !scored && (await ondaAFor(account));
+  const [jobsRaw, pref, profile, prepared, worldTotal] = await Promise.all([
     // APP-549: the list also carries the Worldwide hybrid / on-site roles.
     // 02/12: only the first page of scored Worldwide rows; "Ver mais" pages the rest from the server's 5-minute set.
-    allJobsForAccount(account.id, l, { scored, world: true, worldPage: true }),
+    allJobsForAccount(account.id, l, onda ? { scored: true, early: false, world: true, worldPage: true } : { scored, world: true, worldPage: true }),
     appDb().jobAlertPref.findUnique({ where: { accountId: account.id } }),
     appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true, workplaces: true, workCountries: true, workAuth: true, relocate: true, nationalities: true, country: true, targetTitles: true, profession: true } }),
     ent.paid ? preparedRefs(account.id) : {},
     worldTotalForAccount(account.id, scored),
   ]);
+  const fullProfile = onda ? await appDb().proProfile.findUnique({ where: { accountId: account.id } }) : null;
+  // Onda A: a free list keeps no score, eligibility or reasons (only the level and the "Para ti" place of each fit).
+  const jobs = onda ? Object.assign(teaserRows(jobsRaw), { worldBusy: jobsRaw.worldBusy, worldScored: undefined }) : jobsRaw;
+  const teaser = onda && jobs.some((j) => j.level);
   const hasProfile = Array.isArray(profile?.targetRoles) && (profile!.targetRoles as unknown[]).length > 0;
   // QA M1: answers to the wizard's "Onde e como" (without them the panel asks for them instead of an eligibility verdict).
   const listed = (v: unknown) => Array.isArray(v) && v.length > 0;
@@ -74,6 +84,8 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
         residence={profile?.country ? profile.country.toUpperCase() : null}
         // Funnel wave 0 (F1.1): signed up from this job and the profile is still empty → the panel asks 2 questions + the CV.
         entrySlug={account.entryJobSlug && profileIsEmpty(profile) ? entryJobRef(account.entryJobSlug) : null}
+        // Onda A: levels + "Para ti" on the free plan; the match offer after applying (no usable profile yet); weekly alerts.
+        onda={onda ? { teaser, matchHref: teaser || (fullProfile && profileToPrefs(fullProfile)) ? null : appPath(l, "/onboarding"), alert: pref?.frequency === "WEEKLY" || pref?.frequency === "OFF" ? pref.frequency : null } : null}
         worldBusy={!!jobs.worldBusy}
         worldScored={jobs.worldScored}
       />

@@ -3,6 +3,7 @@ import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { TodayScreen } from "@/components/app/v2/screens/today/today-screen";
 import { loadTodayV2 } from "@/lib/app/today-v2";
+import { ondaAFor } from "@/lib/app/onda-a-server";
 import { gameView } from "@/lib/app/gamification/service";
 import { invitesModeNow } from "@/lib/app/invites/service";
 import { inviteCardVisible } from "@/lib/app/invites/card";
@@ -31,7 +32,7 @@ export default async function AppHome({
   if (!account) return null;
   // APP-554: missions + weekly ring, from the same cached result as the shell's top bar (once per request, no writes).
   const game = await gameView(account.id, account.email, account.timezone, appPath(l)).catch(() => null);
-  const data = await loadTodayV2(account, ent, l, undefined, { game });
+  const data = await loadTodayV2(account, ent, l, undefined, { game, quick: await ondaAFor(account) });
   // Invites (spec 2026-12-07): the closable card while invites are live; nothing at all with the switch off.
   const invite = inviteCardVisible(await invitesModeNow().catch(() => "off" as const), account.uiTips) ? { href: appPath(l, "/referrals") } : null;
   const withGame = game ? { ...data, gameLinks: { progress: appPath(l, "/progress"), applications: appPath(l, "/applications"), base: appPath(l) } } : data;

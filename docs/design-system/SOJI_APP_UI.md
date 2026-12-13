@@ -19,7 +19,7 @@
 5. [Componentes](#componentes)
    - [Ações: Button](#button)
    - [Cabeçalho de página: PageHeader, BackLink](#page-header)
-   - [Estrutura: Section, List, Panel, Row, RowIcon, RowControl, StatStrip, Chip, EligibilityIcon, FitScore, CountFilters, StatusDot, RowGroup](#estrutura)
+   - [Estrutura: Section, List, Panel, Row, RowIcon, RowControl, StatStrip, Chip, EligibilityIcon, FitScore, MatchLevel, CountFilters, StatusDot, RowGroup](#estrutura)
    - [Controlos: Segmented, PageTabs, Field, Input, Textarea, Select, Combobox, Checkbox, Switch, FileDrop, ChoiceList](#controlos)
    - [Camadas: Sheet, Dialog, AlertDialog, Menu, CommandDialog, Toast](#camadas)
    - [Vazios e carregamento: EmptyState, Illustration, Skeleton, RowSkeleton, LoadingStatus](#vazios)
@@ -481,6 +481,12 @@ import { List } from "@/components/app/v2/ui/list";
 - **Faixas** (`fitBand` em `src/lib/app/fit-band.ts`, as mesmas da ordem da lista): muito alta ≥ 85 (`--v2-success` sobre `--v2-success-soft`), alta 70–84 (`--v2-brand-text` sobre `--v2-brand-soft`), média < 70 (`--v2-fg-2` sobre `--v2-surface-2`). O número está sempre escrito: a faixa nunca depende só da cor.
 - **Acessibilidade:** o texto visível é `aria-hidden` e o leitor de ecrã lê `label` ("Compatibilidade 92 %"). `tip` mostra a faixa num tooltip para rato. `inline` tira o tooltip e a marca de controlo de linha (dentro de um título, como no painel).
 - **Quando usar:** na linha de uma vaga compatível (Pro e trial), no lugar do visto de elegibilidade; ao lado de "Porque te serve" no painel. **Quando não usar:** no Grátis (sem pontuação, fica o cadeado), em vagas que não são compatíveis, para completude (é o `ProgressRing`) ou para estados (é o `Chip`).
+
+#### MatchLevel · `v2/ui/match-level.tsx` · Onda A (13/12)
+`<MatchLevel level="strong" text="Forte" label="Match forte" locked lockedLabel="O % exato, o porquê e o que falta vêm com o SOJI Pro" />`
+- **O que é:** o match de uma vaga no plano Grátis, em palavras (forte / bom / fraco), pílula de 24 px, 12/650. Mesmas cores das faixas do `FitScore` (`matchLevel` em `src/lib/app/onda-a.ts`: forte ≥ 85, bom 70–84, fraco abaixo). Nunca mostra um número.
+- **Cadeado honesto:** com `locked` aparece um cadeado de 12 px e o leitor de ecrã lê também `lockedLabel` (o que o Pro acrescenta). Nunca um % desfocado ou inventado: o número nem sai do servidor (`teaserRows`).
+- **Quando usar:** na linha e no painel de uma vaga compatível no Grátis com o switch `onda_a` ligado, e no passo 3 do wizard de 3 passos. **Quando não usar:** no Pro/trial (é o `FitScore`), em vagas que não são compatíveis.
 
 #### VisaTag · `v2/ui/visa-tag.tsx` · APP-553
 `<VisaTag state="sponsors" text="Visto · patrocina" label="Visto: Precisas de visto · patrocina (Estados Unidos)" />`

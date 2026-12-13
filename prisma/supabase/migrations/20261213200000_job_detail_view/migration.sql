@@ -9,3 +9,6 @@ CREATE TABLE IF NOT EXISTS "JobDetailView" (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "JobDetailView_accountId_week_jobRef_key" ON "JobDetailView"("accountId", "week", "jobRef");
 CREATE INDEX IF NOT EXISTS "JobDetailView_accountId_week_idx" ON "JobDetailView"("accountId", "week");
+-- Only the server (service role) reads and writes it.
+ALTER TABLE "JobDetailView" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "JobDetailView" FROM anon, authenticated;

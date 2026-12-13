@@ -34,6 +34,8 @@ type ModeSettings = Pick<AppSettings, "ondaB" | "ondaBPreview">;
 export function ondaBOn(settings: ModeSettings, account: { email?: string | null } | null, opts: { query?: string | null; env?: string } = {}): boolean {
   const env = opts.env ?? process.env.NODE_ENV;
   if (env === "development" && (opts.query === "on" || opts.query === "off")) return opts.query === "on";
+  // Local screenshots only: SOJI_DEV_ONDA=on turns Ondas A and B on for the whole dev server (never outside development).
+  if (env === "development" && process.env.SOJI_DEV_ONDA === "on") return true;
   if (settings.ondaB === "on") return true;
   if (settings.ondaB === "preview") {
     const email = account?.email?.trim().toLowerCase();
@@ -59,7 +61,9 @@ export function ondaBQueryFromPath(path: string | null | undefined): string | nu
  * keep it (they were promised it at sign-up). Off: unchanged.
  */
 export function trialOffered(on: boolean, since: Date | null, createdAt: Date | null | undefined): boolean {
-  if (!on || !since) return true;
+  if (!on) return true;
+  // The admin sets `since` the first time the switch leaves off; without it (development override) nobody gets the week.
+  if (!since) return false;
   return !!createdAt && createdAt.getTime() < since.getTime();
 }
 

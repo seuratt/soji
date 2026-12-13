@@ -20,6 +20,8 @@ export function ondaAOn(
 ): boolean {
   const env = opts.env ?? process.env.NODE_ENV;
   if (env === "development" && (opts.query === "on" || opts.query === "off")) return opts.query === "on";
+  // Local screenshots only: SOJI_DEV_ONDA=on turns Ondas A and B on for the whole dev server (never outside development).
+  if (env === "development" && process.env.SOJI_DEV_ONDA === "on") return true;
   if (settings.ondaA === "on") return true;
   if (settings.ondaA === "preview") {
     const email = account?.email?.trim().toLowerCase();

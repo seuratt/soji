@@ -4,6 +4,7 @@ import * as React from "react";
 import { AiConsentSection } from "./ai-consent";
 import type { CvConsentSettingsCopy } from "@/lib/app/copy-cv";
 import { GameSettingsSection, type GamePrefs } from "./game-settings";
+import { SettingsSearch } from "./settings-search";
 import type { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import { useRouter } from "next/navigation";
 import { Download, ExternalLink, LifeBuoy, Trash2 } from "lucide-react";
@@ -68,7 +69,10 @@ export function SettingsScreen({
   aiConsent,
   cvAiConsent,
   game,
+  locale,
 }: {
+  /** v3 settings search copy (page locale). */
+  locale?: string;
   c: C;
   /** Onda C: the "tips and follow-up" e-mail switch (null while Onda C is off for this account). */
   tipsCopy?: { label: string; hint: string } | null;
@@ -98,6 +102,7 @@ export function SettingsScreen({
   const [delOpen, setDelOpen] = React.useState(false);
   const [confirm, setConfirm] = React.useState("");
   const [delError, setDelError] = React.useState<string | null>(null);
+  const scope = React.useRef<HTMLDivElement>(null);
   const tzOptions = React.useMemo(() => timezones.map((z) => ({ value: tzLabel(z), label: tzLabel(z) })), [timezones]);
 
   const save = (e: React.FormEvent) => {
@@ -137,6 +142,8 @@ export function SettingsScreen({
   return (
     <>
       <PageHeader title={c.title} description={c.intro} menu={[{ label: v.help, icon: <LifeBuoy />, href: helpHref }]} />
+      <SettingsSearch locale={locale ?? initial.locale} scope={scope} />
+      <div ref={scope} className="v3-settings-scope">
 
       <form onSubmit={save} noValidate aria-busy={pending} className="v2-settings-form">
         <Section title={c.account}>
@@ -236,6 +243,8 @@ export function SettingsScreen({
           </Button>
         </Panel>
       </Section>
+
+      </div>
 
       <p className="v2-caption">{c.contact}</p>
 

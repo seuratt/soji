@@ -48,6 +48,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ local
   return (
     <SettingsScreen
       c={SETTINGS_COPY[l]}
+      locale={l}
       tipsCopy={ondaCOn(settings, account) ? { label: ONDA_C_COPY[l].prefs.tips, hint: ONDA_C_COPY[l].prefs.tipsHint } : null}
       pp={PUBLIC_PROFILE_COPY[l]}
       v={SECONDARY_V2_COPY[l].settings}

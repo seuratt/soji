@@ -20,6 +20,8 @@ export type CtxLabels = {
   tools: Record<string, string>;
   progress: string;
   invites: string;
+  /** Atalhos page link (account group). */
+  shortcuts?: string;
 };
 
 export type CtxInput = {
@@ -118,6 +120,7 @@ export function contextGroups(i: CtxInput): CtxGroup[] {
           tool("help", "help"),
           tool("academy", "academy", "academy"),
           i.hidden.includes("invites") ? null : { id: "invites", label: l.invites, href: `${i.base}/referrals`, active: at("referrals") },
+          l.shortcuts ? { id: "shortcuts", label: l.shortcuts, href: `${i.base}/shortcuts`, active: at("shortcuts") } : null,
         ]) },
       ];
   }

@@ -28,6 +28,18 @@ type Copy = {
     /** Screen-reader note on a rail icon while AI works for that destination. */
     working: string;
   };
+  /** Atalhos page (shortcuts). */
+  keys: {
+    title: string;
+    intro: string;
+    link: string;
+    groups: { general: string; go: string; tabs: string };
+    items: Record<"search" | "capture" | "shortcuts" | "panel" | "slash" | "goToday" | "goJobs" | "goApps" | "goMoney" | "goProfile" | "goCalendar" | "tabNew" | "tabClose" | "tabPin", string>;
+    then: string;
+    desktopNote: string;
+  };
+  /** Settings search (filters the sections while typing). */
+  settingsSearch: { label: string; placeholder: string; empty: string };
 };
 
 export const SHELL_V3_COPY: Record<AppLocale, Copy> = {
@@ -40,6 +52,16 @@ export const SHELL_V3_COPY: Record<AppLocale, Copy> = {
     show: "Show side panel",
     tabs: { label: "Open tabs", add: "New tab", close: "Close tab", pin: "Pin tab", unpin: "Unpin tab" },
     dock: { label: "Activity", prep: "AI preparations", cv: "CV with AI", jobs: "New jobs for you", running: "{n} in progress", ready: "{n} ready today", idle: "Nothing running", jobsNew: "{n} new", working: "AI is working" },
+    keys: {
+      title: "Keyboard shortcuts",
+      intro: "Move around SOJI without the mouse. Shortcuts never fire while you type in a field.",
+      link: "Shortcuts",
+      groups: { general: "General", go: "Go to", tabs: "Tabs" },
+      items: { search: "Search anything", capture: "Log an application", shortcuts: "Open this page", panel: "Hide or show the side panel", slash: "Search", goToday: "Today", goJobs: "Jobs", goApps: "Applications", goMoney: "Money", goProfile: "Profile", goCalendar: "Calendar", tabNew: "New tab (the + button)", tabClose: "Close a tab (middle click)", tabPin: "Pin a tab (double click)" },
+      then: "then",
+      desktopNote: "Tabs and the side panel exist on a computer screen.",
+    },
+    settingsSearch: { label: "Search settings", placeholder: "Search settings…", empty: "No setting matches “{q}”." },
   },
   pt: {
     groups: { views: "Vistas", stages: "Fases", tools: "Ferramentas", account: "Conta", day: "O teu dia" },
@@ -50,6 +72,16 @@ export const SHELL_V3_COPY: Record<AppLocale, Copy> = {
     show: "Mostrar painel lateral",
     tabs: { label: "Separadores abertos", add: "Novo separador", close: "Fechar separador", pin: "Fixar separador", unpin: "Desafixar separador" },
     dock: { label: "Atividade", prep: "Preparações IA", cv: "CV com IA", jobs: "Vagas novas para ti", running: "{n} a decorrer", ready: "{n} prontas hoje", idle: "Nada a decorrer", jobsNew: "{n} novas", working: "A IA está a trabalhar" },
+    keys: {
+      title: "Atalhos de teclado",
+      intro: "Anda pela SOJI sem rato. Os atalhos nunca disparam enquanto escreves num campo.",
+      link: "Atalhos",
+      groups: { general: "Geral", go: "Ir para", tabs: "Separadores" },
+      items: { search: "Procurar tudo", capture: "Registar candidatura", shortcuts: "Abrir esta página", panel: "Esconder ou mostrar o painel lateral", slash: "Procurar", goToday: "Hoje", goJobs: "Vagas", goApps: "Candidaturas", goMoney: "Dinheiro", goProfile: "Perfil", goCalendar: "Calendário", tabNew: "Novo separador (botão +)", tabClose: "Fechar separador (clique do meio)", tabPin: "Fixar separador (duplo clique)" },
+      then: "depois",
+      desktopNote: "Os separadores e o painel lateral existem no ecrã de computador.",
+    },
+    settingsSearch: { label: "Procurar nas definições", placeholder: "Procurar nas definições…", empty: "Nenhuma definição corresponde a “{q}”." },
   },
   es: {
     groups: { views: "Vistas", stages: "Fases", tools: "Herramientas", account: "Cuenta", day: "Tu día" },
@@ -60,5 +92,15 @@ export const SHELL_V3_COPY: Record<AppLocale, Copy> = {
     show: "Mostrar panel lateral",
     tabs: { label: "Pestañas abiertas", add: "Nueva pestaña", close: "Cerrar pestaña", pin: "Fijar pestaña", unpin: "Desfijar pestaña" },
     dock: { label: "Actividad", prep: "Preparaciones IA", cv: "CV con IA", jobs: "Empleos nuevos para ti", running: "{n} en curso", ready: "{n} listas hoy", idle: "Nada en curso", jobsNew: "{n} nuevos", working: "La IA está trabajando" },
+    keys: {
+      title: "Atajos de teclado",
+      intro: "Muévete por SOJI sin ratón. Los atajos nunca se activan mientras escribes en un campo.",
+      link: "Atajos",
+      groups: { general: "General", go: "Ir a", tabs: "Pestañas" },
+      items: { search: "Buscar todo", capture: "Registrar candidatura", shortcuts: "Abrir esta página", panel: "Ocultar o mostrar el panel lateral", slash: "Buscar", goToday: "Hoy", goJobs: "Empleos", goApps: "Candidaturas", goMoney: "Dinero", goProfile: "Perfil", goCalendar: "Calendario", tabNew: "Nueva pestaña (botón +)", tabClose: "Cerrar pestaña (clic central)", tabPin: "Fijar pestaña (doble clic)" },
+      then: "luego",
+      desktopNote: "Las pestañas y el panel lateral existen en pantalla de ordenador.",
+    },
+    settingsSearch: { label: "Buscar en ajustes", placeholder: "Buscar en ajustes…", empty: "Ningún ajuste coincide con «{q}»." },
   },
 };

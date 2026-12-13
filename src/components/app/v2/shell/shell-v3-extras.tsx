@@ -12,6 +12,9 @@ import { ACTIVITY_POLL_BUSY_MS, ACTIVITY_POLL_IDLE_MS, busy, type ShellActivity 
 import { SHELL_V3_COPY } from "@/lib/app/copy-shell-v3";
 import { appLocale } from "@/lib/app/copy";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
+import { destinations } from "./nav-config";
+import { readKey } from "./shortcut-keys";
+import { modalLayerOpen, typingTarget } from "@/components/app/v2/hooks/shortcuts";
 import { closeTab, initialTabs, onNavigate, openTab, sanitize, selectTab, TABS_KEY, togglePin, type TabsState } from "./shell-tabs";
 
 /* ───────── Activity (dock + rings) ───────── */
@@ -169,4 +172,34 @@ export function Dock({ locale, base, jobsNew }: { locale: string; base: string; 
       ))}
     </nav>
   );
+}
+
+/* ───────── Keyboard shortcuts (G + letter, ?, /, [) ───────── */
+
+/** v3 only: the keys listed on the Atalhos page. Never while typing or over another modal layer (same rule as N, ⌘K). */
+export function useV3Keys(on: boolean, base: string, collapsed: boolean, setCollapsed: (v: boolean) => void) {
+  const nav = useNavigate();
+  const armed = React.useRef<number | null>(null);
+  const state = React.useRef({ collapsed, setCollapsed, nav });
+  React.useEffect(() => {
+    state.current = { collapsed, setCollapsed, nav };
+  });
+  React.useEffect(() => {
+    if (!on) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.defaultPrevented || typingTarget(e) || modalLayerOpen()) return;
+      const a = readKey(e, armed.current, Date.now());
+      armed.current = a?.kind === "armed" ? Date.now() : null;
+      if (!a || a.kind === "armed") return;
+      e.preventDefault();
+      const s = state.current;
+      if (a.kind === "go") s.nav.push(destinations(base).find((d) => d.key === a.to)!.href);
+      else if (a.kind === "shortcuts") s.nav.push(`${base}/shortcuts`);
+      else if (a.kind === "search") window.dispatchEvent(new Event("soji:palette"));
+      // The side panel exists from 900 px (container); below it the key does nothing visible, so skip it there.
+      else if (a.kind === "panel" && window.innerWidth >= 900) s.setCollapsed(!s.collapsed);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [on, base]);
 }

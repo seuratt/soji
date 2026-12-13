@@ -56,7 +56,7 @@ import { SHELL_V3_COPY } from "@/lib/app/copy-shell-v3";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { Lock } from "lucide-react";
-import { ActivityProvider, AiRing, Dock, TabStrip, useShellActivity } from "./shell-v3-extras";
+import { ActivityProvider, AiRing, Dock, TabStrip, useShellActivity, useV3Keys } from "./shell-v3-extras";
 
 /**
  * v2 shell (PLANO_REDESIGN_UX_UI.md §5.1, APP-511). Docs: docs/design-system/SOJI_APP_UI.md §5 "Shell".
@@ -247,6 +247,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
   // While another page is on its way, the navigation already shows where you are going (optimistic active item).
   const active = activeDestination(navPending?.intent === "page" ? navPending.target.pathname : pathname, base);
   const jobsNew = useJobsNewCount(counts.jobsNew === true, locale);
+  useV3Keys(v3 === true, base, collapsed, setCollapsed);
   // APP-536: shell-wide tips — "N para registar" on the 2nd visit to Hoje, "⌘K" from the 3rd session (desktop keyboard only).
   const tipsCopy = TIPS_COPY[appLocale(locale)];
   const atToday = pathname.replace(/\/$/, "") === base.replace(/\/$/, "");
@@ -639,6 +640,7 @@ function RailV3({ locale, base, pathname, active, collapsed, jobsNew, applicatio
       tools: c.palette.tools,
       progress: progressLabel(locale),
       invites: c.me.invites,
+      shortcuts: v.keys.link,
     },
   });
   const atProgress = game && pathname.replace(/\/$/, "") === `${base}/progress`;

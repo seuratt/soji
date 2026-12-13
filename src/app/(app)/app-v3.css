@@ -408,3 +408,17 @@ html.v3-sweeping::view-transition-new(root) { z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
   .soji-app[data-ui="v2"][data-v3] .v3-ring { animation: none; background: conic-gradient(#6366f1, var(--v3-amber), #6366f1); }
 }
+
+/* ───────── 9. Settings search + Atalhos page (Pedro, 2026-12-13) ───────── */
+.soji-app[data-ui="v2"] .v3-settings-scope { display: contents; }
+.soji-app[data-ui="v2"][data-v3] .v3-settings-search { position: relative; margin-bottom: 20px; max-width: 420px; }
+.soji-app[data-ui="v2"][data-v3] .v3-settings-search-empty { margin-top: 12px; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v3-keys-list { margin: 0; }
+.soji-app[data-ui="v2"] .v3-keys-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v3-keys-row:last-child { border-bottom: 0; }
+.soji-app[data-ui="v2"] .v3-keys-row dt { color: var(--v2-fg); font-size: 14px; }
+.soji-app[data-ui="v2"] .v3-keys-row dd { margin: 0; flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v3-keys, .soji-app[data-ui="v2"] .v3-keys-seq, .soji-app[data-ui="v2"] .v3-keys-step { display: inline-flex; align-items: center; gap: 6px; }
+.soji-app[data-ui="v2"] .v3-keys { gap: 12px; }
+.soji-app[data-ui="v2"] .v3-keys .v2-kbd { min-width: 24px; text-align: center; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v3-settings-scope section[hidden] { display: none !important; }

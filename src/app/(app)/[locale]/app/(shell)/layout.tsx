@@ -23,6 +23,7 @@ import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { BILLING_COPY } from "@/lib/app/copy-billing";
 import { BILLING_V2_COPY } from "@/lib/app/copy-billing-v2";
 import { invitesModeNow } from "@/lib/app/invites/service";
+import { appV3For } from "@/lib/app/ui-v3";
 
 /** Whole days left until `end` (request time; a server component renders once per request). */
 const daysUntil = (end: Date | null) => (end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86_400_000)) : null);
@@ -94,6 +95,8 @@ export default async function ShellLayout({ children, params }: { children: Reac
             }
       }
       counts={{ applications: active, jobsNew: ent.can("alerts", "view") }}
+      // App v3 (Pedro, 2026-12-13): no first-visit tips at all; the shell mounts no TipsProvider.
+      v3={appV3For(settings, account.email)}
       tips={{ seen: readUiTips(account.uiTips).seen, accountKey: createHash("sha256").update(account.id).digest("hex").slice(0, 16) }}
       hidden={hidden}
       // APP-554: flame + XP in the top bar and Progresso in the sidebar (null with the switch off or hidden).

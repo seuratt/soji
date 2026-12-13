@@ -19,8 +19,8 @@ export const APP_ADMISSIONS_KEY = "app_admissions_open";
  */
 export const APP_PUBLIC_LAUNCH_KEY = "app_public_launch";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "app_v3" | "app_v3_preview";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "app_v3", "app_v3_preview"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -118,6 +118,13 @@ export type AppSettings = {
    * the new text may run on Codex.
    */
   aiCodexConsent: boolean;
+  /**
+   * App v3 (Pedro, 2026-12-13, AUDITORIA_MOTION_OPENBOT_PRO_V3): the OpenBot-like layer over v2 (faster motion, /pro dark
+   * palette with indigo + amber, dark by default, no first-visit tips, list + detail on wide screens). "off" (default),
+   * "preview" (only the e-mails in `app_v3_preview`) or "on" (everyone).
+   */
+  uiV3: UiV2Mode;
+  uiV3Preview: string[];
 };
 
 export type SoftFlagsMode = "hard" | "soft";
@@ -183,6 +190,8 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     publicLaunch: get(APP_PUBLIC_LAUNCH_KEY) === "true",
     proLandingV3: get("pro_landing_v3") !== "off",
     aiCodexConsent: get("ai_codex_consent") === "true",
+    uiV3: parseUiV2Mode(get("app_v3")),
+    uiV3Preview: parseUiV2Preview(get("app_v3_preview")),
   };
 }
 

@@ -29,6 +29,7 @@ export function SheetContent({
   className,
   children,
   size = "default",
+  dock = false,
   onOpenAutoFocus,
   onCloseAutoFocus,
   onInteractOutside,
@@ -37,19 +38,26 @@ export function SheetContent({
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   /** `wide` (APP-532 D): up to 1160 px, for an editor with a live preview beside it. Full screen below 900 px either way. */
   size?: "default" | "wide";
+  /**
+   * App v3 list + detail (2026-12-13): the panel sits beside the list (no scrim, not modal, the page keeps working).
+   * The Root must be `modal={false}` too. Clicks and focus outside keep it open; Esc and the close button close it.
+   * The panel makes room for itself on the page with `useDockSpace(open)` (hooks/use-v3).
+   */
+  dock?: boolean;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const returnTo = React.useRef<HTMLElement | null>(null);
+  const keepOpen = (e: Event) => e.preventDefault();
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Overlay className="v2-scrim" />
+      {!dock && <SheetPrimitive.Overlay className="v2-scrim" />}
       <SheetPrimitive.Content
         ref={ref}
-        className={cn("v2-sheet", size === "wide" && "v2-sheet--wide", className)}
-        aria-modal="true"
+        className={cn("v2-sheet", size === "wide" && "v2-sheet--wide", dock && "v2-sheet--dock", className)}
+        aria-modal={dock ? undefined : "true"}
         // A pending "Desfazer" toast stays usable above the layer (APP-513 QA F2).
-        onInteractOutside={withToastGuard(onInteractOutside)}
-        onFocusOutside={withToastGuard(onFocusOutside)}
+        onInteractOutside={dock ? keepOpen : withToastGuard(onInteractOutside)}
+        onFocusOutside={dock ? keepOpen : withToastGuard(onFocusOutside)}
         onOpenAutoFocus={(e) => {
           returnTo.current = document.activeElement as HTMLElement | null;
           onOpenAutoFocus?.(e);

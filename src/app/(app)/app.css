@@ -8,6 +8,8 @@
 @import "tw-animate-css";
 /* App v2 tokens and styles (APP-501), scoped to .soji-app[data-ui="v2"]; the App root layout always sets it. */
 @import "./app-v2.css";
+/* App v3 layer (2026-12-13): only under body[data-v3] (switch `app_v3`); overrides v2 tokens and adds the OpenBot-like motion. */
+@import "./app-v3.css";
 
 @custom-variant dark (&:is(.dark *));
 

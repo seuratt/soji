@@ -202,3 +202,108 @@ html.v3-sweeping::view-transition-new(root) { z-index: 1; }
 }
 
 /* Reduced motion: v2's global rule already brings every animation and transition to 1 ms; the sweep is skipped in JS. */
+
+/* ───────── 7. Level C shell: icon rail + context column (Pedro, 2026-12-13 · OpenBot's shell) ─────────
+ * Desktop only (≥ 900 px). Rail 56 px (frame colour, icons with tooltips), context column 240 px with the views and tools
+ * of the destination; the top bar's panel button hides the column (the rail stays). Phones keep the v2 bars. */
+.soji-app[data-ui="v2"][data-v3] {
+  --v3-rail-w: 56px;
+  --v3-ctx-w: 240px;
+  --v3-top-h: 52px;
+}
+@container shell (min-width: 900px) {
+  .soji-app[data-ui="v2"][data-v3] .v2-shell-grid { grid-template-columns: calc(var(--v3-rail-w) + var(--v3-ctx-w)) minmax(0, 1fr); }
+  .soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] { grid-template-columns: var(--v3-rail-w) minmax(0, 1fr); }
+  /* Top bar: a thin title strip (OpenBot's tab row); search lives in the column, the account in the rail. */
+  .soji-app[data-ui="v2"][data-v3] .v2-top { height: var(--v3-top-h); padding: 0 16px 0 10px; gap: 6px; }
+  .soji-app[data-ui="v2"][data-v3] .v2-top-title { display: block; flex: 1; font-size: 14px; font-weight: 600; letter-spacing: 0; }
+  .soji-app[data-ui="v2"][data-v3] :is(.v2-search, .v2-top-sp, .v2-me-top:not(.v3-rail-me)) { display: none; }
+  .soji-app[data-ui="v2"][data-v3] .v2-sheet.v2-sheet--dock { top: var(--v3-top-h); }
+}
+.soji-app[data-ui="v2"][data-v3] .v3-side,
+.soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v3-side {
+  flex-direction: row; gap: 0; padding: 0; overflow: hidden; background: var(--v2-surface); border-right: 1px solid var(--v2-border);
+}
+.dark .soji-app[data-ui="v2"][data-v3] .v3-side { background: var(--v3-frame); border-right-color: rgba(255, 255, 255, .05); }
+
+/* Rail */
+.soji-app[data-ui="v2"][data-v3] .v3-rail {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 0 0 var(--v3-rail-w);
+  width: var(--v3-rail-w); height: 100%; padding: 12px 0; border-right: 1px solid var(--v2-border);
+}
+.dark .soji-app[data-ui="v2"][data-v3] .v3-rail { border-right-color: rgba(255, 255, 255, .04); }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-logo { display: grid; place-items: center; margin-bottom: 8px; border-radius: 10px; }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-logo .v2-logo { width: 32px; height: 32px; border-radius: 10px; }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-logo:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"][data-v3] :is(.v3-rail-item, .v3-rail-add) {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: 10px; background: none; color: var(--v2-fg-3); cursor: pointer; text-decoration: none;
+}
+.soji-app[data-ui="v2"][data-v3] :is(.v3-rail-item, .v3-rail-add) svg { width: 19px; height: 19px; stroke-width: 1.75; }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-item:hover { background: var(--v2-surface-2); color: var(--v2-fg); }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-item[aria-current="page"] { background: var(--v2-brand-soft); color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-item[aria-current="page"] svg { stroke-width: 2.2; }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-item[aria-current="page"]::before {
+  content: ""; position: absolute; left: -8px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--v2-brand);
+}
+.soji-app[data-ui="v2"][data-v3] .v3-rail-add { margin-bottom: 8px; background: var(--v2-brand-btn); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16); }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-add:hover { background: var(--v2-brand-btn-hover); }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-add:active { transform: scale(.96); }
+.soji-app[data-ui="v2"][data-v3] :is(.v3-rail-item, .v3-rail-add):focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 1px; }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-nav { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-badge {
+  position: absolute; top: 3px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--v3-amber); color: #1a1205; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+  box-shadow: 0 0 0 2px var(--v2-surface);
+}
+.dark .soji-app[data-ui="v2"][data-v3] .v3-rail-badge { box-shadow: 0 0 0 2px var(--v3-frame); }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-foot { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.soji-app[data-ui="v2"][data-v3] .v3-rail-me { width: 40px; height: 40px; }
+
+/* Context column */
+.soji-app[data-ui="v2"][data-v3] .v3-ctx {
+  display: flex; flex-direction: column; flex: 0 0 var(--v3-ctx-w); width: var(--v3-ctx-w); min-width: 0; height: 100%;
+  padding: 14px 10px 12px; overflow-y: auto; overscroll-behavior: contain;
+  transition: opacity var(--v2-dur-base) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"][data-v3] .v2-shell-grid[data-collapsed] .v3-ctx { opacity: 0; }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-head { display: flex; flex-direction: column; padding: 2px 8px 12px; min-width: 0; }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-title { font-size: 15px; line-height: 20px; font-weight: 650; letter-spacing: -.01em; color: var(--v2-fg); }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-sub { font-size: 12px; line-height: 16px; color: var(--v2-fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-search {
+  display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 0 14px; padding: 0 6px 0 10px;
+  border: 1px solid var(--v2-border); border-radius: 8px; background: var(--v2-surface-2); color: var(--v2-fg-3);
+  font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+}
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-search > span { flex: 1; }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-search svg { width: 15px; height: 15px; }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-search:hover { border-color: var(--v2-border-strong); color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-search:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 1px; }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-groups { display: flex; flex-direction: column; gap: 16px; }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-group ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-group-title {
+  margin: 0 0 4px; padding: 0 8px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--v2-fg-3);
+}
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-link {
+  position: relative; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 7px;
+  color: var(--v2-fg-2); font-size: 13px; font-weight: 500; text-decoration: none;
+}
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-link-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-link:hover { background: var(--v2-surface-2); color: var(--v2-fg); }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-link[aria-current="page"] { background: var(--v2-surface-3); color: var(--v2-fg); font-weight: 600; }
+.dark .soji-app[data-ui="v2"][data-v3] .v3-ctx-link[aria-current="page"] { background: rgba(255, 255, 255, .06); }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-link:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-lock { width: 13px; height: 13px; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-count { font-size: 12px; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"][data-v3] .v3-ctx-foot { margin-top: auto; padding-top: 16px; }
+
+/* Denser content (OpenBot: 13–14 px, rows 40–44 px) */
+@container shell (min-width: 900px) {
+  .soji-app[data-ui="v2"][data-v3] .v2-row { min-height: 48px; padding: 8px 14px; }
+  .soji-app[data-ui="v2"][data-v3] .v2-page { padding-top: 4px; }
+}
+/* Controls the context column already shows (Vagas views) are not repeated on the page on desktop. */
+@container shell (min-width: 900px) {
+  .soji-app[data-ui="v2"][data-v3] .v3-dup { display: none; }
+}

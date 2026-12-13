@@ -42,7 +42,8 @@ export function JobsToolbar({ c, views, query, search, onSearch, onView, filterC
   const t = c.v2.bar;
   return (
     <div className="flex flex-wrap items-center gap-2" data-slot="jobs-toolbar">
-      <div className="min-w-0 max-w-full @max-[560px]/app:basis-full">
+      {/* v3 level C: on desktop the views live in the shell's context column (v3-dup hides this copy there). */}
+      <div className="v3-dup min-w-0 max-w-full @max-[560px]/app:basis-full">
         <Segmented<JobsView>
           block
           options={views.map((v) => ({ value: v, label: t.views[v] }))}

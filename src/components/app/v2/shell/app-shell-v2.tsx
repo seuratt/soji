@@ -5,7 +5,7 @@ import { viewDirection } from "@/components/app/v2/hooks/view-direction";
 import { useAuraFollow } from "@/components/app/v2/hooks/use-aura-follow";
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { NavPendingOverlay, useNavPending } from "./nav-pending";
 import { useTheme } from "next-themes";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
@@ -51,6 +51,11 @@ import { TIPS_COPY, cmdkLabel } from "@/lib/app/copy-tips-v2";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 import { syncProMember } from "@/lib/pro/gate-storage";
 import { V3Provider, centerOf, sweepTheme, useV3 } from "../hooks/use-v3";
+import { contextGroups } from "./nav-context";
+import { SHELL_V3_COPY } from "@/lib/app/copy-shell-v3";
+import { JOBS_COPY } from "@/lib/app/copy-jobs";
+import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
+import { Lock } from "lucide-react";
 
 /**
  * v2 shell (PLANO_REDESIGN_UX_UI.md §5.1, APP-511). Docs: docs/design-system/SOJI_APP_UI.md §5 "Shell".
@@ -221,7 +226,7 @@ function useJobsNewCount(enabled: boolean, locale: string): number {
   return n;
 }
 
-function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], upgrade, signOut, game, children }: AppShellV2Props) {
+function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], upgrade, signOut, game, paid, v3, children }: AppShellV2Props) {
   const c = SHELL_COPY[appLocale(locale)];
   const pathname = usePathname() ?? "";
   const shellRef = React.useRef<HTMLDivElement>(null);
@@ -285,6 +290,24 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
     <div ref={shellRef} className="v2-shell">
       <a href="#app-main" className="v2-skip">{c.top.skip}</a>
       <div className="v2-shell-grid" data-collapsed={collapsed ? "" : undefined}>
+        {v3 ? (
+          <RailV3
+            locale={locale}
+            base={base}
+            pathname={pathname}
+            active={active}
+            collapsed={collapsed}
+            jobsNew={jobsNew}
+            applications={counts.applications}
+            game={!!game}
+            scored={paid === true}
+            hidden={hidden}
+            locked={upgrade?.lockedTools ?? []}
+            planLabel={planLabel}
+            note={note}
+            meProps={meProps}
+          />
+        ) : (
         <aside className="v2-side" aria-label={c.nav.label}>
           <div className="v2-side-brand">
             <span className="v2-logo" aria-hidden="true">S</span>
@@ -342,6 +365,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
             <AccountMenu {...meProps} variant="side" />
           </div>
         </aside>
+        )}
 
         <div className="v2-col">
           <header className="v2-top">
@@ -479,7 +503,7 @@ type MeProps = {
   hidden: string[];
   signOut: () => Promise<void>;
   planLabel: string;
-  variant: "side" | "top";
+  variant: "side" | "top" | "rail";
 };
 
 function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeProps) {
@@ -505,6 +529,11 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
             <ChevronsUpDown aria-hidden="true" className="v2-me-chev" />
             <span className="sr-only">{c.me.open}</span>
           </button>
+        ) : variant === "rail" ? (
+          <button ref={trigger} type="button" className="v2-me-top v3-rail-me">
+            <span className="v2-avatar">{ini}</span>
+            <span className="sr-only">{c.me.open}</span>
+          </button>
         ) : (
           // Name = visible initials + "Account menu" (WCAG 2.5.3 label in name: the visible text is part of the name).
           <button ref={trigger} type="button" className="v2-me-top">
@@ -513,7 +542,7 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
           </button>
         )}
       </MenuTrigger>
-      <MenuContent align={variant === "side" ? "start" : "end"} side={variant === "side" ? "top" : "bottom"} className="v2-me-menu">
+      <MenuContent align={variant === "top" ? "end" : variant === "rail" ? "end" : "start"} side={variant === "side" ? "top" : variant === "rail" ? "right" : "bottom"} className="v2-me-menu">
         <MenuLabel>
           <span className="v2-me-menu-name">{user.name || user.email}</span>
           <span className="v2-me-menu-plan">{planLabel}</span>
@@ -555,3 +584,136 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
   );
 }
 
+type RailV3Props = {
+  locale: string;
+  base: string;
+  pathname: string;
+  active: DestinationKey | null;
+  collapsed: boolean;
+  jobsNew: number;
+  applications?: number;
+  game: boolean;
+  scored: boolean;
+  hidden: string[];
+  locked: string[];
+  planLabel: string;
+  note: ShellNote;
+  meProps: Omit<MeProps, "variant">;
+};
+
+/**
+ * App v3 · level C (Pedro, 2026-12-13): OpenBot's shell. A 56 px icon rail (logo, Registar, the destinations with
+ * tooltips and badges, the account) and a context column with the views and tools of the destination you are in (Vagas
+ * views, Candidaturas stages, Dinheiro and Perfil tools, the account pages). The top bar's panel button hides the
+ * column; the rail stays. Desktop only (≥ 900 px): phones keep the v2 top bar, bottom bar and +.
+ */
+function RailV3({ locale, base, pathname, active, collapsed, jobsNew, applications, game, scored, hidden, locked, planLabel, note, meProps }: RailV3Props) {
+  const l = appLocale(locale);
+  const c = SHELL_COPY[l];
+  const v = SHELL_V3_COPY[l];
+  const { openCapture } = useCapture();
+  const params = useSearchParams();
+  const groups = contextGroups({
+    active,
+    base,
+    pathname,
+    search: new URLSearchParams(params?.toString() ?? ""),
+    scored,
+    hidden,
+    locked,
+    game,
+    labels: {
+      groups: v.groups,
+      overview: v.overview,
+      allApplications: v.allApplications,
+      nav: c.nav,
+      views: JOBS_COPY[l].v2.bar.views,
+      status: APPLICATIONS_COPY[l].status,
+      tools: c.palette.tools,
+      progress: progressLabel(locale),
+      invites: c.me.invites,
+    },
+  });
+  const atProgress = game && pathname.replace(/\/$/, "") === `${base}/progress`;
+  return (
+    <aside className="v2-side v3-side" aria-label={c.nav.label}>
+      <div className="v3-rail">
+        <Link href={base} className="v3-rail-logo" aria-label="SOJI">
+          <span className="v2-logo" aria-hidden="true">S</span>
+        </Link>
+        <SideTip label={c.capture.register} show>
+          <button type="button" className="v3-rail-add" onClick={() => openCapture()} aria-label={c.capture.register}>
+            <Plus aria-hidden="true" />
+          </button>
+        </SideTip>
+        <nav className="v3-rail-nav" aria-label={c.nav.label}>
+          {destinations(base).map((d) => {
+            const Icon = ICONS[d.key];
+            const count = d.key === "applications" ? applications : undefined;
+            return (
+              <SideTip key={d.key} label={c.nav[d.key]} show>
+                <Link href={d.href} className="v3-rail-item" aria-current={active === d.key && !(d.key === "today" && atProgress) ? "page" : undefined} aria-label={c.nav[d.key]}>
+                  <Icon aria-hidden="true" />
+                  {d.key === "jobs" && jobsNew > 0 && (
+                    <span className="v3-rail-badge num">
+                      <span aria-hidden="true">{jobsNew > 9 ? "9+" : jobsNew}</span>
+                      <span className="sr-only">{c.counts.jobsNew[jobsNew === 1 ? 0 : 1].replace("{n}", String(jobsNew))}</span>
+                    </span>
+                  )}
+                  {!!count && <span className="sr-only">{c.counts.applications.replace("{n}", String(count))}</span>}
+                </Link>
+              </SideTip>
+            );
+          })}
+          {game && (
+            <SideTip label={progressLabel(locale)} show>
+              <Link href={`${base}/progress`} className="v3-rail-item" aria-current={atProgress ? "page" : undefined} aria-label={progressLabel(locale)}>
+                <Trophy aria-hidden="true" />
+              </Link>
+            </SideTip>
+          )}
+        </nav>
+        <div className="v3-rail-foot">
+          <SideTip label={c.me.help} show>
+            <Link href={`${base}/help`} className="v3-rail-item" aria-label={c.me.help} aria-current={pathname.startsWith(`${base}/help`) ? "page" : undefined}>
+              <LifeBuoy aria-hidden="true" />
+            </Link>
+          </SideTip>
+          <AccountMenu {...meProps} variant="rail" />
+        </div>
+      </div>
+      <div className="v3-ctx" inert={collapsed || undefined}>
+        <div className="v3-ctx-head">
+          <span className="v3-ctx-title">{active ? c.nav[active] : v.groups.account}</span>
+          <span className="v3-ctx-sub">{planLabel}</span>
+        </div>
+        <button type="button" className="v3-ctx-search" onClick={() => window.dispatchEvent(new Event("soji:palette"))}>
+          <Search aria-hidden="true" />
+          <span>{v.search}</span>
+          <kbd className="v2-kbd">⌘K</kbd>
+        </button>
+        <div className="v3-ctx-groups">
+          {groups.map((g) => (
+            <section key={g.id} className="v3-ctx-group" aria-label={g.title}>
+              <h2 className="v3-ctx-group-title">{g.title}</h2>
+              <ul>
+                {g.links.map((x) => (
+                  <li key={x.id}>
+                    <Link href={x.href} className="v3-ctx-link" aria-current={x.active ? "page" : undefined}>
+                      <span className="v3-ctx-link-label">{x.label}</span>
+                      {x.locked && <Lock aria-hidden="true" className="v3-ctx-lock" />}
+                      {x.id === "all" && g.id === "stages" && !!applications && <span className="v3-ctx-count num">{applications}</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <div className="v3-ctx-foot">
+          <SideNote note={note} c={c} />
+        </div>
+      </div>
+    </aside>
+  );
+}

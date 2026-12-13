@@ -44,7 +44,8 @@ export function sweepTheme(value: string, setTheme: (t: string) => void, from?: 
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const root = document.documentElement;
   const dark = value === "dark" || (value === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  if (!d.startViewTransition || reduce || dark === root.classList.contains("dark")) {
+  // A hidden tab aborts a view transition, so it just switches there.
+  if (!d.startViewTransition || reduce || document.visibilityState !== "visible" || dark === root.classList.contains("dark")) {
     setTheme(value);
     return;
   }
@@ -66,7 +67,8 @@ export function sweepTheme(value: string, setTheme: (t: string) => void, from?: 
       ),
     )
     .catch(() => {});
-  t.finished.finally(() => root.classList.remove("v3-sweeping"));
+  // An aborted transition rejects `finished` too (the theme change itself still ran in the callback).
+  t.finished.catch(() => {}).finally(() => root.classList.remove("v3-sweeping"));
 }
 
 /** Centre of the element that triggered a menu, for `sweepTheme` (the menu item itself is gone by then). */

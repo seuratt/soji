@@ -5,6 +5,7 @@ import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { fitBand, type FitBand } from "@/lib/app/fit-band";
 import { useOncePerSession } from "../hooks/use-once-per-session";
+import { RingShape, type RingSize } from "./match-ring";
 
 /** The shown value: rounded and kept within 0–100. */
 export const fitScoreValue = (score: number) => (Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : 0);
@@ -26,15 +27,20 @@ export function fitCountParts(text: string, value: number): { to: number; suffix
   const m = /^(\d+)(.*)$/.exec(text);
   return m && Number(m[1]) === value ? { to: value, suffix: m[2] } : null;
 }
-export function FitScore({ score, text, label, tip, inline, motionKey, className }: { score: number; text: string; label: string; tip?: string; inline?: boolean; motionKey?: string; className?: string }) {
+export function FitScore({ score, text, label, tip, inline, motionKey, className, size }: { score: number; text: string; label: string; tip?: string; inline?: boolean; motionKey?: string; className?: string; size?: RingSize }) {
   const value = fitScoreValue(score);
   const band: FitBand = fitBand(value);
   const ref = React.useRef<HTMLSpanElement>(null);
   const entrance = useOncePerSession(ref, motionKey);
-  const count = entrance === "full" ? fitCountParts(text, value) : null;
+  // Pedro 2026-12-14: a ring filled to the %, the number in the middle (rows: the number only; panel: "92 %").
+  const ring: RingSize = size ?? (inline ? "md" : "sm");
+  const shown = ring === "sm" ? String(value) : text;
+  const count = entrance === "full" ? fitCountParts(shown, value) : null;
   const pill = (
-    <span
+    <RingShape
       ref={ref}
+      fill={value}
+      size={ring}
       className={cn("v2-fit num", `v2-fit--${band}`, className)}
       data-slot="v2-fit-score"
       data-band={band}
@@ -45,9 +51,9 @@ export function FitScore({ score, text, label, tip, inline, motionKey, className
       style={count ? ({ "--v2-fit-to": count.to } as React.CSSProperties) : undefined}
       {...(inline ? {} : { "data-row-control": "" })}
     >
-      <span className="v2-fit-text" aria-hidden>{text}</span>
+      <span className="v2-fit-text v2-mring-num" aria-hidden>{shown}</span>
       <span className="sr-only">{label}</span>
-    </span>
+    </RingShape>
   );
   if (inline || !tip) return pill;
   return (

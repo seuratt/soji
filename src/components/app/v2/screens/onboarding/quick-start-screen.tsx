@@ -1,5 +1,6 @@
 "use client";
 
+import { MatchRingLocked } from "@/components/app/v2/ui/match-ring";
 import * as React from "react";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 import { Check, Sparkles } from "lucide-react";
@@ -12,7 +13,6 @@ import { Segmented } from "@/components/app/v2/ui/segmented";
 import { List } from "@/components/app/v2/ui/list";
 import { Panel } from "@/components/app/v2/ui/panel";
 import { Row } from "@/components/app/v2/ui/row";
-import { MatchLevel } from "@/components/app/v2/ui/match-level";
 import { FitScore } from "@/components/app/v2/ui/fit-score";
 import { RowSkeleton, LoadingStatus } from "@/components/app/v2/ui/skeleton";
 import { FlowShell } from "@/components/app/v2/shell/flow-shell";
@@ -511,7 +511,7 @@ export function QuickStartScreen({
                             match.paid && j.score != null ? (
                               <FitScore score={j.score} text={`${j.score} %`} label={`${t.level[j.level]} · ${j.score} %`} />
                             ) : (
-                              <MatchLevel level={j.level} text={t.levelShort[j.level]} label={t.level[j.level]} locked lockedLabel={t.lockedPctLabel} />
+                              <MatchRingLocked label={t.lockedPctLabel} />
                             )
                           }
                         />

@@ -1,5 +1,6 @@
 "use client";
 
+import { MatchRingEmpty, MatchRingLocked } from "@/components/app/v2/ui/match-ring";
 import * as React from "react";
 import { useSkeletonSwap } from "@/components/app/v2/hooks/use-skeleton-swap";
 import { SHARED_TITLE_CLASS } from "@/components/app/v2/ui/shared-title";
@@ -47,7 +48,6 @@ import type { ApplyData } from "@/lib/app/apply-data";
 import { applyCopyFor, type APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import { CV_V2_COPY } from "@/lib/app/copy-cv-v2";
 import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
-import { MatchLevel } from "@/components/app/v2/ui/match-level";
 import { ApplyDoneDialog } from "./apply-done";
 import { PRO_CARD_COPY, PRO_CARD_PLAIN } from "@/lib/app/copy-apply-done";
 import { Panel } from "@/components/app/v2/ui/panel";
@@ -664,7 +664,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
             <section aria-labelledby="jp-level" className="flex flex-col gap-2" data-testid="panel-level">
               <h3 id="jp-level" className="v2-heading flex flex-wrap items-center gap-2">
                 {oa.panel.levelTitle}
-                <MatchLevel level={job.level} text={oa.levelShort[job.level]} label={oa.level[job.level]} locked lockedLabel={oa.lockedPctLabel} />
+                <MatchRingLocked size="md" label={oa.lockedPctLabel} />
               </h3>
               {moment("pct") && ondaB ? (
                 <div className="flex flex-col gap-1" data-onda-b-moment="pct">
@@ -688,8 +688,22 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
               <ProCard l={l} href={billingHref} />
             </section>
           ) : !paid ? (
-            // Pedro 14/12: the blurred tailored CV shows on every job, also without a free match level (plain copy).
-            <ProCard l={l} href={billingHref} plain />
+            <>
+              {/* Pedro 14/12: no CV yet → the empty ring and the way to a match (the applied stage has its own card). */}
+              {onda?.matchHref && stage !== "applied" && (
+                <section className="flex items-center gap-3" data-testid="panel-ring-empty">
+                  <MatchRingEmpty label={oa.panel.ringEmpty} />
+                  <div className="flex min-w-0 flex-col items-start">
+                    <p className="v2-label">{oa.panel.levelTitle}</p>
+                    <Button variant="link" size="sm" asChild>
+                      <Link href={onda.matchHref}>{oa.panel.ringEmpty}</Link>
+                    </Button>
+                  </div>
+                </section>
+              )}
+              {/* Pedro 14/12: the blurred tailored CV shows on every job, also without a free match level (plain copy). */}
+              <ProCard l={l} href={billingHref} plain />
+            </>
           ) : null /* Test 13/12: the free "Podes candidatar-te? · Porque te serve" padlock row is gone (read as a locked job). */}
 
           {(paid ? [...(job.fitText ?? []), ...shownHints] : shownHints).length > 0 && (

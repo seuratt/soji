@@ -1,5 +1,6 @@
 "use client";
 
+import { MatchRingLocked } from "@/components/app/v2/ui/match-ring";
 import * as React from "react";
 import { openWithSharedTitle } from "@/components/app/v2/ui/shared-title";
 import { cutTitle } from "../../ui/cut-title";
@@ -10,7 +11,6 @@ import { Tip } from "@/components/app/v2/ui/tip";
 import type { TipBinding } from "@/components/app/v2/hooks/tips";
 import { EligibilityIcon, type EligibilityStatus } from "@/components/app/v2/ui/eligibility-icon";
 import { FitScore } from "@/components/app/v2/ui/fit-score";
-import { MatchLevel } from "@/components/app/v2/ui/match-level";
 import type { MatchLevel as Level } from "@/lib/app/onda-a";
 
 export type JobRowLevels = { text: Record<Level, string>; label: Record<Level, string>; locked: string };
@@ -140,7 +140,7 @@ export function JobRow({ job, c, locale, now, locked, levels, selectable, select
   const warn = !!job.elig && (job.elig.status === "check" || (fitNote && job.elig.status === "ok"));
   const fitFill = (t: string) => t.replace("{n}", String(fitPct)).replace("{band}", c.v2.panel.fitBands[fitBand(fitPct)]);
   const trailing = locked && levels && job.level ? (
-    <MatchLevel level={job.level} text={levels.text[job.level]} label={levels.label[job.level]} locked lockedLabel={levels.locked} />
+    <MatchRingLocked label={levels.locked} />
   ) : locked ? null : fitBlocked && fitLabel ? (
     // The reason in words on wide rows (the icon's label carries it for screen readers and on phones).
     <span className="flex min-w-0 items-center gap-2">

@@ -147,3 +147,46 @@
     animation: none;
   }
 }
+
+/* MatchRing (Pedro 2026-12-14): the match as a ring filled to the %, number in the middle. FitScore (paid) uses the same
+ * shape; the free plan sees it blurred (no real number in the page); no CV: the empty track and "?". */
+.soji-app[data-ui="v2"] {
+  & .v2-mring {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    color: var(--v2-fg-2);
+    --v2-mring-color: var(--v2-fg-3);
+  }
+  & .v2-mring--sm { width: 32px; height: 32px; font-size: 11px; }
+  & .v2-mring--md { width: 48px; height: 48px; font-size: 13px; }
+  & .v2-mring-svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  & .v2-mring-track { fill: none; stroke: color-mix(in srgb, var(--v2-fg) 14%, transparent); stroke-width: 3.5; }
+  & .v2-mring-bar { fill: none; stroke: var(--v2-mring-color); stroke-width: 3.5; stroke-linecap: round; }
+  & .v2-mring-num { position: relative; font-weight: 700; line-height: 1; letter-spacing: -0.01em; white-space: nowrap; }
+  & .v2-mring--md .v2-mring-num { font-size: 12px; }
+
+  /* FitScore as a ring: the pill look goes, the band colours the stroke and the number. */
+  & .v2-fit.v2-mring { height: auto; min-width: 0; padding: 0; border-radius: 50%; background: none; font-size: inherit; }
+  & .v2-fit.v2-mring--sm { height: 32px; font-size: 11px; }
+  & .v2-fit.v2-mring--md { height: 48px; }
+  & .v2-fit--top.v2-mring { --v2-mring-color: var(--v2-success); color: var(--v2-success); }
+  & .v2-fit--high.v2-mring { --v2-mring-color: var(--v2-brand); color: var(--v2-brand-text); }
+  & .v2-fit--mid.v2-mring { --v2-mring-color: var(--v2-fg-3); color: var(--v2-fg-2); }
+  & .v2-fit.v2-mring[data-enter] { overflow: visible; }
+  & .v2-fit.v2-mring[data-glow]::after { border-radius: 50%; overflow: hidden; }
+  /* Entrance (once per session, FitScore motionKey): the ring fills from 0 while the number counts. */
+  & .v2-fit.v2-mring[data-enter="full"] .v2-mring-bar { animation: v2-mring-fill var(--v2-dur-count) var(--v2-ease-out) both; }
+
+  /* Locked (free plan): everything blurred, the number is a placeholder. */
+  & .v2-mring--locked { --v2-mring-color: var(--v2-brand); color: var(--v2-brand-text); }
+  & .v2-mring--locked .v2-mring-svg { filter: blur(1.2px); }
+  & .v2-mring--locked .v2-mring-num { filter: blur(2.5px); opacity: .85; user-select: none; }
+  & .v2-mring--locked.v2-mring--md .v2-mring-num { filter: blur(3.5px); }
+  & .v2-mring--empty .v2-mring-num { filter: blur(2.5px); color: var(--v2-fg-3); }
+}
+@keyframes v2-mring-fill { from { stroke-dasharray: 0 100; } }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] .v2-fit.v2-mring .v2-mring-bar { animation: none; }
+}

@@ -482,6 +482,13 @@ import { List } from "@/components/app/v2/ui/list";
 - **Acessibilidade:** o texto visível é `aria-hidden` e o leitor de ecrã lê `label` ("Compatibilidade 92 %"). `tip` mostra a faixa num tooltip para rato. `inline` tira o tooltip e a marca de controlo de linha (dentro de um título, como no painel).
 - **Quando usar:** na linha de uma vaga compatível (Pro e trial), no lugar do visto de elegibilidade; ao lado de "Porque te serve" no painel. **Quando não usar:** no Grátis (sem pontuação, fica o cadeado), em vagas que não são compatíveis, para completude (é o `ProgressRing`) ou para estados (é o `Chip`).
 
+#### MatchRing (`src/components/app/v2/ui/match-ring.tsx`) · 14/12
+
+- **O que é:** o match perfil ↔ vaga como anel (SVG, classes `v2-mring*`, não confundir com o `ProgressRing` cónico) preenchido até ao %, número ao centro. `sm` 32 px (linhas, Hoje), `md` 48 px (cabeçalho do painel). O `FitScore` (Pro) desenha-se com este anel (`RingShape`), cores das faixas (≥ 85 verde, 70–84 índigo, resto cinza); entra uma vez por sessão a encher de 0 enquanto o número conta.
+- **Grátis (`MatchRingLocked`):** anel e número desfocados (decisão do Pedro 14/12: tudo desfocado, sem palavra de nível). O número é um marcador fixo e o enchimento é decorativo: o % real nunca chega ao browser. Leitores de ecrã ouvem o que o Pro acrescenta.
+- **Sem CV (`MatchRingEmpty`):** só o trilho e um "?" desfocado, com "Adiciona o CV para veres o teu match" no painel. Nas linhas não aparece nada.
+- **Substitui** o `MatchLevel` nas linhas, no Hoje, no painel e no passo 3 do wizard. O `MatchLevel` fica na biblioteca mas sem uso nos ecrãs.
+
 #### MatchLevel · `v2/ui/match-level.tsx` · Onda A (13/12)
 `<MatchLevel level="strong" text="Forte" label="Match forte" locked lockedLabel="O % exato, o porquê e o que falta vêm com o SOJI Pro" />`
 - **O que é:** o match de uma vaga no plano Grátis, em palavras (forte / bom / fraco), pílula de 24 px, 12/650. Mesmas cores das faixas do `FitScore` (`matchLevel` em `src/lib/app/onda-a.ts`: forte ≥ 85, bom 70–84, fraco abaixo). Nunca mostra um número.

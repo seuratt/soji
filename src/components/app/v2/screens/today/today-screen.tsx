@@ -1,5 +1,6 @@
 "use client";
 
+import { MatchRingLocked } from "@/components/app/v2/ui/match-ring";
 import * as React from "react";
 import Link from "next/link";
 import { AlarmClock, CalendarClock, Clock, FileUp, Hourglass, Search, Send, Sparkles } from "lucide-react";
@@ -16,7 +17,6 @@ import type { SojiJob } from "@/lib/app/jobs-feed";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { ForYou } from "./for-you";
 import { UpNext } from "./up-next";
-import { MatchLevel } from "@/components/app/v2/ui/match-level";
 import { FitScore } from "@/components/app/v2/ui/fit-score";
 import type { MatchLevel as MatchLevelId } from "@/lib/app/onda-a";
 import { AcademyRow } from "./academy-row";
@@ -144,7 +144,7 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
                   j.score != null ? (
                     <FitScore score={j.score} text={`${j.score} %`} label={`${j.levelLabel} · ${j.score} %`} />
                   ) : (
-                    <MatchLevel level={j.level} text={j.levelShort} label={j.levelLabel} locked lockedLabel={t3.lockedLabel} />
+                    <MatchRingLocked label={t3.lockedLabel} />
                   )
                 }
               />

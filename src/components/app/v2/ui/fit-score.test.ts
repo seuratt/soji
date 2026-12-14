@@ -10,7 +10,10 @@ const CSS = readFileSync(path.join(process.cwd(), "src/app/(app)/app-v2.css"), "
 describe("FitScore (APP-551)", () => {
   it("shows the number, reads the label and colours by band", () => {
     const out = renderToStaticMarkup(h(FitScore, { score: 92, text: "92 %", label: "Compatibilidade 92 %", inline: true }));
-    expect(out).toContain('<span class="v2-fit-text" aria-hidden="true">92 %</span>');
+    expect(out).toContain('<span class="v2-fit-text v2-mring-num" aria-hidden="true">92 %</span>');
+    // Pedro 14/12: a ring filled to the % (pathLength 100), rows show the number only.
+    expect(out).toContain('stroke-dasharray="92 100"');
+    expect(renderToStaticMarkup(h(FitScore, { score: 92, text: "92 %", label: "x" }))).toContain('aria-hidden="true">92</span>');
     expect(out).toContain('<span class="sr-only">Compatibilidade 92 %</span>');
     expect(out).toContain("v2-fit--top");
     expect(renderToStaticMarkup(h(FitScore, { score: 78, text: "78 %", label: "x", inline: true }))).toContain("v2-fit--high");
@@ -41,5 +44,15 @@ describe("FitScore (APP-551)", () => {
     expect(fitCountParts("92%", 92)).toEqual({ to: 92, suffix: "%" });
     expect(fitCountParts("%92", 92)).toBeNull();
     expect(fitCountParts("91 %", 92)).toBeNull();
+  });
+});
+
+describe("MatchRing (Pedro 14/12)", () => {
+  it("locked: blurred placeholder, never the real %", async () => {
+    const { MatchRingLocked, MatchRingEmpty } = await import("./match-ring");
+    const out = renderToStaticMarkup(h(MatchRingLocked, { label: "O % exato vem com o Pro" }));
+    expect(out).toContain("v2-mring--locked");
+    expect(out).toContain('<span class="sr-only">O % exato vem com o Pro</span>');
+    expect(renderToStaticMarkup(h(MatchRingEmpty, { label: "Adiciona o CV" }))).toContain('stroke-dasharray="0 100"');
   });
 });

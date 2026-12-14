@@ -90,6 +90,7 @@ type Copy = {
     body: string;
     cta: string;
     levelTitle: string;
+    ringEmpty: string;
     lockLine: string;
     lockCta: string;
     alertTitle: string;
@@ -188,6 +189,7 @@ const en: Copy = {
     body: "1 minute: your CV, your country and the role you want. Then we sort every job by how well it fits you.",
     cta: "See my match",
     levelTitle: "Your match",
+    ringEmpty: "Add your CV to see your match",
     lockLine: "See the exact %, why it fits you and what you're missing.",
     lockCta: "SOJI Pro",
     alertTitle: "Jobs like this by e-mail",
@@ -286,6 +288,7 @@ const pt: Copy = {
     body: "1 minuto: o teu CV, o teu país e o cargo que queres. Depois ordenamos todas as vagas pelo que mais te serve.",
     cta: "Ver o meu match",
     levelTitle: "O teu match",
+    ringEmpty: "Adiciona o CV para veres o teu match",
     lockLine: "Vê o % exato, porque te serve e o que te falta.",
     lockCta: "SOJI Pro",
     alertTitle: "Vagas como esta por email",
@@ -384,6 +387,7 @@ const es: Copy = {
     body: "1 minuto: tu CV, tu país y el puesto que quieres. Después ordenamos todas las ofertas por cuánto encajan contigo.",
     cta: "Ver mi match",
     levelTitle: "Tu match",
+    ringEmpty: "Añade tu CV para ver tu match",
     lockLine: "Mira el % exacto, por qué encaja contigo y qué te falta.",
     lockCta: "SOJI Pro",
     alertTitle: "Ofertas como esta por email",

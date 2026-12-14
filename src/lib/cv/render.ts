@@ -69,7 +69,7 @@ export function applyFills(doc: CvDoc, fills: CvFills | null | undefined) {
 export const cvSectionLabels = (locale: string | null | undefined): CvSectionLabels => CV_SECTION_LABELS[isCvDocLocale(locale) ? locale : "en"];
 
 export function docToText(doc: CvDoc, contact: Contact = {}, order?: string[], labels: CvSectionLabels = CV_SECTION_LABELS.en) {
-  const L = (k: keyof CvSectionLabels) => labels[k].toUpperCase();
+  const L = (k: Exclude<keyof CvSectionLabels, "contact">) => labels[k].toUpperCase();
   const lines: string[] = [];
   if (contact.name) lines.push(contact.name);
   const reach = [contact.email, contact.phone, contact.location].filter(Boolean).join(" | ");

@@ -47,9 +47,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ locale: 
 
   if (format === "txt") return new Response(docToText(doc, contact, order, labels), { headers: headers("text/plain; charset=utf-8", "txt") });
   if (format === "docx") {
-    const bytes = buildDocx(doc, contact, labels, template, order);
+    const bytes = buildDocx(doc, contact, labels, template, order, v.accent);
     return new Response(Buffer.from(bytes), { headers: headers("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx") });
   }
-  const pdf = await buildCvPdf(doc, contact, { mode: "final", country: p?.country ?? "", title: label, template, labels, order });
+  const pdf = await buildCvPdf(doc, contact, { mode: "final", country: p?.country ?? "", title: label, template, labels, order, accent: q.has("accent") ? q.get("accent") : v.accent });
   return new Response(Buffer.from(pdf), { headers: headers("application/pdf", "pdf") });
 }

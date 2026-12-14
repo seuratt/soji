@@ -1,7 +1,7 @@
 import { zipSync, strToU8 } from "fflate";
 import { CvAnalysisResult } from "@/lib/cv/schema";
 import type { CvDoc, Contact, CvSectionLabels } from "@/lib/cv/render";
-import { normalizeOrder, type CvSectionKey, type CvTemplate } from "@/lib/cv/cv-options";
+import { CV_ACCENTS, isCvAccent, normalizeOrder, type CvSectionKey, type CvTemplate } from "@/lib/cv/cv-options";
 
 /**
  * CV versions (APP-063): the document format is the one the CV Review already uses for its PDF and checker (CvDoc),
@@ -54,11 +54,18 @@ export const DOCX_STYLES: Record<CvTemplate, { font: string; body: number; head:
   modern: { font: "Calibri", body: 21, head: 22, name: 44, color: "1F2937", spacing: 0 },
   executive: { font: "Georgia", body: 21, head: 19, name: 40, color: "1F2937", spacing: 30 },
   minimal: { font: "Arial", body: 21, head: 21, name: 36, color: "000000", spacing: 0 },
+  // CV Studio models: Word stays one column (the side column and the band are PDF only); font and colour follow the model.
+  elegant: { font: "Georgia", body: 22, head: 20, name: 46, color: "1F2937", spacing: 20 },
+  bold: { font: "Arial", body: 21, head: 24, name: 52, color: "3730A3", spacing: 0 },
+  banner: { font: "Calibri", body: 21, head: 22, name: 46, color: "0F766E", spacing: 0 },
+  sidebar: { font: "Calibri", body: 20, head: 21, name: 42, color: "1F2937", spacing: 0 },
+  split: { font: "Arial", body: 20, head: 21, name: 42, color: "9F1239", spacing: 0 },
 };
 
 /** Minimal, valid .docx (WordprocessingML) from a CvDoc: headings bold, bullets as "•" lines. Opens in Word, Pages, Google Docs. */
-export function buildDocx(doc: CvDoc, contact: Contact, labels: Omit<CvSectionLabels, "summary"> & { summary?: string }, template: CvTemplate = "classic", order?: readonly string[] | null): Uint8Array {
-  const st = DOCX_STYLES[template] ?? DOCX_STYLES.classic;
+export function buildDocx(doc: CvDoc, contact: Contact, labels: Omit<CvSectionLabels, "summary"> & { summary?: string }, template: CvTemplate = "classic", order?: readonly string[] | null, accent?: string | null): Uint8Array {
+  const own = DOCX_STYLES[template] ?? DOCX_STYLES.classic;
+  const st = accent && isCvAccent(accent) ? { ...own, color: CV_ACCENTS[accent].slice(1).toUpperCase() } : own;
   const font = `<w:rFonts w:ascii="${st.font}" w:hAnsi="${st.font}" w:cs="${st.font}"/>`;
   const p = (text: string, o: { bold?: boolean; size?: number; space?: number; color?: string; spacing?: number } = {}) =>
     `<w:p><w:pPr><w:spacing w:after="${o.space ?? 80}"/></w:pPr><w:r><w:rPr>${font}${o.bold ? "<w:b/>" : ""}${o.color ? `<w:color w:val="${o.color}"/>` : ""}${o.spacing ? `<w:spacing w:val="${o.spacing}"/>` : ""}<w:sz w:val="${o.size ?? st.body}"/></w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`;

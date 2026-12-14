@@ -1,3 +1,4 @@
+import type { CvTemplate } from "@/lib/cv/cv-options";
 import type { AppLocale } from "./copy";
 
 /** CV versions copy (APP-063). Parity tested in copy.test.ts. */
@@ -56,7 +57,7 @@ type CvExtra = {
     discard: string;
   };
   language: string;
-  templates: { label: string; choose: string; preview: string; use: string; current: string; names: Record<"classic" | "compact" | "modern" | "executive" | "minimal", string>; hints: Record<"classic" | "compact" | "modern" | "executive" | "minimal", string>; note: string };
+  templates: { label: string; choose: string; preview: string; use: string; current: string; names: Record<CvTemplate, string>; hints: Record<CvTemplate, string>; note: string };
   score: { label: string; none: string; improve: string; analyze: string; title: string; empty: string; delta: string; categories: Record<"format" | "structure" | "contact" | "impact" | "language", string>; error: string; thin: string };
   filters: { label: string; all: string; sort: string; byDate: string; byScore: string; mm: string; limit: string };
   usedIn: { one: string; many: string };
@@ -157,9 +158,9 @@ export const CV_COPY: Record<AppLocale, C> = {
       preview: "Preview",
       use: "Use this model",
       current: "In use",
-      names: { classic: "Classic", compact: "Compact", modern: "Modern", executive: "Executive", minimal: "Minimal" },
-      hints: { classic: "Blue headings, balanced spacing.", compact: "Smaller text, fits more on a page.", modern: "Larger name, more air.", executive: "Spaced capital headings, thin rules.", minimal: "Black only, generous spacing." },
-      note: "All five are one column with real text, so application systems read them the same way. Word keeps the font and heading style; plain text has no model.",
+      names: { classic: "Classic", compact: "Compact", modern: "Modern", executive: "Executive", minimal: "Minimal", elegant: "Elegant", bold: "Bold", banner: "Banner", sidebar: "Sidebar", split: "Side column" },
+      hints: { classic: "Blue headings, balanced spacing.", compact: "Smaller text, fits more on a page.", modern: "Larger name, more air.", executive: "Spaced capital headings, thin rules.", minimal: "Black only, generous spacing.", elegant: "Serif type, centred name and headings.", bold: "Big name, headings marked with a colour block.", banner: "Name and contacts on a colour band at the top.", sidebar: "Dark side column with contacts, skills and languages.", split: "Light column on the right for contacts and skills." },
+      note: "The one-column models are read the same way by application systems; Sidebar and Side column are more visual but some systems read two columns out of order.",
     },
     score: {
       label: "Score",
@@ -300,9 +301,9 @@ export const CV_COPY: Record<AppLocale, C> = {
       preview: "Pré-visualizar",
       use: "Usar este modelo",
       current: "Em uso",
-      names: { classic: "Clássico", compact: "Compacto", modern: "Moderno", executive: "Executivo", minimal: "Minimalista" },
-      hints: { classic: "Títulos a azul, espaço equilibrado.", compact: "Letra mais pequena, cabe mais numa página.", modern: "Nome maior, mais espaço.", executive: "Títulos em maiúsculas espaçadas, linhas finas.", minimal: "Só preto, muito espaço." },
-      note: "Os cinco têm uma coluna e texto real, por isso os sistemas de candidatura leem-nos da mesma forma. O Word mantém a letra e o estilo dos títulos; o texto simples não tem modelo.",
+      names: { classic: "Clássico", compact: "Compacto", modern: "Moderno", executive: "Executivo", minimal: "Minimalista", elegant: "Elegante", bold: "Marcante", banner: "Faixa", sidebar: "Barra lateral", split: "Coluna lateral" },
+      hints: { classic: "Títulos a azul, espaço equilibrado.", compact: "Letra mais pequena, cabe mais numa página.", modern: "Nome maior, mais espaço.", executive: "Títulos em maiúsculas espaçadas, linhas finas.", minimal: "Só preto, muito espaço.", elegant: "Letra serifada, nome e títulos ao centro.", bold: "Nome grande, títulos marcados com um bloco de cor.", banner: "Nome e contactos numa faixa de cor no topo.", sidebar: "Coluna escura com contactos, competências e línguas.", split: "Coluna clara à direita para contactos e competências." },
+      note: "Os modelos de uma coluna leem-se da mesma forma nos sistemas de candidatura; Barra lateral e Coluna lateral são mais visuais, mas alguns sistemas leem duas colunas fora de ordem.",
     },
     score: {
       label: "Pontuação",
@@ -443,9 +444,9 @@ export const CV_COPY: Record<AppLocale, C> = {
       preview: "Vista previa",
       use: "Usar este modelo",
       current: "En uso",
-      names: { classic: "Clásico", compact: "Compacto", modern: "Moderno", executive: "Ejecutivo", minimal: "Minimalista" },
-      hints: { classic: "Títulos en azul, espacio equilibrado.", compact: "Letra más pequeña, cabe más en una página.", modern: "Nombre más grande, más aire.", executive: "Títulos en mayúsculas espaciadas, líneas finas.", minimal: "Solo negro, mucho espacio." },
-      note: "Los cinco tienen una columna y texto real, así que los sistemas de candidatura los leen igual. Word mantiene la letra y el estilo de los títulos; el texto plano no tiene modelo.",
+      names: { classic: "Clásico", compact: "Compacto", modern: "Moderno", executive: "Ejecutivo", minimal: "Minimalista", elegant: "Elegante", bold: "Marcado", banner: "Franja", sidebar: "Barra lateral", split: "Columna lateral" },
+      hints: { classic: "Títulos en azul, espacio equilibrado.", compact: "Letra más pequeña, cabe más en una página.", modern: "Nombre más grande, más aire.", executive: "Títulos en mayúsculas espaciadas, líneas finas.", minimal: "Solo negro, mucho espacio.", elegant: "Letra con serifa, nombre y títulos centrados.", bold: "Nombre grande, títulos marcados con un bloque de color.", banner: "Nombre y contactos en una franja de color arriba.", sidebar: "Columna oscura con contactos, competencias e idiomas.", split: "Columna clara a la derecha para contactos y competencias." },
+      note: "Los modelos de una columna se leen igual en los sistemas de selección; Barra lateral y Columna lateral son más visuales, pero algunos sistemas leen dos columnas fuera de orden.",
     },
     score: {
       label: "Puntuación",

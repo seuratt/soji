@@ -1,4 +1,4 @@
-import { CV_TEMPLATES, isCvTemplate, type CvTemplate } from "./cv-options";
+import { CV_ACCENTS, CV_TEMPLATES, CV_TEMPLATE_META, SIDE_SECTIONS, isCvAccent, isCvTemplate, type CvTemplate } from "./cv-options";
 import { PDFDocument, StandardFonts, rgb, setCharacterSpacing, type PDFFont, type PDFPage } from "pdf-lib";
 import { MARKER_RE } from "./validate";
 import { CV_SECTION_LABELS, type CvDoc, type Contact, type CvSectionLabels } from "./render";
@@ -50,32 +50,58 @@ export const PDF_TEMPLATES: PdfTemplate[] = ["classic", "compact", "modern"];
 const SLATE = rgb(0x1f / 255, 0x29 / 255, 0x37 / 255);
 const GRAY = rgb(0xb8 / 255, 0xbd / 255, 0xc7 / 255);
 const BLACK = rgb(0, 0, 0);
-type Tpl = { margin: number; body: number; bulletLead: number; nameSz: number; accent: ReturnType<typeof rgb>; rule: ReturnType<typeof rgb> | null; ruleW: number; headSz: number; tracking: number; headGap: number };
+const WHITE = rgb(1, 1, 1);
+const PALE = rgb(0xf3 / 255, 0xf4 / 255, 0xf6 / 255);
+type Color = ReturnType<typeof rgb>;
+/**
+ * `serif`: Times instead of Helvetica (elegant). `center`: name, contacts and headings centred (elegant). `bar`: a small
+ * filled block before each heading instead of a rule (bold). `ruleAccent`: the rule follows the picked accent colour.
+ */
+type Tpl = { margin: number; body: number; bulletLead: number; nameSz: number; accent: Color; rule: Color | null; ruleW: number; headSz: number; tracking: number; headGap: number; serif?: boolean; center?: boolean; bar?: boolean; ruleAccent?: boolean; datesAccent?: boolean };
 const TEMPLATES: Record<CvTemplate, Tpl> = {
-  classic: { margin: 51, body: 10.5, bulletLead: 14, nameSz: 18, accent: ACCENT, rule: ACCENT, ruleW: 0.6, headSz: 11, tracking: 0, headGap: 12 },
+  classic: { margin: 51, body: 10.5, bulletLead: 14, nameSz: 18, accent: ACCENT, rule: ACCENT, ruleW: 0.6, headSz: 11, tracking: 0, headGap: 12, ruleAccent: true },
   compact: { margin: 40, body: 9.5, bulletLead: 12.5, nameSz: 17, accent: SLATE, rule: GRAY, ruleW: 0.5, headSz: 11, tracking: 0, headGap: 12 },
   modern: { margin: 56, body: 10.5, bulletLead: 15, nameSz: 22, accent: SLATE, rule: GRAY, ruleW: 1, headSz: 11, tracking: 0, headGap: 12 },
-  executive: { margin: 54, body: 10.5, bulletLead: 14.5, nameSz: 20, accent: SLATE, rule: SLATE, ruleW: 0.4, headSz: 9.5, tracking: 0.6, headGap: 14 },
+  executive: { margin: 54, body: 10.5, bulletLead: 14.5, nameSz: 20, accent: SLATE, rule: SLATE, ruleW: 0.4, headSz: 9.5, tracking: 0.6, headGap: 14, ruleAccent: true },
   minimal: { margin: 60, body: 10.5, bulletLead: 15.5, nameSz: 18, accent: BLACK, rule: null, ruleW: 0, headSz: 10.5, tracking: 0, headGap: 18 },
+  elegant: { margin: 58, body: 11, bulletLead: 15, nameSz: 24, accent: SLATE, rule: GRAY, ruleW: 0.5, headSz: 10.5, tracking: 0.6, headGap: 16, serif: true, center: true },
+  bold: { margin: 48, body: 10.5, bulletLead: 14.5, nameSz: 28, accent: rgb(0x37 / 255, 0x30 / 255, 0xa3 / 255), rule: null, ruleW: 0, headSz: 12, tracking: 0, headGap: 14, bar: true, datesAccent: true },
+  banner: { margin: 48, body: 10.5, bulletLead: 14.5, nameSz: 24, accent: rgb(0x0f / 255, 0x76 / 255, 0x6e / 255), rule: GRAY, ruleW: 0.6, headSz: 11, tracking: 0, headGap: 12 },
+  sidebar: { margin: 36, body: 10, bulletLead: 13.5, nameSz: 22, accent: SLATE, rule: GRAY, ruleW: 0.6, headSz: 10.5, tracking: 0, headGap: 12 },
+  split: { margin: 40, body: 10, bulletLead: 13.5, nameSz: 22, accent: rgb(0x9f / 255, 0x12 / 255, 0x39 / 255), rule: null, ruleW: 0, headSz: 10.5, tracking: 0, headGap: 12, bar: true },
 };
+const hexColor = (h: string): Color => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 
 export type PdfSection = "summary" | "experience" | "education" | "skills" | "languages" | "certifications" | "links";
 export const DEFAULT_ORDER: PdfSection[] = ["summary", "experience", "education", "skills", "languages", "certifications", "links"];
-export type PdfOptions = { order?: PdfSection[]; mode: "draft" | "final"; country: string; title?: string; template?: CvTemplate; /** Section titles in the document language (default English). */ labels?: CvSectionLabels };
+export type PdfOptions = {
+  order?: PdfSection[];
+  mode: "draft" | "final";
+  country: string;
+  title?: string;
+  template?: CvTemplate;
+  /** Section titles in the document language (default English). */ labels?: CvSectionLabels;
+  /** CV Studio: the picked accent colour (CV_ACCENTS key); none = the model's own. */ accent?: string | null;
+};
 
 /**
- * One-column, text-only CV (no tables, images or icons), real text layer. Draft mode highlights the markers still to fill
- * and adds a footer; final mode is the same layout without them.
+ * Text-only CV (no images or icons), real text layer. One column for most models; "banner" adds a coloured header band
+ * and "sidebar" / "split" a second column (CV_TEMPLATE_META). Draft mode highlights the markers still to fill and adds
+ * a footer; final mode is the same layout without them.
  */
 export async function buildCvPdf(doc: CvDoc, contact: Contact, opts: PdfOptions): Promise<Uint8Array> {
-  const T = TEMPLATES[opts.template && isCvTemplate(opts.template) ? opts.template : "classic"];
+  const tplKey: CvTemplate = opts.template && isCvTemplate(opts.template) ? opts.template : "classic";
+  const base = TEMPLATES[tplKey];
+  const pick = opts.accent && isCvAccent(opts.accent) ? hexColor(CV_ACCENTS[opts.accent]) : null;
+  const T: Tpl = pick ? { ...base, accent: pick, rule: base.ruleAccent ? pick : base.rule } : base;
+  const layout = CV_TEMPLATE_META[tplKey].layout;
   const LB = opts.labels ?? CV_SECTION_LABELS.en;
   const margin = T.margin;
   const pdf = await PDFDocument.create();
-  // Helvetica (standard PDF font): every reader has it, text stays plain and selectable, and nothing heavy is embedded.
-  // It covers Western European letters; other characters fall back to their base letter, or "?".
-  const regular = await pdf.embedFont(StandardFonts.Helvetica);
-  const semi = await pdf.embedFont(StandardFonts.HelveticaBold);
+  // Helvetica / Times (standard PDF fonts): every reader has them, text stays plain and selectable, nothing is embedded.
+  // They cover Western European letters; other characters fall back to their base letter, or "?".
+  const regular = await pdf.embedFont(T.serif ? StandardFonts.TimesRoman : StandardFonts.Helvetica);
+  const semi = await pdf.embedFont(T.serif ? StandardFonts.TimesRomanBold : StandardFonts.HelveticaBold);
   const charset = new Set(regular.getCharacterSet());
   const safeChar = (c: string) => {
     if (charset.has(c.codePointAt(0)!)) return c;
@@ -84,26 +110,57 @@ export async function buildCvPdf(doc: CvDoc, contact: Contact, opts: PdfOptions)
     return base && charset.has(base.codePointAt(0)!) ? base : "?";
   };
   const safe = (s: string) => Array.from(s.normalize("NFC")).map(safeChar).join("");
+  const width = (f: PDFFont, s: string, sz: number) => f.widthOfTextAtSize(s, sz);
 
   const size = ["US", "CA"].includes(opts.country) ? LETTER : A4;
   const [W, H] = size;
-  const maxW = W - margin * 2;
+
+  // Columns. Two-column models: the side column is a full-height band (dark on the left, pale on the right).
+  const SIDE_W = 182;
+  const GUT = 22;
+  type Col = { x: number; w: number; ink: Color; soft: Color; head: Color; rule: Color | null };
+  const mainCol: Col =
+    layout === "sidebar"
+      ? { x: SIDE_W + GUT, w: W - SIDE_W - GUT - margin, ink: INK, soft: SOFT, head: T.accent, rule: T.rule }
+      : layout === "split"
+        ? { x: margin, w: W - margin - SIDE_W - GUT, ink: INK, soft: SOFT, head: T.accent, rule: T.rule }
+        : { x: margin, w: W - margin * 2, ink: INK, soft: SOFT, head: T.accent, rule: T.rule };
+  const sideCol: Col | null =
+    layout === "sidebar"
+      ? { x: 20, w: SIDE_W - 40, ink: WHITE, soft: rgb(0.86, 0.88, 0.92), head: WHITE, rule: rgb(1, 1, 1) }
+      : layout === "split"
+        ? { x: W - SIDE_W + 16, w: SIDE_W - 32, ink: INK, soft: SOFT, head: T.accent, rule: null }
+        : null;
+  let col = mainCol;
+
+  const pages: PDFPage[] = [];
+  let pi = -1;
   let page!: PDFPage;
   let y = 0;
+  let bandBottom = 0; // banner: where the coloured band ends on page 1
+  const decorate = (p: PDFPage) => {
+    if (layout === "sidebar") p.drawRectangle({ x: 0, y: 0, width: SIDE_W, height: H, color: T.accent });
+    if (layout === "split") p.drawRectangle({ x: W - SIDE_W, y: 0, width: SIDE_W, height: H, color: PALE });
+    if (opts.mode === "draft") p.drawText("Draft - fill the highlighted fields", { x: mainCol.x, y: 24, size: 8, font: regular, color: SOFT });
+  };
+  const top = () => (pi === 0 && bandBottom ? bandBottom - 18 : H - margin);
   const newPage = () => {
-    page = pdf.addPage(size);
-    y = H - margin;
-    if (opts.mode === "draft") page.drawText("Draft - fill the highlighted fields", { x: margin, y: 24, size: 8, font: regular, color: SOFT });
+    pi += 1;
+    if (!pages[pi]) {
+      const p = pdf.addPage(size);
+      decorate(p);
+      pages.push(p);
+    }
+    page = pages[pi]!;
+    y = top();
   };
   newPage();
   const need = (h: number) => {
     if (y - h < margin) newPage();
   };
 
-  const width = (f: PDFFont, s: string, sz: number) => f.widthOfTextAtSize(s, sz);
-
-  /** Wraps and draws words; returns nothing, advances y. */
-  const paragraph = (text: string, o: { font?: PDFFont; sz?: number; indent?: number; lead?: number; color?: ReturnType<typeof rgb>; bullet?: boolean }) => {
+  /** Wraps and draws words in the current column; advances y. */
+  const paragraph = (text: string, o: { font?: PDFFont; sz?: number; indent?: number; lead?: number; color?: Color; bullet?: boolean; center?: boolean }) => {
     const font = o.font ?? regular;
     const sz = o.sz ?? T.body;
     const lead = o.lead ?? sz * 1.4;
@@ -118,9 +175,9 @@ export async function buildCvPdf(doc: CvDoc, contact: Contact, opts: PdfOptions)
       if (!line.length) return;
       need(lead);
       y -= lead;
-      if (first && o.bullet) page.drawText("\u2022", { x: margin + indent - 10, y, size: sz, font, color: INK });
+      if (first && o.bullet) page.drawText("\u2022", { x: col.x + indent - 10, y, size: sz, font, color: o.color ?? col.ink });
       first = false;
-      let x = margin + indent;
+      let x = col.x + indent + (o.center ? Math.max(0, (col.w - indent - lineW) / 2) : 0);
       line.forEach((w, i) => {
         x += gap(w, i);
         const ww = width(font, w.t, sz);
@@ -129,7 +186,7 @@ export async function buildCvPdf(doc: CvDoc, contact: Contact, opts: PdfOptions)
           const bridge = next?.marker && !next.glue ? space : 0;
           page.drawRectangle({ x: x - 1, y: y - 2.5, width: ww + 2 + bridge, height: sz + 3, color: HILITE });
         }
-        page.drawText(w.t, { x, y, size: sz, font, color: o.color ?? INK });
+        page.drawText(w.t, { x, y, size: sz, font, color: o.color ?? col.ink });
         x += ww;
       });
       line = [];
@@ -137,7 +194,7 @@ export async function buildCvPdf(doc: CvDoc, contact: Contact, opts: PdfOptions)
     };
     for (const w of ws) {
       const ww = width(font, w.t, sz);
-      if (line.length && lineW + (w.glue ? 0 : space) + ww > maxW - indent) flush();
+      if (line.length && lineW + (w.glue ? 0 : space) + ww > col.w - indent) flush();
       lineW += gap(w, line.length) + ww;
       line.push(w);
     }
@@ -149,26 +206,52 @@ export async function buildCvPdf(doc: CvDoc, contact: Contact, opts: PdfOptions)
     y -= T.headGap;
     y -= 11;
     const t = safe(title.toUpperCase());
+    const tw = width(semi, t, T.headSz) + t.length * T.tracking;
+    const center = T.center && col === mainCol;
+    let x = center ? col.x + (col.w - tw) / 2 : col.x;
+    if (T.bar) {
+      page.drawRectangle({ x, y: y - 1, width: 4, height: T.headSz + 1, color: col === sideCol && layout === "sidebar" ? WHITE : T.accent });
+      x += 10;
+    }
+    const color = T.bar && col === mainCol ? col.ink : col.head;
     if (T.tracking) {
       // Spaced capitals through the PDF character-spacing operator: one text run. Kept at 0.6 pt: from about 1 pt, text
       // extraction (pdf.js, many ATS) starts reading "E X P E R I E N C E" (tested in labels.test.ts).
       page.pushOperators(setCharacterSpacing(T.tracking));
-      page.drawText(t, { x: margin, y, size: T.headSz, font: semi, color: T.accent });
+      page.drawText(t, { x, y, size: T.headSz, font: semi, color });
       page.pushOperators(setCharacterSpacing(0));
-    } else page.drawText(t, { x: margin, y, size: T.headSz, font: semi, color: T.accent });
+    } else page.drawText(t, { x, y, size: T.headSz, font: semi, color });
     y -= 4;
-    if (T.rule) page.drawLine({ start: { x: margin, y }, end: { x: W - margin, y }, thickness: T.ruleW, color: T.rule });
+    if (col.rule && T.rule) page.drawLine({ start: { x: col.x, y }, end: { x: col.x + col.w, y }, thickness: T.ruleW, color: col === mainCol ? T.rule : col.rule, opacity: col === mainCol ? 1 : 0.5 });
     y -= 2;
   };
 
   // Header: name and contact line. Unfilled contact fields are markers in draft mode so the person sees what is missing.
   const name = contact.name ?? (opts.mode === "draft" ? "[ADD: your full name]" : "");
-  if (name) paragraph(name, { font: semi, sz: T.nameSz, color: T.accent, lead: T.nameSz + 6 });
-  const reach = [contact.email ?? (opts.mode === "draft" ? "[ADD: email]" : ""), contact.phone, contact.location].filter(Boolean).join("  |  ");
-  if (reach) paragraph(reach, { sz: 9.5, color: SOFT });
-  if (doc.headline) {
-    y -= 4;
-    paragraph(doc.headline, { font: semi, sz: 12 });
+  const reachParts = [contact.email ?? (opts.mode === "draft" ? "[ADD: email]" : ""), contact.phone, contact.location].filter(Boolean) as string[];
+  const reach = reachParts.join("  |  ");
+  if (layout === "banner") {
+    // Coloured band across the top of page 1: name, contacts and headline in white.
+    const lines = (f: PDFFont, s: string, sz: number) => Math.max(1, Math.ceil(width(f, safe(s), sz) / (W - margin * 2)));
+    const h = 26 + (name ? T.nameSz + 6 : 0) + (reach ? lines(regular, reach, 9.5) * 13.3 : 0) + (doc.headline ? 6 + lines(semi, doc.headline, 12) * 16.8 : 0) + 22;
+    bandBottom = H - h;
+    page.drawRectangle({ x: 0, y: bandBottom, width: W, height: h, color: T.accent });
+    y = H - 26;
+    if (name) paragraph(name, { font: semi, sz: T.nameSz, color: WHITE, lead: T.nameSz + 6 });
+    if (reach) paragraph(reach, { sz: 9.5, color: rgb(0.92, 0.94, 0.97) });
+    if (doc.headline) {
+      y -= 6;
+      paragraph(doc.headline, { font: semi, sz: 12, color: WHITE });
+    }
+    y = top();
+  } else {
+    if (name) paragraph(name, { font: semi, sz: T.nameSz, color: T.accent, lead: T.nameSz + 6, center: T.center });
+    // Two-column models print the contacts in the side column instead.
+    if (reach && !sideCol) paragraph(reach, { sz: 9.5, color: SOFT, center: T.center });
+    if (doc.headline) {
+      y -= 4;
+      paragraph(doc.headline, { font: semi, sz: 12, center: T.center });
+    }
   }
 
   const drawers: Record<PdfSection, () => void> = {
@@ -193,19 +276,20 @@ export async function buildCvPdf(doc: CvDoc, contact: Contact, opts: PdfOptions)
         // head can be long: wrap in the width left of the dates
         const ws = words(head);
         const space = width(semi, " ", 10.5);
-        let x = margin;
+        const right = col.x + col.w;
+        let x = col.x;
         need(16);
         let lineY = y - 14.5;
         for (const w of ws) {
           const ww = width(semi, w.t, 10.5);
-          if (x + ww > W - margin - dw - 8 && x > margin) {
-            x = margin;
+          if (x + ww > right - dw - 8 && x > col.x) {
+            x = col.x;
             lineY -= 14.5;
-          } else if (x > margin && !w.glue) x += space;
-          page.drawText(w.t, { x, y: lineY, size: 10.5, font: semi, color: INK });
+          } else if (x > col.x && !w.glue) x += space;
+          page.drawText(w.t, { x, y: lineY, size: 10.5, font: semi, color: col.ink });
           x += ww;
         }
-        page.drawText(dates, { x: W - margin - dw, y: y - 14.5, size: 9.5, font: regular, color: SOFT });
+        page.drawText(dates, { x: right - dw, y: y - 14.5, size: 9.5, font: regular, color: T.datesAccent ? T.accent : col.soft });
         y = lineY;
         for (const b of e.bullets) paragraph(b, { indent: 12, bullet: true, lead: T.bulletLead });
       }
@@ -218,12 +302,15 @@ export async function buildCvPdf(doc: CvDoc, contact: Contact, opts: PdfOptions)
     skills: () => {
       if (!doc.skills.length) return;
       section(LB.skills);
-      paragraph(doc.skills.join(", "), {});
+      // A narrow side column lists a short set one per line; otherwise one comma-separated paragraph.
+      if (col === sideCol && doc.skills.length <= 14) for (const k of doc.skills) paragraph(k, { lead: 13 });
+      else paragraph(doc.skills.join(", "), {});
     },
     languages: () => {
       if (!doc.languages.length) return;
       section(LB.languages);
-      paragraph(doc.languages.map((l) => `${l.language} (${l.level})`).join(", "), {});
+      if (col === sideCol) for (const l of doc.languages) paragraph(`${l.language} (${l.level})`, { lead: 13 });
+      else paragraph(doc.languages.map((l) => `${l.language} (${l.level})`).join(", "), {});
     },
     certifications: () => {
       if (!doc.certifications.length) return;
@@ -237,7 +324,21 @@ export async function buildCvPdf(doc: CvDoc, contact: Contact, opts: PdfOptions)
     },
   };
   const order = [...(opts.order ?? []).filter((k, i, a) => k in drawers && a.indexOf(k) === i), ...DEFAULT_ORDER.filter((k) => !(opts.order ?? []).includes(k))];
-  for (const key of order) drawers[key]();
+  if (!sideCol) for (const key of order) drawers[key]();
+  else {
+    const side = new Set<string>(SIDE_SECTIONS);
+    // Main column first (the text order a parser reads), then the side column from the top of page 1.
+    for (const key of order) if (!side.has(key)) drawers[key]();
+    col = sideCol;
+    pi = -1;
+    newPage();
+    y = H - margin;
+    if (reachParts.length) {
+      section(LB.contact ?? "Contact");
+      for (const r of reachParts) paragraph(r, { sz: 9.5, lead: 13 });
+    }
+    for (const key of order) if (side.has(key)) drawers[key]();
+  }
 
   pdf.setTitle(safe(contact.name ? `${contact.name} - CV` : "CV"));
   pdf.setAuthor(safe(contact.name ?? "SOJI CV Rebuild"));

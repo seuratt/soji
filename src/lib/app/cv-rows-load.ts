@@ -113,6 +113,7 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
         report: rep ? { changes: arr(rep.changes), notes: arr<string>(rep.notes), redactions: rep.redactions, flags: arr(rep.flags) } : null,
         sectionOrder: Array.isArray(v.sectionOrder) ? (v.sectionOrder as string[]) : null,
         contact: v.contact && typeof v.contact === "object" ? cleanContact(v.contact) : null,
+        accent: v.accent ?? null,
         review:
           changes && parent && parentDoc?.success && aiDoc.success
             ? {

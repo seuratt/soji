@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDown, ArrowUp, ChevronDown, Download, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, CircleAlert, Download, Plus, X } from "lucide-react";
 import { Button } from "@/components/app/v2/ui/button";
 import { Field, Input, Textarea, focusFirstInvalid } from "@/components/app/v2/ui/field";
 import { ProgressRing } from "@/components/app/v2/ui/progress-ring";
@@ -9,7 +9,7 @@ import { Segmented } from "@/components/app/v2/ui/segmented";
 import { Select } from "@/components/app/v2/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/app/v2/ui/sheet";
 import { CV_DOC_LIMITS as L } from "@/lib/cv/cv-limits";
-import { CV_SECTION_LABELS, CV_TEMPLATES, isCvDocLocale, type CvSectionKey, type CvTemplate } from "@/lib/cv/cv-options";
+import { CV_ACCENTS, CV_SECTION_LABELS, CV_TEMPLATES, CV_TEMPLATE_META, isCvDocLocale, type CvAccent, type CvSectionKey } from "@/lib/cv/cv-options";
 import { docToText, type Contact } from "@/lib/cv/render";
 import { previewBlocks } from "@/lib/app/cv-editor-v2";
 import {
@@ -429,6 +429,8 @@ export function CvStudio({
   const checkLabel = findings.length ? fill(copy.tabs.checkCount, { n: findings.length }) : copy.tabs.check;
   const score = check.result?.score ?? null;
   const parserText = docToText(input.doc, input.contact, input.sectionOrder, labels);
+  // Thumbnails: the person's own CV, first role only, so ten small pages stay light.
+  const thumbBlocks = tab === "design" ? previewBlocks({ ...input.doc, experience: input.doc.experience.slice(0, 2) }, st.order, labels) : [];
   const sectionName = (k: CvSectionKey) => (k === "summary" ? labels.summary : c.sections[k]);
 
   return (
@@ -493,9 +495,43 @@ export function CvStudio({
 
             {tab === "design" && (
               <div className="flex flex-col gap-6">
-                <Field id="cv-template" label={copy.design.template} hint={c.templates.hints[st.template]}>
-                  <Select value={st.template} onValueChange={(x) => update((y) => ({ ...y, template: x as CvTemplate }))} options={CV_TEMPLATES.map((x) => ({ value: x, label: c.templates.names[x] }))} />
-                </Field>
+<section>
+                  <h3 className="v2-label">{copy.design.template}</h3>
+                  <div className="v2-studio-thumbs" role="radiogroup" aria-label={copy.design.template}>
+                    {CV_TEMPLATES.map((x) => {
+                      const on = st.template === x;
+                      const ats = CV_TEMPLATE_META[x].ats;
+                      return (
+                        <button key={x} type="button" role="radio" aria-checked={on} className="v2-studio-thumb" onClick={() => update((y) => ({ ...y, template: x }))}>
+                          <span className="v2-studio-thumb-page" aria-hidden="true" inert>
+                            <CvPaper contact={input.contact} headline={input.doc.headline} blocks={thumbBlocks} template={x} accent={st.accent} contactLabel={copy.design.contact} />
+                          </span>
+                          <span className="v2-studio-thumb-name">{c.templates.names[x]}</span>
+                          <span className="v2-studio-thumb-tag" data-ats={ats ? "" : undefined}>{ats ? copy.design.oneCol : copy.design.twoCol}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="v2-meta mt-2 text-v2-fg-2">{c.templates.hints[st.template]}</p>
+                  {!CV_TEMPLATE_META[st.template].ats && (
+                    <p className="v2-meta mt-1 flex items-start gap-1.5 text-v2-warn">
+                      <CircleAlert size={16} className="mt-0.5 flex-none" aria-hidden="true" /> {copy.design.twoColNote}
+                    </p>
+                  )}
+                </section>
+                <section>
+                  <h3 className="v2-label mb-2">{copy.design.colour}</h3>
+                  <div className="v2-studio-swatches" role="radiogroup" aria-label={copy.design.colour}>
+                    <button type="button" role="radio" aria-checked={st.accent === null} className="v2-studio-swatch v2-studio-swatch--own" onClick={() => update((y) => ({ ...y, accent: null }))}>
+                      {copy.design.colourOwn}
+                    </button>
+                    {(Object.keys(CV_ACCENTS) as CvAccent[]).map((k) => (
+                      <button key={k} type="button" role="radio" aria-checked={st.accent === k} aria-label={copy.design.colours[k]} title={copy.design.colours[k]} className="v2-studio-swatch" style={{ "--sw": CV_ACCENTS[k] } as React.CSSProperties} onClick={() => update((y) => ({ ...y, accent: k }))}>
+                        {st.accent === k && <Check size={16} aria-hidden="true" />}
+                      </button>
+                    ))}
+                  </div>
+                </section>
                 <section>
                   <h3 className="v2-label">{copy.design.order}</h3>
                   <p className="v2-meta mb-2 text-v2-fg-2">{copy.design.orderHint}</p>
@@ -575,7 +611,7 @@ export function CvStudio({
               />
             </div>
             {pageView === "person" ? (
-              <CvPaper contact={input.contact} headline={input.doc.headline} blocks={previewBlocks(input.doc, st.order, labels)} template={st.template} />
+              <CvPaper contact={input.contact} headline={input.doc.headline} blocks={previewBlocks(input.doc, st.order, labels)} template={st.template} accent={st.accent} contactLabel={copy.design.contact} />
             ) : (
               <div className="v2-studio-parser">
                 <p className="v2-meta mb-2 text-v2-fg-2">{copy.page.parserNote}</p>

@@ -33,6 +33,8 @@ export type VersionRow = {
   sectionOrder: string[] | null;
   /** CV Studio: this CV's own contact block (null = account name + e-mail). */
   contact?: Contact | null;
+  /** CV Studio: picked accent colour key (null = the model's own). */
+  accent?: string | null;
   /** APP-557/558: the AI changes of this version, one per field, with the person's accept/decline (AI_REVIEW, AI_JOB). */
   review?: { changes: AiChange[]; declined: string[]; edited: string[]; mode: "field" | "whole"; useSource: boolean; sourceVersionId: string; noScore: boolean } | null;
   /** APP-558 (A6): 3–5 questions for real numbers (rules on the improved CV, or the AI's own after "Criar o meu CV"). */

@@ -41,7 +41,7 @@ export type StudioCopy = {
   moveUp: string;
   moveDown: string;
   remove: string;
-  design: { template: string; order: string; orderHint: string };
+  design: { template: string; order: string; orderHint: string; colour: string; colourOwn: string; colours: Record<"indigo" | "blue" | "teal" | "green" | "bordeaux" | "plum" | "ochre" | "graphite", string>; oneCol: string; twoCol: string; twoColNote: string; contact: string };
   check: {
     intro: string;
     checking: string;
@@ -112,7 +112,7 @@ const en: StudioCopy = {
   moveUp: "Move up",
   moveDown: "Move down",
   remove: "Remove",
-  design: { template: "Model", order: "Order of the sections", orderHint: "Name, contacts and headline always stay at the top." },
+  design: { template: "Model", order: "Order of the sections", orderHint: "Name, contacts and headline always stay at the top.", colour: "Colour", colourOwn: "Model's own", colours: { indigo: "Indigo", blue: "Blue", teal: "Teal", green: "Green", bordeaux: "Bordeaux", plum: "Plum", ochre: "Ochre", graphite: "Graphite" }, oneCol: "1 column", twoCol: "2 columns", twoColNote: "Two columns look good to people, but some application systems read them out of order. For online forms, a one-column model is safer.", contact: "Contact" },
   check: {
     intro: "The same checks as the CV Review, on what you are writing now. Nothing is sent to an AI.",
     checking: "Checking…",
@@ -183,7 +183,7 @@ const pt: StudioCopy = {
   moveUp: "Subir",
   moveDown: "Descer",
   remove: "Remover",
-  design: { template: "Modelo", order: "Ordem das secções", orderHint: "Nome, contactos e título ficam sempre no topo." },
+  design: { template: "Modelo", order: "Ordem das secções", orderHint: "Nome, contactos e título ficam sempre no topo.", colour: "Cor", colourOwn: "Do modelo", colours: { indigo: "Índigo", blue: "Azul", teal: "Verde-azulado", green: "Verde", bordeaux: "Bordeaux", plum: "Ameixa", ochre: "Ocre", graphite: "Grafite" }, oneCol: "1 coluna", twoCol: "2 colunas", twoColNote: "Duas colunas ficam bem para pessoas, mas alguns sistemas de candidatura leem-nas fora de ordem. Para formulários online, um modelo de uma coluna é mais seguro.", contact: "Contacto" },
   check: {
     intro: "As mesmas verificações do CV Review, sobre o que estás a escrever agora. Nada vai para uma IA.",
     checking: "A verificar…",
@@ -254,7 +254,7 @@ const es: StudioCopy = {
   moveUp: "Subir",
   moveDown: "Bajar",
   remove: "Quitar",
-  design: { template: "Modelo", order: "Orden de las secciones", orderHint: "Nombre, contactos y título siempre quedan arriba." },
+  design: { template: "Modelo", order: "Orden de las secciones", orderHint: "Nombre, contactos y título siempre quedan arriba.", colour: "Color", colourOwn: "Del modelo", colours: { indigo: "Índigo", blue: "Azul", teal: "Verde azulado", green: "Verde", bordeaux: "Burdeos", plum: "Ciruela", ochre: "Ocre", graphite: "Grafito" }, oneCol: "1 columna", twoCol: "2 columnas", twoColNote: "Dos columnas quedan bien para personas, pero algunos sistemas de selección las leen fuera de orden. Para formularios online, un modelo de una columna es más seguro.", contact: "Contacto" },
   check: {
     intro: "Las mismas revisiones del CV Review, sobre lo que estás escribiendo ahora. Nada va a una IA.",
     checking: "Revisando…",

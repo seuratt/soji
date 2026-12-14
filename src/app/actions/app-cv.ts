@@ -13,7 +13,7 @@ import { CV_COPY } from "@/lib/app/copy-cv";
 import { scoreDoc, type DocScore } from "@/lib/app/cv-score";
 import { loadScoreCtx, scoreFields } from "@/lib/app/cv-score-ctx";
 import { isCvTemplate } from "@/lib/cv/pdf";
-import { isCvDocLocale, normalizeOrder } from "@/lib/cv/cv-options";
+import { isCvAccent, isCvDocLocale, normalizeOrder } from "@/lib/cv/cv-options";
 import { cleanContact, versionContact, type Contact, type CvDoc } from "@/lib/cv/render";
 import { sectionOfRule, type StudioSection } from "@/lib/app/cv-studio";
 import { nextCopyLabel } from "@/lib/app/cv-rows";
@@ -62,21 +62,25 @@ export async function duplicateVersion(id: string): Promise<CvResult> {
   const names = (await appDb().cvVersion.findMany({ where: { accountId: account.id }, select: { label: true } })).map((x) => x.label);
   if (names.length >= MAX_VERSIONS) return { ok: false, error: "limit" };
   const row = await appDb().cvVersion.create({
-    data: { accountId: account.id, label: nextCopyLabel(v.label, names), source: "MANUAL", locale: v.locale, doc: v.doc as object, template: v.template, score: v.score, scoreAt: v.scoreAt },
+    data: { accountId: account.id, label: nextCopyLabel(v.label, names), source: "MANUAL", locale: v.locale, doc: v.doc as object, template: v.template, ...(v.contact ? { contact: v.contact as object } : {}), accent: v.accent, score: v.score, scoreAt: v.scoreAt },
   });
   return done(row.id);
 }
 
 /**
  * Saves edits to a version. The document is validated against the CV schema (same limits as the CV Review); the score is
- * recalculated whenever the text changes. The model (template) must be one of the five the builder knows.
+ * recalculated whenever the text changes. The model (template) must be one the builder knows (CV_TEMPLATES); the accent one of CV_ACCENTS or null.
  */
-export async function updateVersion(id: string, input: { label?: string; doc?: CvDoc; template?: string; sectionOrder?: string[]; contact?: Contact | null }): Promise<CvResult> {
+export async function updateVersion(id: string, input: { label?: string; doc?: CvDoc; template?: string; sectionOrder?: string[]; contact?: Contact | null; accent?: string | null }): Promise<CvResult> {
   const account = await guard();
   if (typeof account === "string") return { ok: false, error: account };
   const v = await appDb().cvVersion.findFirst({ where: { id, accountId: account.id } });
   if (!v) return { ok: false, error: "not_found" };
-  const data: { label?: string; doc?: object; template?: string; sectionOrder?: string[]; score?: number | null; scoreAt?: Date | null; contact?: object } = {};
+  const data: { label?: string; doc?: object; template?: string; sectionOrder?: string[]; score?: number | null; scoreAt?: Date | null; contact?: object; accent?: string | null } = {};
+  if (input.accent !== undefined) {
+    if (input.accent !== null && !isCvAccent(input.accent)) return { ok: false, error: "invalid" };
+    data.accent = input.accent;
+  }
   // CV Studio: each CV keeps its own contact block (cleaned like the CV Review's; an empty block means "none").
   if (input.contact !== undefined) data.contact = cleanContact(input.contact ?? {});
   if (input.sectionOrder !== undefined) data.sectionOrder = normalizeOrder(input.sectionOrder);

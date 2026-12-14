@@ -1,5 +1,5 @@
 import { CV_DOC_LIMITS as L } from "@/lib/cv/cv-limits";
-import { CV_TEMPLATES, normalizeOrder, type CvSectionKey, type CvTemplate } from "@/lib/cv/cv-options";
+import { CV_TEMPLATES, isCvAccent, normalizeOrder, type CvAccent, type CvSectionKey, type CvTemplate } from "@/lib/cv/cv-options";
 import type { Contact, CvDoc } from "@/lib/cv/render";
 
 /**
@@ -53,13 +53,15 @@ export type StudioState = {
   links: SText[];
   order: CvSectionKey[];
   template: CvTemplate;
+  /** CV_ACCENTS key, or null for the model's own colour. */
+  accent: CvAccent | null;
 };
 /** What `updateVersion` gets from the Studio. */
-export type StudioInput = { label: string; doc: CvDoc; contact: Contact; template: CvTemplate; sectionOrder: CvSectionKey[] };
+export type StudioInput = { label: string; doc: CvDoc; contact: Contact; template: CvTemplate; sectionOrder: CvSectionKey[]; accent: CvAccent | null };
 
 const txt = (text: string): SText => ({ key: studioKey(), text });
 
-export function studioStateFrom(v: { label: string; doc: CvDoc; template: string; sectionOrder: unknown; contact?: Contact | null }, fallback: Contact): StudioState {
+export function studioStateFrom(v: { label: string; doc: CvDoc; template: string; sectionOrder: unknown; contact?: Contact | null; accent?: string | null }, fallback: Contact): StudioState {
   const d = v.doc;
   const c = v.contact ?? fallback;
   return {
@@ -75,6 +77,7 @@ export function studioStateFrom(v: { label: string; doc: CvDoc; template: string
     links: d.links.map(txt),
     order: normalizeOrder(v.sectionOrder),
     template: (CV_TEMPLATES as readonly string[]).includes(v.template) ? (v.template as CvTemplate) : "classic",
+    accent: isCvAccent(v.accent) ? v.accent : null,
   };
 }
 
@@ -89,6 +92,7 @@ export function studioInput(s: StudioState): StudioInput {
   return {
     label: t(s.label),
     template: s.template,
+    accent: s.accent,
     sectionOrder: s.order,
     contact,
     doc: {

@@ -9,7 +9,7 @@ import { Select } from "@/components/app/v2/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/app/v2/ui/sheet";
 import { useReorder, type MoveDir } from "@/components/app/v2/hooks/use-reorder";
 import { CV_DOC_LIMITS as L } from "@/lib/cv/cv-limits";
-import { CV_SECTION_LABELS, CV_TEMPLATES, isCvDocLocale, type CvSectionKey, type CvTemplate } from "@/lib/cv/cv-options";
+import { CV_ACCENTS, CV_SECTION_LABELS, CV_TEMPLATES, CV_TEMPLATE_META, SIDE_SECTIONS, isCvAccent, isCvDocLocale, type CvSectionKey, type CvTemplate } from "@/lib/cv/cv-options";
 import {
   editorInput,
   editorStateFrom,
@@ -435,51 +435,111 @@ export function CvEditorV2({
   );
 }
 
-/** The page: same strings and order as the text export and the PDF (previewBlocks), drawn on white paper. */
-export function CvPaper({ contact, headline, blocks, template }: { contact: { name?: string; email?: string; phone?: string; location?: string }; headline: string; blocks: PreviewBlock[]; template: CvTemplate }) {
-  // Same line as the PDF: e-mail | phone | place (CV Studio adds phone and place, 2026-12-14).
-  const line = [contact.email, contact.phone, contact.location].filter(Boolean).join("  |  ");
+/**
+ * The page: same strings and order as the text export and the PDF (previewBlocks), drawn on white paper. CV Studio
+ * (2026-12-14) adds the PDF's layouts: a colour band (banner) and a side column (sidebar, split) holding contacts,
+ * skills, languages, certificates and links; `accent` overrides the model's colour like the PDF does.
+ */
+export function CvPaper({
+  contact,
+  headline,
+  blocks,
+  template,
+  accent,
+  contactLabel = "Contact",
+}: {
+  contact: { name?: string; email?: string; phone?: string; location?: string };
+  headline: string;
+  blocks: PreviewBlock[];
+  template: CvTemplate;
+  accent?: string | null;
+  contactLabel?: string;
+}) {
+  const layout = CV_TEMPLATE_META[template]?.layout ?? "single";
+  const reach = [contact.email, contact.phone, contact.location].filter(Boolean) as string[];
+  const style = accent && isCvAccent(accent) ? ({ "--acc": CV_ACCENTS[accent] } as React.CSSProperties) : undefined;
+  const two = layout === "sidebar" || layout === "split";
+  const side = (SIDE_SECTIONS as readonly string[]);
+  const block = (b: PreviewBlock, inSide = false) => (
+    <div key={b.key}>
+      <h4 className="v2-cv-h">{b.heading}</h4>
+      {b.key === "experience" ? (
+        b.roles.map((r, i) => (
+          <div key={i} className="v2-cv-role">
+            <p className="v2-cv-role-h">
+              <span>{[r.title, r.company].filter(Boolean).join(", ")}{r.location ? `, ${r.location}` : ""}</span>
+              <span className="v2-cv-role-d">{r.dates}</span>
+            </p>
+            {r.bullets.length > 0 && (
+              <ul>
+                {r.bullets.map((x, j) => (
+                  <li key={j}>{x}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))
+      ) : b.key === "certifications" ? (
+        <ul>
+          {b.items.map((x, i) => (
+            <li key={i}>{x}</li>
+          ))}
+        </ul>
+      ) : "lines" in b ? (
+        b.lines.map((x, i) => (
+          <p key={i} className={b.key === "links" ? "v2-cv-link" : undefined}>
+            {x}
+          </p>
+        ))
+      ) : inSide && (b.key === "skills" || b.key === "languages") ? (
+        // Like the PDF: one per line in the side column (a short skills list; languages always).
+        b.text.split(", ").length <= 14 || b.key === "languages" ? b.text.split(/, (?![^(]*\))/).map((x, i) => <p key={i}>{x}</p>) : <p>{b.text}</p>
+      ) : (
+        <p>{b.text}</p>
+      )}
+    </div>
+  );
+  const name = contact.name && <p className="v2-cv-name">{contact.name}</p>;
+  const head = headline && <p className="v2-cv-head">{headline}</p>;
   return (
-    <div className="v2-cv-paper" data-template={template}>
-      {contact.name && <p className="v2-cv-name">{contact.name}</p>}
-      {line && <p className="v2-cv-contact">{line}</p>}
-      {headline && <p className="v2-cv-head">{headline}</p>}
-      {blocks.map((b) => (
-        <div key={b.key}>
-          <h4 className="v2-cv-h">{b.heading}</h4>
-          {b.key === "experience" ? (
-            b.roles.map((r, i) => (
-              <div key={i} className="v2-cv-role">
-                <p className="v2-cv-role-h">
-                  <span>{[r.title, r.company].filter(Boolean).join(", ")}{r.location ? `, ${r.location}` : ""}</span>
-                  <span className="v2-cv-role-d">{r.dates}</span>
-                </p>
-                {r.bullets.length > 0 && (
-                  <ul>
-                    {r.bullets.map((x, j) => (
-                      <li key={j}>{x}</li>
-                    ))}
-                  </ul>
-                )}
+    <div className="v2-cv-paper" data-template={template} data-layout={layout} style={style}>
+      {two ? (
+        <div className="v2-cv-cols">
+          <div className="v2-cv-main">
+            {name}
+            {head}
+            {blocks.filter((b) => !side.includes(b.key)).map((b) => block(b))}
+          </div>
+          <div className="v2-cv-side">
+            {reach.length > 0 && (
+              <div>
+                <h4 className="v2-cv-h">{contactLabel}</h4>
+                {reach.map((x) => (
+                  <p key={x} className="v2-cv-link">{x}</p>
+                ))}
               </div>
-            ))
-          ) : b.key === "certifications" ? (
-            <ul>
-              {b.items.map((x, i) => (
-                <li key={i}>{x}</li>
-              ))}
-            </ul>
-          ) : "lines" in b ? (
-            b.lines.map((x, i) => (
-              <p key={i} className={b.key === "links" ? "v2-cv-link" : undefined}>
-                {x}
-              </p>
-            ))
-          ) : (
-            <p>{b.text}</p>
-          )}
+            )}
+            {blocks.filter((b) => side.includes(b.key)).map((b) => block(b, true))}
+          </div>
         </div>
-      ))}
+      ) : (
+        <>
+          {layout === "banner" ? (
+            <div className="v2-cv-band">
+              {name}
+              {reach.length > 0 && <p className="v2-cv-contact">{reach.join("  |  ")}</p>}
+              {head}
+            </div>
+          ) : (
+            <>
+              {name}
+              {reach.length > 0 && <p className="v2-cv-contact">{reach.join("  |  ")}</p>}
+              {head}
+            </>
+          )}
+          {blocks.map((b) => block(b))}
+        </>
+      )}
     </div>
   );
 }

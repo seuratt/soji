@@ -3,6 +3,7 @@ import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { entryJobRef } from "@/lib/app/preparation";
 import { toSearchParams, withQuery, type SearchInput } from "@/lib/app/v2-redirects";
+import { applyAppWizardPath } from "@/lib/app/apply-app-entry";
 
 /**
  * Audit 2026-11-25 C7: "Prepare an application" lives in the job panel now (eligibility, the role, AI preparation). Old links
@@ -14,5 +15,9 @@ export default async function PreparePage({ params, searchParams }: { params: Pr
   const { account } = await currentAccess();
   const search = toSearchParams(await searchParams);
   const slug = entryJobRef(search.get("job") ?? undefined) ?? entryJobRef(account?.entryJobSlug) ?? null;
+  // Apply through the App (switch apply_via_app, plan phase 2): a new account from that modal answers the setup wizard first;
+  // the wizard then ends on this job's panel.
+  const wizard = applyAppWizardPath(account, slug);
+  if (wizard) redirect(appPath(l, wizard));
   redirect(withQuery(appPath(l, "/jobs"), search, slug ? { job: slug } : {}, ["job"]));
 }

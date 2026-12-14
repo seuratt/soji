@@ -309,6 +309,20 @@ export async function setRoleNoindexSwitch(fd: FormData) {
   redirect("/admin/app?tab=jobs#role-noindex");
 }
 
+/** Switch apply_via_app (plan noindex Worldwide/Tech, phase 2): role pages apply through the SOJI App. pilot:admin only, audited. */
+export async function setApplyViaAppSwitch(fd: FormData) {
+  const access = await requireAppAdmin("pilot:admin");
+  const { APPLY_VIA_APP_KEY, forgetApplyViaAppSetting } = await import("@/lib/apply-via-app");
+  const value = fd.get("on") === "true" ? "true" : "false";
+  await prisma.$transaction(async (tx) => {
+    await tx.appSetting.upsert({ where: { key: APPLY_VIA_APP_KEY }, create: { key: APPLY_VIA_APP_KEY, value }, update: { value } });
+    await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "APPLY_VIA_APP_SWITCH", field: `${APPLY_VIA_APP_KEY}=${value}` });
+  });
+  forgetApplyViaAppSetting();
+  revalidatePath("/admin/app");
+  redirect("/admin/app?tab=jobs#apply-via-app");
+}
+
 /** Tech & Startups switches (section public; soft weekly counter). pilot:admin only, audited. */
 export async function setTechJobsSwitch(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");

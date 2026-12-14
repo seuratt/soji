@@ -26,6 +26,8 @@ import { applyVerification, verifierIssues, verifierReasons, type VerifierInput 
 import {
   answersForModel,
   answersText,
+  answersDocLocale,
+  answersLatinShare,
   createAnswersSchema,
   validateCvCreate,
   COUNTED,
@@ -48,7 +50,7 @@ const asDate = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
 const EMPTY_DOC = { headline: "", summary: "", experience: [], education: [], skills: [], languages: [], certifications: [], links: [] } as unknown as CvDoc;
 const MAX_VERSIONS = 20;
 
-export type RequestError = "disabled" | "paused" | "not_found" | "not_reviewable" | "already_pending" | "quota" | "limit" | "same_language" | "bad_language" | "contact_in_text" | "consent";
+export type RequestError = "disabled" | "paused" | "not_found" | "not_reviewable" | "already_pending" | "quota" | "limit" | "same_language" | "bad_language" | "contact_in_text" | "consent" | "answers_language";
 
 /** @deprecated 2026-12-13: AI usage is in credits (`aiCreditState`); this counts this week's CV AI requests only. */
 export async function quotaUsed(accountId: string, now: Date) {
@@ -429,6 +431,8 @@ export async function createCvFromAnswers(
   if (!parsed.success) return { ok: false, error: "invalid" };
   const answers = parsed.data;
   if (!acc) return { ok: false, error: "not_found" };
+  // Prod 2026-12-14 · answers mostly outside the Latin script cannot be checked word for word: refused before credits.
+  if (answersLatinShare(answers) < 0.5) return { ok: false, error: "answers_language" };
   // R4-M1 · CREATE stores the JOB-PREP consent, and only for the version of that text the client showed (L4: the dialog
   // shows the job-prep text).
   const decision = consentDecision(acc, opts.consentVersion, s.aiCodexConsent);
@@ -436,7 +440,9 @@ export async function createCvFromAnswers(
   if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: now, jobPrepConsentVersion: currentJobPrepConsentVersion(s.aiCodexConsent), jobPrepConsentPrevAt: null, jobPrepConsentPrevVersion: null } });
   const l = appLocale(account.locale);
   const weekOf = asDate(quotaWeek(now));
-  const base = await buildBaseDoc(account.id, l);
+  // The CV is written in the language of the answers (one of the 6 CV languages), never translated by the CREATE.
+  const docLocale = answersDocLocale(answers, isCvDocLocale(l) ? l : "en");
+  const base = await buildBaseDoc(account.id, docLocale);
   return appDb().$transaction(async (tx) => {
     if (usingAppPostgres()) await tx.$queryRaw`SELECT id FROM "AcademyLearner" WHERE id = ${account.id} FOR UPDATE`;
     else await tx.$queryRaw`SELECT id FROM AcademyLearner WHERE id = ${account.id} FOR UPDATE`;
@@ -447,7 +453,7 @@ export async function createCvFromAnswers(
     const versions = await tx.cvVersion.count({ where: { accountId: account.id } });
     const open = await tx.aiCvRequest.count({ where: { accountId: account.id, status: { in: ["QUEUED", "CLAIMED"] } } });
     if (versions + open + 2 > MAX_VERSIONS) return { ok: false as const, error: "limit" as const };
-    const version = await tx.cvVersion.create({ data: { accountId: account.id, label: "CV", source: "BASE", locale: l, doc: base as unknown as Prisma.InputJsonValue } });
+    const version = await tx.cvVersion.create({ data: { accountId: account.id, label: "CV", source: "BASE", locale: docLocale, doc: base as unknown as Prisma.InputJsonValue } });
     const row = await tx.aiCvRequest.create({ data: { accountId: account.id, versionId: version.id, kind: "CREATE", status: "QUEUED", weekOf, input: answers as unknown as Prisma.InputJsonValue } });
     if (charge.fromExtra > 0) await tx.proCredit.create({ data: { accountId: account.id, kind: SPEND_KIND, qty: -charge.fromExtra, ref: row.id } });
     return { ok: true as const, id: row.id };

@@ -8,6 +8,7 @@ import { KNOWN_TOOLS, TECH_SHAPE, CERT_WORDS, DEGREE_WORDS, FLUENCY_WORDS, foldT
 import { languagesIn, unsupportedCredentialsAndSeniority, unsupportedLanguages, unsupportedLeadership } from "./claims";
 import { softFactFlags, strictUnsupportedOrgs, strictUnsupportedSkills, type FactFlag } from "./fact-mentions";
 import { CV_DOC_LOCALES, type CvDoc, type CvDocLocale } from "@/lib/cv/render";
+import { detectLanguage } from "@/lib/cv/lang";
 
 /**
  * CV AI review and other-language versions (spec ESPECIFICACAO_CV_IA_E_VERSOES_2026-11-12 §4, §7). Pure: quota week, the result
@@ -297,6 +298,24 @@ export function answersText(input: CreateAnswers): string {
     .join("\n");
 }
 
+/**
+ * Prod 2026-12-14 · the CV language of a CREATE is the language the answers are written in (one of the 6 CV languages),
+ * so the model never translates facts the checks compare word for word. Answers mostly in another script (Chinese,
+ * Cyrillic, Arabic…) are refused before any credit is used: the checks cannot verify a translated CV.
+ */
+export function answersLatinShare(input: CreateAnswers): number {
+  const text = answersText(input);
+  const letters = text.match(/\p{L}/gu) ?? [];
+  if (!letters.length) return 1;
+  return letters.filter((ch) => /\p{Script=Latin}/u.test(ch)).length / letters.length;
+}
+export function answersDocLocale(input: CreateAnswers, fallback: CvDocLocale): CvDocLocale {
+  const text = answersText(input);
+  if ((text.match(/\p{L}+/gu) ?? []).length < 20) return fallback;
+  const l = detectLanguage(text);
+  return (CV_DOC_LOCALES as readonly string[]).includes(l) ? (l as CvDocLocale) : fallback;
+}
+
 const foldWords = (s: string) => ` ${fold(s).replace(/[^\p{L}\p{N}+#.]+/gu, " ").replace(/\s+/g, " ").trim()} `;
 /** Whole-phrase match (accents and case ignored). */
 const phraseIn = (needle: string, hay: string) => !needle.trim() || foldWords(hay).includes(foldWords(needle));
@@ -371,7 +390,13 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
       const years = match ? [match.start, match.end].map((y) => normalizeFacts(y)).filter(Boolean) : [];
       if (!match || (e.degree.trim() && !same(match.degree, e.degree)) || (e.year?.trim() && !years.some((y) => y.includes(normalizeFacts(e.year!).trim())))) issues.add("facts_changed");
     }
-    for (const l of cv.languages) if (!input.languages.some((x) => same(x.name, l.language) && (!l.level.trim() || same(x.level, l.level)))) issues.add("facts_changed");
+    // Prod 2026-12-14 · "Portuguese native, English C1" in one field: each language and level the CV lists must still be
+    // written in the person's language answers (whole words), even when split into separate entries.
+    const langText = normalizeFacts(input.languages.flatMap((x) => [x.name, x.level]).join("\n"));
+    for (const l of cv.languages) {
+      const exact = input.languages.some((x) => same(x.name, l.language) && (!l.level.trim() || same(x.level, l.level)));
+      if (!exact && !(l.language.trim() && phraseIn(l.language, langText) && phraseIn(l.level, langText))) issues.add("facts_changed");
+    }
     for (const c of cv.certifications) if (!phraseIn(c, src)) issues.add("facts_changed");
   } else {
     for (const e of cv.experience) {
@@ -457,6 +482,7 @@ const RULES_CREATE = [
   "Turn each experience answer into short bullets: verb + what + scale + result, with scale and result ONLY when the person gave them. No invented numbers.",
   "Return `questions`: 3 to 5 short questions, in `locale`, asking for real numbers or results the person may know (team size, volume, quality score), never suggesting a value.",
   "Plain text, one column; dates written as the person wrote them; no photo, no contact details, no links.",
+  "Write the CV in `docLocale`, the language the answers are written in. Never translate the person's facts (skills, degrees, schools, languages, titles): copy them as written.",
 ];
 const RULES_LANGUAGE = [
   "Translate the whole CV faithfully into targetLocale. Do not improve, shorten or add content.",

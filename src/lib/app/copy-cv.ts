@@ -84,7 +84,7 @@ type CvExtra = {
     consent: { title: string; body: string; ok: string; cancel: string };
     changes: { open: string; title: string; before: string; after: string; empty: string; notes: string; keep: string; discard: string; discardConfirm: string; edit: string };
     errors: Record<
-      "signed_out" | "forbidden" | "forbidden_trial" | "rate_limited" | "disabled" | "paused" | "not_found" | "not_reviewable" | "already_pending" | "quota" | "limit" | "same_language" | "bad_language" | "contact_in_text" | "consent",
+      "signed_out" | "forbidden" | "forbidden_trial" | "rate_limited" | "disabled" | "paused" | "not_found" | "not_reviewable" | "already_pending" | "quota" | "limit" | "same_language" | "bad_language" | "contact_in_text" | "consent" | "answers_language",
       string
     >;
   };
@@ -228,6 +228,7 @@ export const CV_COPY: Record<AppLocale, C> = {
         limit: "You have 20 versions, the limit. Delete one first.",
         same_language: "This version is already in that language.",
         bad_language: "That language is not available.",
+        answers_language: "Write your answers in English, Portuguese, Spanish, French, German or Italian so we can check every fact. Nothing was used.",
         contact_in_text: "Remove e-mails, phone numbers and addresses from the text of this version first: they never go to the AI.",
         consent: "We need your agreement first.",
       },
@@ -371,6 +372,7 @@ export const CV_COPY: Record<AppLocale, C> = {
         limit: "Tens 20 versões, o limite. Apaga uma primeiro.",
         same_language: "Esta versão já está nessa língua.",
         bad_language: "Essa língua não está disponível.",
+        answers_language: "Escreve as respostas em português, inglês, espanhol, francês, alemão ou italiano, para podermos verificar cada facto. Não gastou nada.",
         contact_in_text: "Tira primeiro e-mails, telefones e moradas do texto desta versão: nunca vão para a IA.",
         consent: "Precisamos primeiro da tua autorização.",
       },
@@ -514,6 +516,7 @@ export const CV_COPY: Record<AppLocale, C> = {
         limit: "Tienes 20 versiones, el límite. Elimina una primero.",
         same_language: "Esta versión ya está en ese idioma.",
         bad_language: "Ese idioma no está disponible.",
+        answers_language: "Escribe las respuestas en español, inglés, portugués, francés, alemán o italiano, para que podamos verificar cada dato. No se ha gastado nada.",
         contact_in_text: "Quita primero correos, teléfonos y direcciones del texto de esta versión: nunca van a la IA.",
         consent: "Primero necesitamos tu autorización.",
       },

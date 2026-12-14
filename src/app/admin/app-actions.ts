@@ -81,7 +81,11 @@ export async function saveAppSettings(fd: FormData) {
     if (fd.has("ondaBSince")) {
       const raw = String(fd.get("ondaBSince")).trim();
       const d = parseSince(raw);
-      if (d || raw === "") await setAppSetting("onda_b_since", d ? d.toISOString() : "", tx);
+      // An empty field must not wipe the cut-off the "ondaB" branch above just set (2026-12-14: saving the form with the
+      // field still empty left onda_b_since blank, so nobody kept the promised free week). Clearing only works with Onda B off.
+      const ondaBOff = parseUiV2Mode(String(fd.get("ondaB") ?? "off")) === "off";
+      if (d) await setAppSetting("onda_b_since", d.toISOString(), tx);
+      else if (raw === "" && ondaBOff) await setAppSetting("onda_b_since", "", tx);
     }
     if (fd.has("ondaBForm")) {
       await setAppSetting("onda_b_anchor", fd.get("ondaBAnchor") === "on" ? "on" : "off", tx);

@@ -13,7 +13,7 @@
  "app.cal": "Calendrier",
  "app.money": "€/heure",
  "app.me": "Profil",
- "app.uses": "Pro · 9 utilisations IA sur 10 restantes cette semaine",
+ "app.uses": "Pro · 37 crédits IA sur 40 restants",
  "app.foryou": "Pour vous",
  "app.newtoday": "3 nouvelles aujourd’hui",
  "app.openpt": "Ouverte à : {c}",
@@ -117,7 +117,7 @@
   ],
   [
    "Un CV pour chaque offre",
-   "SOJI lit l’annonce, la compare à votre CV et réécrit la formulation et l’ordre. Vous voyez chaque modification et ses sources. Employeurs, intitulés et dates restent verrouillés. Jusqu’à 10 par semaine.",
+   "SOJI lit l’annonce, la compare à votre CV et réécrit la formulation et l’ordre. Vous voyez chaque modification et ses sources. Employeurs, intitulés et dates restent verrouillés. 3 crédits IA par offre.",
    ""
   ],
   [
@@ -177,7 +177,7 @@
  "pc.pl": [
   "Tout ce qu’offre Gratuit",
   "Offres classées pour vous, avec alertes quotidiennes",
-  "10 utilisations IA par semaine : CV adapté, message, lettre ou relecture",
+  "40 crédits IA par mois : CV adapté, message, lettre ou relecture",
   "Tableau, rappels et calendrier",
   "Versions du CV en 6 langues",
   "€/heure par plateforme et finances"
@@ -215,7 +215,7 @@
   [
    "CV adapté, message et lettre",
    "—",
-   "10 utilisations IA par semaine"
+   "40 crédits IA par mois"
   ],
   [
    "Relecture du CV par l’IA",
@@ -317,7 +317,7 @@
  "app.t1s": "qui vous correspondent",
  "app.t2": "Relances",
  "app.t2s": "à faire aujourd’hui",
- "app.t3": "Utilisations IA",
+ "app.t3": "Crédits IA",
  "app.t3s": "restantes cette semaine",
  "app.next": "À venir",
  "app.nx": [
@@ -372,7 +372,7 @@
  "cap": {
   "today": [
    "Aujourd’hui",
-   "Les nouveautés, ce qui est à faire et le nombre d’utilisations IA qu’il vous reste."
+   "Les nouveautés, ce qui est à faire et le nombre de crédits IA qu’il vous reste."
   ],
   "jobs": [
    "Offres",

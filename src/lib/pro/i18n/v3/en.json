@@ -13,7 +13,7 @@
  "app.cal": "Calendar",
  "app.money": "€/hour",
  "app.me": "Profile",
- "app.uses": "Pro · 9 of 10 AI uses left this week",
+ "app.uses": "Pro · 37 of 40 AI credits left",
  "app.foryou": "For you",
  "app.newtoday": "3 new today",
  "app.openpt": "Open to {c}",
@@ -117,7 +117,7 @@
   ],
   [
    "A CV for each role",
-   "SOJI reads the ad, compares it with your CV and rewrites the wording and order. You see every change and its sources. Employers, titles and dates stay locked. Up to 10 a week.",
+   "SOJI reads the ad, compares it with your CV and rewrites the wording and order. You see every change and its sources. Employers, titles and dates stay locked. 3 AI credits per role.",
    ""
   ],
   [
@@ -177,7 +177,7 @@
  "pc.pl": [
   "Everything in Free",
   "Roles ranked for you, with daily alerts",
-  "10 AI uses a week: tailored CV, message, letter or review",
+  "40 AI credits a month: tailored CV, message, letter or review",
   "Board, reminders and calendar",
   "CV versions in 6 languages",
   "€/hour per platform and finances"
@@ -215,7 +215,7 @@
   [
    "Tailored CV, message and letter",
    "—",
-   "10 AI uses a week"
+   "40 AI credits a month"
   ],
   [
    "AI CV review",
@@ -317,7 +317,7 @@
  "app.t1s": "that fit you",
  "app.t2": "Follow-ups",
  "app.t2s": "due today",
- "app.t3": "AI uses",
+ "app.t3": "AI credits",
  "app.t3s": "left this week",
  "app.next": "Next up",
  "app.nx": [
@@ -372,7 +372,7 @@
  "cap": {
   "today": [
    "Today",
-   "What is new, what is due and how many AI uses you have left."
+   "What is new, what is due and how many AI credits you have left."
   ],
   "jobs": [
    "Jobs",

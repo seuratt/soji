@@ -135,7 +135,7 @@
    "titleSerif": "for each role you pick.",
    "body": "Pick a role and SOJI prepares the CV and a short message and, if you want, a full cover letter. The CV and message use 3 credits; the letter, 1 more. It may reword and reorder; it may not change employers, job titles or dates, or add skills you do not have. You review everything before you apply.",
    "points": [
-    "CV, message and optional cover letter for up to 10 roles a week, your choice.",
+    "CV, message and optional cover letter for the roles you pick, with 40 AI credits a month.",
     "AI CV review, CV versions in 6 languages",
     "Locked facts: employers, titles, dates, education"
    ]
@@ -195,7 +195,7 @@
    {
     "label": "CV, message and optional cover letter for each role",
     "free": false,
-    "pro": "Up to 10 a week (each role counts as 1, with or without a letter). Only what your CV says."
+    "pro": "40 AI credits a month (CV and message for a role use 3, a letter 1). Only what your CV says."
    },
    {
     "label": "CV versions, 5 templates, 6 languages",
@@ -205,7 +205,7 @@
    {
     "label": "AI CV review",
     "free": false,
-    "pro": "In the 10 AI uses a week"
+    "pro": "From your 40 AI credits a month"
    },
    {
     "label": "Full professional profile",
@@ -298,8 +298,8 @@
   "proPoints": [
    "Everything in Free",
    "Application board with reminders",
-   "CV, message and optional cover letter prepared with AI for the roles you pick · 10 AI uses a week, shared with the CV review",
-   "AI CV review, from the same 10 a week",
+   "CV, message and optional cover letter prepared with AI for the roles you pick · 40 AI credits a month, renewed each month on your renewal date",
+   "AI CV review, from the same credits",
    "Financial and project management",
    "Reminders and calendar",
    "SOJI Academy with certificate"
@@ -358,7 +358,7 @@
    },
    {
     "q": "Is the AI going to make things up in my CV?",
-    "a": "No. The CV, the message and the cover letter are prepared only from what is already in your profile and CV. Employers, titles, dates, education and certificates cannot be changed by the AI, and you review everything before you use it. In the CV review, every change is shown before you keep it. Each prepared role counts as 1 of your 10 AI uses a week, with or without a letter; the CV review uses the same 10."
+    "a": "No. The CV, the message and the cover letter are prepared only from what is already in your profile and CV. Employers, titles, dates, education and certificates cannot be changed by the AI, and you review everything before you use it. In the CV review, every change is shown before you keep it. CV and message for a role use 3 of your 40 AI credits a month, a cover letter 1 more; the CV review uses 2 from the same credits."
    },
    {
     "q": "Will I get a receipt?",
@@ -388,7 +388,7 @@
   "eyebrow": "New · SOJI Pro",
   "title": "Your job search,",
   "titleSerif": "organised for you.",
-  "body": "Track applications, get up to 10 roles that fit you each Monday, and compare your earnings per project. The paid plan includes 10 AI uses a week, in one pool: CV and message for a role, cover letter, CV review or translation. The free week includes 1.",
+  "body": "Track applications, get up to 10 roles that fit you each Monday, and compare your earnings per project. The paid plan includes 40 AI credits a month, in one pool: CV and message for a role (3), cover letter (1), CV review or translation (2). The free plan includes 3, once.",
   "points": [
    "Applications with reminders",
    "Up to 10 matched roles every Monday",
@@ -417,7 +417,7 @@
   },
   "cv": {
    "title": "An application prepared for each role",
-   "body": "Pick the role and SOJI prepares your CV and intro message, using only what your CV says. Up to 10 a week."
+   "body": "Pick the role and SOJI prepares your CV and intro message, using only what your CV says. 40 AI credits a month."
   },
   "seats": "{left} founder seats left at {price}/month",
   "seatsFew": "{total} founder seats at {price}/month"
@@ -536,7 +536,7 @@
   "title": "Want SOJI to prepare this application?",
   "body": "For “{job}”, SOJI tailors your CV and writes the cover message, using only what your CV says. You review it and send it.",
   "points": [
-   "Pro: CV and message for up to 10 roles a week",
+   "Pro: CV and message for the roles you pick, 40 AI credits a month",
    "The 10 roles that fit you best, every Monday",
    "Applications, reminders and earnings in one place"
   ],

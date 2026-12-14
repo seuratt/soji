@@ -13,7 +13,7 @@
  "app.cal": "Kalender",
  "app.money": "€/Stunde",
  "app.me": "Profil",
- "app.uses": "Pro · noch 9 von 10 KI-Nutzungen diese Woche",
+ "app.uses": "Pro · noch 37 von 40 KI-Credits",
  "app.foryou": "Für Sie",
  "app.newtoday": "3 neue heute",
  "app.openpt": "Offen für {c}",
@@ -117,7 +117,7 @@
   ],
   [
    "Ein Lebenslauf pro Stelle",
-   "SOJI liest die Anzeige, gleicht sie mit Ihrem Lebenslauf ab und formuliert und ordnet neu. Sie sehen jede Änderung und ihre Quellen. Arbeitgeber, Jobtitel und Daten bleiben gesperrt. Bis zu 10 pro Woche.",
+   "SOJI liest die Anzeige, gleicht sie mit Ihrem Lebenslauf ab und formuliert und ordnet neu. Sie sehen jede Änderung und ihre Quellen. Arbeitgeber, Jobtitel und Daten bleiben gesperrt. 3 KI-Credits pro Stelle.",
    ""
   ],
   [
@@ -177,7 +177,7 @@
  "pc.pl": [
   "Alles aus Kostenlos",
   "Für Sie sortierte Stellen, mit täglichen Alerts",
-  "10 KI-Nutzungen pro Woche: angepasster Lebenslauf, Nachricht, Anschreiben oder Prüfung",
+  "40 KI-Credits pro Monat: angepasster Lebenslauf, Nachricht, Anschreiben oder Prüfung",
   "Board, Erinnerungen und Kalender",
   "Lebenslauf-Versionen in 6 Sprachen",
   "€/Stunde pro Plattform und Finanzen"
@@ -215,7 +215,7 @@
   [
    "Angepasster Lebenslauf, Nachricht und Anschreiben",
    "—",
-   "10 KI-Nutzungen pro Woche"
+   "40 KI-Credits pro Monat"
   ],
   [
    "KI-Prüfung des Lebenslaufs",
@@ -317,7 +317,7 @@
  "app.t1s": "die zu Ihnen passen",
  "app.t2": "Nachfassen",
  "app.t2s": "heute fällig",
- "app.t3": "KI-Nutzungen",
+ "app.t3": "KI-Credits",
  "app.t3s": "übrig diese Woche",
  "app.next": "Als Nächstes",
  "app.nx": [
@@ -372,7 +372,7 @@
  "cap": {
   "today": [
    "Heute",
-   "Was neu ist, was ansteht und wie viele KI-Nutzungen Sie noch haben."
+   "Was neu ist, was ansteht und wie viele KI-Credits Sie noch haben."
   ],
   "jobs": [
    "Stellen",

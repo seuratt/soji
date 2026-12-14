@@ -30,7 +30,7 @@ export function AuraDemo() {
             </h3>
             <p className="v2-body mt-1 text-v2-fg-2">Vês porque cada vaga te serve e preparas CV e mensagem com IA.</p>
             <ul className="mt-3 grid gap-1.5">
-              {["10 preparações de IA por semana", "Alertas das vagas que te servem"].map((f) => (
+              {["40 créditos IA por mês", "Alertas das vagas que te servem"].map((f) => (
                 <li key={f} className="v2-body flex items-start gap-2">
                   <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-v2-brand-text" />
                   {f}

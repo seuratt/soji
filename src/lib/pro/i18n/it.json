@@ -135,7 +135,7 @@
    "titleSerif": "per ogni offerta che scegli.",
    "body": "Scegli un’offerta e SOJI prepara il CV e un breve messaggio e, se vuoi, una lettera di presentazione completa. CV e messaggio usano 3 crediti; la lettera, 1 in più. Può riformulare e riordinare; non può cambiare aziende, ruoli o date, né aggiungere competenze che non hai. Rivedi tutto prima di candidarti.",
    "points": [
-    "CV, messaggio e lettera facoltativa per fino a 10 offerte a settimana, a tua scelta.",
+    "CV, messaggio e lettera facoltativa per le offerte che scegli, con 40 crediti IA al mese.",
     "Revisione IA del CV, versioni in 6 lingue",
     "Dati bloccati: aziende, ruoli, date, formazione"
    ]
@@ -195,7 +195,7 @@
    {
     "label": "CV, messaggio e lettera facoltativa per ogni offerta",
     "free": false,
-    "pro": "Fino a 10 a settimana (ogni offerta conta 1, con o senza lettera). Solo con ciò che dice il tuo CV."
+    "pro": "40 crediti IA al mese (CV e messaggio per un'offerta ne usano 3, una lettera 1). Solo ciò che dice il tuo CV."
    },
    {
     "label": "Versioni del CV, 5 modelli, 6 lingue",
@@ -205,7 +205,7 @@
    {
     "label": "Revisione IA del CV",
     "free": false,
-    "pro": "Nei 10 utilizzi IA a settimana"
+    "pro": "Dai tuoi 40 crediti IA al mese"
    },
    {
     "label": "Profilo professionale completo",
@@ -298,8 +298,8 @@
   "proPoints": [
    "Tutto ciò che c’è in Gratis",
    "Bacheca candidature con promemoria",
-   "CV, messaggio e lettera facoltativa preparati con l’IA per le offerte che scegli · 10 utilizzi IA a settimana, condivisi con la revisione del CV",
-   "Revisione IA del CV, dagli stessi 10 a settimana",
+   "CV, messaggio e lettera facoltativa preparati con l'IA per le offerte che scegli · 40 crediti IA al mese, rinnovati alla data di rinnovo",
+   "Revisione IA del CV, con gli stessi crediti",
    "Gestione finanziaria e dei progetti",
    "Promemoria e calendario",
    "SOJI Academy con certificato"
@@ -358,7 +358,7 @@
    },
    {
     "q": "L’IA inventerà cose nel mio CV?",
-    "a": "No. Il CV, il messaggio e la lettera vengono preparati solo con ciò che è già nel tuo profilo e nel tuo CV. Datori di lavoro, ruoli, date, formazione e certificati non possono essere modificati dall’IA, e rivedi tutto prima di usarlo. Nella revisione del CV, ogni modifica ti viene mostrata prima di salvarla. Ogni offerta preparata conta come 1 dei tuoi 10 utilizzi IA a settimana, con o senza lettera; la revisione del CV usa gli stessi 10."
+    "a": "No. Il CV, il messaggio e la lettera vengono preparati solo con ciò che è già nel tuo profilo e nel tuo CV. Datori di lavoro, ruoli, date, formazione e certificati non possono essere modificati dall’IA, e rivedi tutto prima di usarlo. Nella revisione del CV, ogni modifica ti viene mostrata prima di salvarla. CV e messaggio per un’offerta usano 3 dei tuoi 40 crediti IA al mese, una lettera 1 in più; la revisione del CV ne usa 2 dagli stessi crediti."
    },
    {
     "q": "Ricevo una ricevuta dei pagamenti?",
@@ -388,7 +388,7 @@
   "eyebrow": "Novità · SOJI Pro",
   "title": "La tua ricerca di lavoro,",
   "titleSerif": "organizzata per te.",
-  "body": "Segui le candidature, ricevi ogni lunedì fino a 10 offerte compatibili con te e confronta i tuoi guadagni per progetto. Il piano a pagamento include 10 utilizzi IA a settimana, in un unico saldo: CV e messaggio per un’offerta, lettera di presentazione, revisione o traduzione del CV. La settimana gratuita ne include 1.",
+  "body": "Segui le candidature, ricevi ogni lunedì fino a 10 offerte compatibili con te e confronta i tuoi guadagni per progetto. Il piano a pagamento include 40 crediti IA al mese, in un unico saldo: CV e messaggio per un’offerta (3), lettera di presentazione (1), revisione o traduzione del CV (2). Il piano gratuito ne include 3, una sola volta.",
   "points": [
    "Candidature con promemoria",
    "Fino a 10 offerte compatibili ogni lunedì",
@@ -417,7 +417,7 @@
   },
   "cv": {
    "title": "Una candidatura preparata per ogni offerta",
-   "body": "Scegli l’offerta e SOJI prepara il CV e il messaggio di presentazione, solo con ciò che dice il tuo CV. Fino a 10 a settimana."
+   "body": "Scegli l'offerta e SOJI prepara il tuo CV e il messaggio di presentazione, solo con ciò che dice il tuo CV. 40 crediti IA al mese."
   },
   "seats": "Restano {left} posti fondatore a {price}/mese",
   "seatsFew": "{total} posti fondatore a {price}/mese"
@@ -536,7 +536,7 @@
   "title": "Vuoi che SOJI prepari questa candidatura?",
   "body": "Per «{job}», SOJI adatta il tuo CV e scrive il messaggio di presentazione, solo con quello che dice il tuo CV. Tu lo rivedi e lo invii.",
   "points": [
-   "Pro: CV e messaggio per un massimo di 10 offerte a settimana",
+   "Pro: CV e messaggio per le offerte che scegli, 40 crediti IA al mese",
    "Le 10 offerte più adatte a te, ogni lunedì",
    "Candidature, promemoria e guadagni in un solo posto"
   ],

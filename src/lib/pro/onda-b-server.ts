@@ -6,6 +6,10 @@ import type { Entitlement } from "@/lib/app/entitlements";
 import { ondaBOn, ondaBQueryFromPath, ondaBSiteOn, trialOffered } from "./onda-b";
 
 async function query() {
+  // The `?ondab=` override only works in development. Never read headers() elsewhere: the site's static (ISR) pages render
+  // the announcement bar and the Pro block through ondaBSite(), and headers() there made every one of them a 500 in
+  // production ("Page changed from static to dynamic at runtime", deploy 2026-12-14).
+  if (process.env.NODE_ENV !== "development") return null;
   // Outside a request (cron, tests) headers() throws synchronously: no override there.
   let h: Awaited<ReturnType<typeof headers>> | null = null;
   try {

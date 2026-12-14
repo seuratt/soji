@@ -23,6 +23,7 @@ export async function saveAppSettings(fd: FormData) {
     app_packs_enabled: "packsEnabled",
     app_trial_emails_enabled: "trialEmailsEnabled",
     job_prep_enabled: "jobPrepEnabled",
+    cv_studio_public: "cvStudioPublic",
     // Codex provider (Pedro, 2026-12-08): the new consent texts naming OpenAI, and Codex routing. Off by default.
     ai_codex_consent: "aiCodexConsent",
     gamification_chest_reward: "gamificationChestReward",

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { getAppSettings } from "@/lib/app/settings";
 import { setRequestLocale } from "next-intl/server";
 import { Check } from "lucide-react";
 import { Container } from "@/components/container";
@@ -29,6 +30,8 @@ export default async function CvCheckoutPage({ params, searchParams }: { params:
   setRequestLocale(locale);
   const back = localizedPath(locale, `cv-review/r/${token}`);
   const row = /^[a-f0-9]{48}$/.test(token) ? await prisma.cvReview.findUnique({ where: { token } }) : null;
+  // Pedro 2026-12-14: CV Rebuild is not sold while the public CV Studio is on; the editor replaces it.
+  if ((await getAppSettings().catch(() => null))?.cvStudioPublic) redirect(`${locale === "en" ? "" : `/${locale}`}/cv-review/editor`);
   if (!row || row.paidAt || row.status === "PURGED" || !["FREE_READY", "DELIVERED_FREE_AI"].includes(row.status)) redirect(back);
 
   const m = cvMessages(row.reportLocale);

@@ -20,6 +20,7 @@ import { getSiteNumbers } from "@/lib/site-numbers";
 import { isTargetField } from "@/lib/cv/constants";
 import { breadcrumbJsonLd, jsonLdString, localizedUrl } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
+import { getAppSettings } from "@/lib/app/settings";
 
 const UPDATED = "2026-11-02";
 export const dynamic = "force-dynamic";
@@ -50,7 +51,9 @@ export default async function CvReviewPage({ params, searchParams }: { params: P
   const t = await getTranslations("cv");
   const l = await getTranslations("cv.landing3");
   const settings = await getCvSettings();
-  const flowV2 = await flowV2For(settings);
+  // Public CV Studio (Pedro 2026-12-14): with `cv_studio_public` on, every CTA opens the free editor and CV Rebuild is not sold.
+  const studio = (await getAppSettings().catch(() => null))?.cvStudioPublic === true;
+  const flowV2 = !studio && (await flowV2For(settings));
   const jobRow = /^[a-z0-9-]{1,191}$/.test(job)
     ? await prisma.job.findFirst({ where: { slug: job, active: true }, select: { slug: true, translations: { select: { locale: true, title: true } } } })
     : null;
@@ -60,13 +63,19 @@ export default async function CvReviewPage({ params, searchParams }: { params: P
   const cleanSrc = src.toLowerCase().replace(/[^a-z0-9._:/-]/g, "").slice(0, 80);
   // Onda 2: the AI roles of the one daily summary (site-numbers.ts), the same figure as the home's "AI jobs" door.
   const openJobs = (await getSiteNumbers().catch(() => null))?.ai ?? 0;
-  const allQa = (l.raw("faq") as [string, string][]).map(([q, a], i) => [q, flowV2 && i === 0 ? l("paidNoticeV2") : flowV2 && i === 3 ? l("deliveryV2") : a]);
-  const how = l.raw(flowV2 ? "howV2" : "how") as [string, string][];
+  const studioFaq = studio ? (l.raw("studio.faq") as Record<string, [string, string]>) : {};
+  const allQa = (l.raw("faq") as [string, string][]).map(([q, a], i) => studioFaq[String(i)] ?? [q, flowV2 && i === 0 ? l("paidNoticeV2") : flowV2 && i === 3 ? l("deliveryV2") : a]);
+  const how = l.raw(studio ? "studio.how" : flowV2 ? "howV2" : "how") as [string, string][];
+  const sl = (k: string, fallback: string) => (studio ? l(`studio.${k}`) : fallback);
+  const editorHref = `${locale === "en" ? "" : `/${locale}`}/cv-review/editor`;
+  const studioCta = (placement: string) => (
+    <a href={`${editorHref}?src=cv-review-${placement}`} className="inline-flex min-h-12 items-center justify-center rounded-full bg-accent px-6 text-base font-semibold text-white shadow-sm transition hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">{l("studio.cta")}</a>
+  );
   const pageUrl = localizedUrl(locale, "cv-review");
   const faqLd = { "@context": "https://schema.org", "@type": "FAQPage", inLanguage: locale, mainEntity: allQa.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   const pageLd = { "@context": "https://schema.org", "@type": "WebPage", "@id": `${pageUrl}#webpage`, name: t("meta.title"), url: pageUrl, inLanguage: locale, dateModified: UPDATED, isPartOf: { "@type": "WebSite", name: "SOJI", url: SITE_URL }, breadcrumb: { "@id": `${pageUrl}#breadcrumb` }, mainEntity: { "@id": `${pageUrl}#service` } };
   // The public page describes the service; paid offers/prices belong to the final choice in the workflow.
-  const serviceLd = { "@context": "https://schema.org", "@type": "Service", "@id": `${pageUrl}#service`, inLanguage: locale, name: t("meta.title"), description: t("meta.description"), url: pageUrl, serviceType: "CV review and optional rebuild", provider: { "@id": `${SITE_URL}/#organization` } };
+  const serviceLd = { "@context": "https://schema.org", "@type": "Service", "@id": `${pageUrl}#service`, inLanguage: locale, name: t("meta.title"), description: t("meta.description"), url: pageUrl, serviceType: studio ? "Free CV editor and checker" : "CV review and optional rebuild", provider: { "@id": `${SITE_URL}/#organization` } };
   const crumbs = { "@id": `${pageUrl}#breadcrumb`, ...breadcrumbJsonLd([{ name: "SOJI", url: localizedUrl(locale, "") }, { name: t("badge"), url: pageUrl }]) };
   const ctaLabel = l("cta");
   const textLink = "font-medium text-accent-strong underline underline-offset-4 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent";
@@ -79,9 +88,9 @@ export default async function CvReviewPage({ params, searchParams }: { params: P
         <div>
           <span className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{t("badge")}</span>
           <h1 className="font-display mt-4 text-4xl font-semibold leading-[1.12] text-text sm:text-5xl">{l("h1")}</h1>
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-text">{l("sub")}</p>
+          <p className="mt-5 max-w-xl text-lg leading-relaxed text-text">{sl("sub", l("sub"))}</p>
           <div className="mt-6">
-            {flowV2 ? <>
+            {studio ? studioCta("hero") : flowV2 ? <>
               <OpenWizardButton label={ctaLabel} placement="hero" />
               <SkipWizardButton label={l("skip")} />
               <CvFlowIntro enabled={settings.enabled} locale={locale} src={cleanSrc} countries={countries} labels={t.raw("flow.intro") as IntroLabels} upload={{
@@ -90,8 +99,9 @@ export default async function CvReviewPage({ params, searchParams }: { params: P
               }} />
             </> : <CvReviewForm enabled={settings.enabled} job={jobRow && jobTitle ? { slug: jobRow.slug, title: jobTitle } : null} countries={countries} src={cleanSrc} defaultField={isTargetField(field) ? field : ""} />}
           </div>
+          {studio && <p className="mt-3 text-sm text-text-muted">{l("studio.trust")}</p>}
           {flowV2 && <p className="mt-3 text-sm text-text-muted">{l("trust")}<br />{l("price", { price: formatEur(parsePricing(settings.pricingRaw).tier1.standard, locale) })}</p>}
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-text-muted">{l(flowV2 ? "paidNoticeV2" : "paidNotice")}</p>
+          <p className="mt-4 max-w-xl text-sm leading-relaxed text-text-muted">{studio ? l("studio.notice") : l(flowV2 ? "paidNoticeV2" : "paidNotice")}</p>
         </div>
 
         <figure className="min-w-0 rounded-3xl bg-surface p-5 ring-1 ring-line sm:p-6">
@@ -114,7 +124,7 @@ export default async function CvReviewPage({ params, searchParams }: { params: P
       <section className="mt-16 lg:mt-24" aria-labelledby="how-title">
         <h2 id="how-title" className="font-display text-3xl font-semibold text-text">{l("howTitle")}</h2>
         <ol className="mt-7 grid gap-6 sm:grid-cols-3">{how.map(([title, body], i) => <li key={title} className="rounded-2xl bg-surface p-5"><span className="grid size-10 place-items-center rounded-xl bg-accent-soft font-semibold text-accent-strong" aria-hidden>{i + 1}</span><h3 className="mt-4 text-lg font-semibold text-text">{title}</h3><p className="mt-2 text-base leading-relaxed text-text-muted">{body}</p></li>)}</ol>
-        <div className="mt-6"><OpenWizardButton label={ctaLabel} placement="after_how" /></div>
+        <div className="mt-6">{studio ? studioCta("after_how") : <OpenWizardButton label={ctaLabel} placement="after_how" />}</div>
       </section>
 
       <section id="diagnosis-example" className="mt-16 scroll-mt-24 lg:mt-28" aria-labelledby="diagnosis-title">
@@ -144,9 +154,9 @@ export default async function CvReviewPage({ params, searchParams }: { params: P
       </section>
 
       <section className="mt-16 lg:mt-28" aria-labelledby="rewrite-title">
-        <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent-strong"><FileText className="size-4" aria-hidden />{l("rewriteBadge")}</span>
-        <h2 id="rewrite-title" className="font-display mt-3 max-w-2xl text-3xl font-semibold text-text">{l("rewriteTitle")}</h2>
-        <p className="mt-4 max-w-3xl text-base leading-relaxed text-text">{l("rewriteBody")}</p>
+        <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent-strong"><FileText className="size-4" aria-hidden />{sl("rewriteBadge", l("rewriteBadge"))}</span>
+        <h2 id="rewrite-title" className="font-display mt-3 max-w-2xl text-3xl font-semibold text-text">{sl("rewriteTitle", l("rewriteTitle"))}</h2>
+        <p className="mt-4 max-w-3xl text-base leading-relaxed text-text">{sl("rewriteBody", l("rewriteBody"))}</p>
         <div className="mt-6 rounded-3xl bg-surface p-5 sm:p-6">
           <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{l("exampleLabel")}</p>
           <div className="mt-5 grid gap-5 md:grid-cols-2">
@@ -157,7 +167,7 @@ export default async function CvReviewPage({ params, searchParams }: { params: P
           <p className="mt-3 text-sm leading-relaxed text-text-muted">{l("change")}</p>
         </div>
         <figure className="mx-auto mt-8 w-full max-w-2xl"><CvLandingPreview doc={DEMO_CV} /><figcaption className="mt-3 text-sm text-text-muted">{l("preview")} · {l("exampleLabel")}</figcaption></figure>
-        <p className="mt-6 max-w-3xl text-sm leading-relaxed text-text-muted">{l(flowV2 ? "deliveryV2" : "delivery")}</p>
+        <p className="mt-6 max-w-3xl text-sm leading-relaxed text-text-muted">{studio ? l("studio.delivery") : l(flowV2 ? "deliveryV2" : "delivery")}</p>
       </section>
 
       <section className="mt-16 rounded-3xl bg-surface p-5 sm:p-8 lg:mt-28" aria-labelledby="jobs-title">
@@ -177,7 +187,7 @@ export default async function CvReviewPage({ params, searchParams }: { params: P
         <h2 id="faq-title" className="font-display text-3xl font-semibold text-text">{l("faqTitle")}</h2>
         <div className="mt-6 divide-y divide-line border-y border-line">{allQa.map(([q, a]) => <details key={q} className="group py-1"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-2 marker:hidden focus-visible:outline-2 focus-visible:outline-accent"><h3 className="text-base font-medium text-text">{q}</h3><ChevronDown className="size-4 shrink-0 text-text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden /></summary><p className="pb-3 text-base leading-relaxed text-text-muted">{a}</p></details>)}</div>
       </section>
-      <section className="mt-16 rounded-3xl bg-surface p-6 sm:p-10 lg:mt-24" aria-labelledby="final-title"><h2 id="final-title" className="font-display text-3xl font-semibold text-text">{l("finalTitle")}</h2><p className="mt-3 text-base text-text">{l("finalBody")}</p><div className="mt-6"><OpenWizardButton label={ctaLabel} placement="final" /></div></section>
+      <section className="mt-16 rounded-3xl bg-surface p-6 sm:p-10 lg:mt-24" aria-labelledby="final-title"><h2 id="final-title" className="font-display text-3xl font-semibold text-text">{sl("finalTitle", l("finalTitle"))}</h2><p className="mt-3 text-base text-text">{sl("finalBody", l("finalBody"))}</p><div className="mt-6">{studio ? studioCta("final") : <OpenWizardButton label={ctaLabel} placement="final" />}</div></section>
       <p className="mt-10 max-w-3xl text-xs leading-relaxed text-text-muted">{t("updated", { date: new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(new Date(UPDATED)) })} · {t("disclosure")} <Link href="/privacy" className="underline hover:text-text">{t("legalLinks.privacy")}</Link>{" · "}<Link href="/terms" className="underline hover:text-text">{t("legalLinks.terms")}</Link>{" · "}<Link href="/cv-review/method" className="underline hover:text-text">{t("legalLinks.method")}</Link></p>
     </Container>
   );

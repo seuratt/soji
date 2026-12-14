@@ -19,8 +19,8 @@ export const APP_ADMISSIONS_KEY = "app_admissions_open";
  */
 export const APP_PUBLIC_LAUNCH_KEY = "app_public_launch";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview" | "onda_b" | "onda_b_preview" | "onda_b_since" | "onda_b_anchor" | "onda_b_moments" | "free_job_details_week" | "onda_c" | "onda_c_preview" | "app_v3" | "app_v3_preview";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview", "onda_b", "onda_b_preview", "onda_b_since", "onda_b_anchor", "onda_b_moments", "free_job_details_week", "onda_c", "onda_c_preview", "app_v3", "app_v3_preview"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview" | "onda_b" | "onda_b_preview" | "onda_b_since" | "onda_b_anchor" | "onda_b_moments" | "free_job_details_week" | "onda_c" | "onda_c_preview" | "app_v3" | "app_v3_preview" | "cv_studio_public";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview", "onda_b", "onda_b_preview", "onda_b_since", "onda_b_anchor", "onda_b_moments", "free_job_details_week", "onda_c", "onda_c_preview", "app_v3", "app_v3_preview", "cv_studio_public"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -63,6 +63,8 @@ export type AppSettings = {
   trialEmailsEnabled: boolean;
   /** "Prepare CV and message with AI" per role (audit 2026-11-25 step 4). Off until the API key is set and Pedro says yes. */
   jobPrepEnabled: boolean;
+  /** CV Studio on the public site (/cv-review/editor, 2026-12-14): free editor + checker without an account; CV Rebuild sales off. */
+  cvStudioPublic: boolean;
   /**
    * IGNORED since APP-539 (v2 is the only App UI; the keys stay readable, nothing deletes them, admin shows them read-only).
    * Was: UX/UI redesign v2 switch (PLANO_REDESIGN_UX_UI.md §3, APP-500). off: everyone sees v1; preview: only the e-mails in `uiV2Preview`;
@@ -222,6 +224,7 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     packsEnabled: get("app_packs_enabled") === "true",
     trialEmailsEnabled: get("app_trial_emails_enabled") === "true",
     jobPrepEnabled: get("job_prep_enabled") === "true",
+    cvStudioPublic: get("cv_studio_public") === "true",
     uiV2: parseUiV2Mode(get("app_v2")),
     uiV2Preview: parseUiV2Preview(get("app_v2_preview")),
     gamification: parseUiV2Mode(get("gamification")),

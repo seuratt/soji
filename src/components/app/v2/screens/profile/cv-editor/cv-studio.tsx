@@ -6,7 +6,6 @@ import { Button } from "@/components/app/v2/ui/button";
 import { Field, Input, Textarea, focusFirstInvalid } from "@/components/app/v2/ui/field";
 import { ProgressRing } from "@/components/app/v2/ui/progress-ring";
 import { Segmented } from "@/components/app/v2/ui/segmented";
-import { Select } from "@/components/app/v2/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/app/v2/ui/sheet";
 import { CV_DOC_LIMITS as L } from "@/lib/cv/cv-limits";
 import { CV_ACCENTS, CV_SECTION_LABELS, CV_TEMPLATES, CV_TEMPLATE_META, isCvDocLocale, type CvAccent, type CvSectionKey } from "@/lib/cv/cv-options";
@@ -69,8 +68,9 @@ export function CvStudio({
   onDraft,
   fallbackContact,
   pdfHref,
+  gate,
 }: {
-  v: VersionRow;
+  v: Pick<VersionRow, "label" | "doc" | "template" | "sectionOrder" | "contact" | "accent" | "locale">;
   c: C;
   s: StudioCopy;
   locale: string;
@@ -82,6 +82,12 @@ export function CvStudio({
   onDraft: (state: StudioState | null) => void;
   fallbackContact: Contact;
   pdfHref: string;
+  /**
+   * Public mode (/cv-review/editor, Pedro 14/12): no Sheet, nothing saved on the server. Saving and the PDF ask for a
+   * free account (`onNeedAccount` keeps the draft and sends the person to sign up); the check shows the score and the
+   * first 3 issues, the rest is counted (`hidden`) and unlocked in the App.
+   */
+  gate?: { title: string; sub: string; saveLabel: string; footNote: string; lockedTitle: string; lockedCta: string; headEnd?: React.ReactNode; /** Every change (public mode keeps the draft in the browser). */ onChange?: (input: StudioInput) => void; onNeedAccount: (why: "save" | "pdf" | "check", input: StudioInput) => void };
 }) {
   const [st, setSt] = React.useState<StudioState>(() => initial ?? studioStateFrom(v, fallbackContact));
   const [dirty, setDirty] = React.useState(!!initial);
@@ -112,6 +118,7 @@ export function CvStudio({
 
   // The unsaved state goes to the list so the browser back button keeps it.
   React.useEffect(() => {
+    gate?.onChange?.(input);
     onDraft(dirty ? st : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key covers the state
   }, [key, dirty]);
@@ -426,21 +433,16 @@ export function CvStudio({
   };
 
   const findings = check.result?.findings ?? [];
-  const checkLabel = findings.length ? fill(copy.tabs.checkCount, { n: findings.length }) : copy.tabs.check;
+  const total = findings.length + (check.result?.hidden ?? 0);
+  const checkLabel = total ? fill(copy.tabs.checkCount, { n: total }) : copy.tabs.check;
   const score = check.result?.score ?? null;
   const parserText = docToText(input.doc, input.contact, input.sectionOrder, labels);
   // Thumbnails: the person's own CV, first role only, so ten small pages stay light.
   const thumbBlocks = tab === "design" ? previewBlocks({ ...input.doc, experience: input.doc.experience.slice(0, 2) }, st.order, labels) : [];
   const sectionName = (k: CvSectionKey) => (k === "summary" ? labels.summary : c.sections[k]);
 
-  return (
-    <Sheet open onOpenChange={(o) => !o && close()}>
-      <SheetContent size="wide" onCloseAutoFocus={(e) => e.preventDefault()}>
-        <SheetHeader closeLabel={copy.close}>
-          <SheetTitle>{copy.title}</SheetTitle>
-          <SheetDescription>{st.label || v.label}</SheetDescription>
-        </SheetHeader>
-
+  const content = (
+    <>
         <div className="v2-studio-bar">
           <Segmented
             ariaLabel={copy.title}
@@ -558,7 +560,7 @@ export function CvStudio({
                 <div className="v2-studio-score">
                   <ProgressRing size="lg" value={score ?? 0} text={score === null ? "–" : String(score)} label={score === null ? copy.check.thin : fill(copy.check.scoreOf, { n: score })} />
                   <div className="min-w-0">
-                    <p className="v2-heading m-0">{score === null ? copy.check.thin : findings.length ? fill(copy.check.issues, { n: findings.length }) : copy.check.none}</p>
+                    <p className="v2-heading m-0">{score === null ? copy.check.thin : total ? fill(copy.check.issues, { n: total }) : copy.check.none}</p>
                     <p className="v2-meta m-0 text-v2-fg-2" role="status">
                       {Object.keys(liveErrors).length ? copy.check.invalid : check.status === "checking" ? copy.check.checking : check.status === "failed" ? copy.check.failed : copy.check.intro}
                     </p>
@@ -593,6 +595,14 @@ export function CvStudio({
                     </li>
                   ))}
                 </ol>
+                {gate && (check.result?.hidden ?? 0) > 0 && (
+                  <div className="v2-studio-locked">
+                    <p className="v2-label m-0">{fill(gate.lockedTitle, { n: check.result!.hidden! })}</p>
+                    <Button variant="primary" onClick={() => gate.onNeedAccount("check", input)}>
+                      {gate.lockedCta}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -624,6 +634,47 @@ export function CvStudio({
         <p className="sr-only" aria-live="polite">
           {live}
         </p>
+    </>
+  );
+
+  if (gate)
+    return (
+      <div className="v2-studio-public">
+        <div className="v2-studio-public-head">
+          <div className="min-w-0">
+            <h1 className="v2-studio-public-title">{gate.title}</h1>
+            <p className="v2-meta m-0 text-v2-fg-2">{gate.sub}</p>
+          </div>
+          {gate.headEnd}
+        </div>
+        {content}
+        <div className="v2-studio-public-foot">
+          {formError && (
+            <p className="v2-meta w-full text-v2-danger" role="alert">
+              {formError}
+            </p>
+          )}
+          <p className="v2-meta m-0 text-v2-fg-2">{gate.footNote}</p>
+          <div className="v2-cved-footer-end">
+            <Button variant="secondary" onClick={() => gate.onNeedAccount("pdf", input)}>
+              <Download aria-hidden="true" /> {copy.pdf}
+            </Button>
+            <Button variant="primary" onClick={() => gate.onNeedAccount("save", input)}>
+              {gate.saveLabel}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+
+  return (
+    <Sheet open onOpenChange={(o) => !o && close()}>
+      <SheetContent size="wide" onCloseAutoFocus={(e) => e.preventDefault()}>
+        <SheetHeader closeLabel={copy.close}>
+          <SheetTitle>{copy.title}</SheetTitle>
+          <SheetDescription>{st.label || v.label}</SheetDescription>
+        </SheetHeader>
+        {content}
         <SheetFooter className="v2-cved-footer">
           {formError && (
             <p className="v2-meta w-full text-v2-danger" role="alert">

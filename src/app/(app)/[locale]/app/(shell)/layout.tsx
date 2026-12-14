@@ -27,6 +27,8 @@ import { BILLING_COPY } from "@/lib/app/copy-billing";
 import { BILLING_V2_COPY } from "@/lib/app/copy-billing-v2";
 import { invitesModeNow } from "@/lib/app/invites/service";
 import { appV3For } from "@/lib/app/ui-v3";
+import { CvDraftImport } from "@/components/app/v2/screens/profile/cv-editor/cv-draft-import";
+import { PUBLIC_STUDIO_COPY } from "@/lib/app/copy-cv-studio-public";
 
 /** Whole days left until `end` (request time; a server component renders once per request). */
 const daysUntil = (end: Date | null) => (end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86_400_000)) : null);
@@ -118,6 +120,8 @@ export default async function ShellLayout({ children, params }: { children: Reac
       signOut={appLogout}
     >
       {banner}
+      {/* Public CV Studio (2026-12-14): a CV written before signing up comes in once. */}
+      <CvDraftImport locale={lc} imported={PUBLIC_STUDIO_COPY[lc].imported} failed={PUBLIC_STUDIO_COPY[lc].importFailed} />
       {children}
     </AppShellV2>
   );

@@ -54,6 +54,38 @@ export async function createVersionFromProfile(label: string, docLocale: string 
   return done(row.id);
 }
 
+/**
+ * Brings a CV written in the public CV Studio (/cv-review/editor, kept in the browser until then) into the App as a new
+ * version, after the person signs up or signs in. Same checks as a save: schema, model, colour, contact.
+ */
+export async function importCvDraft(input: { label?: string; doc: CvDoc; template?: string; sectionOrder?: string[]; contact?: Contact | null; accent?: string | null; locale?: string }): Promise<CvResult> {
+  const account = await guard();
+  if (typeof account === "string") return { ok: false, error: account };
+  const parsed = cvDocSchema.safeParse(input?.doc);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  if (input.template !== undefined && !isCvTemplate(input.template)) return { ok: false, error: "invalid" };
+  if (input.accent != null && !isCvAccent(input.accent)) return { ok: false, error: "invalid" };
+  if ((await appDb().cvVersion.count({ where: { accountId: account.id } })) >= MAX_VERSIONS) return { ok: false, error: "limit" };
+  const docLocale = input.locale && isCvDocLocale(input.locale) ? input.locale : "en";
+  const doc = parsed.data as CvDoc;
+  const contact = input.contact ? cleanContact(input.contact) : null;
+  const row = await appDb().cvVersion.create({
+    data: {
+      accountId: account.id,
+      label: (input.label?.trim() || "CV · SOJI").slice(0, 80),
+      source: "MANUAL",
+      locale: docLocale,
+      doc: doc as object,
+      ...(input.template ? { template: input.template } : {}),
+      ...(input.sectionOrder ? { sectionOrder: normalizeOrder(input.sectionOrder) } : {}),
+      ...(contact ? { contact: contact as object } : {}),
+      accent: input.accent ?? null,
+      ...(await scoreFields(account, doc, docLocale, undefined, contact ?? undefined)),
+    },
+  });
+  return done(row.id);
+}
+
 export async function duplicateVersion(id: string): Promise<CvResult> {
   const account = await guard();
   if (typeof account === "string") return { ok: false, error: account };
@@ -139,7 +171,7 @@ export async function analyzeVersion(id: string): Promise<({ ok: true } & DocSco
 
 /** A checker finding for the CV Studio's Check tab, with the Write section where it is fixed. */
 export type StudioFinding = { id: string; severity: "critical" | "warning" | "info"; title: string; why: string; fix: string; section: StudioSection };
-export type StudioCheck = { score: number | null; insufficient: boolean; categories: { key: string; score: number; max: number }[]; findings: StudioFinding[] };
+export type StudioCheck = { score: number | null; insufficient: boolean; categories: { key: string; score: number; max: number }[]; findings: StudioFinding[]; /** Public checker: issues not shown until the person has an account. */ hidden?: number };
 
 /**
  * CV Studio "Verificar": the CV Review rule engine on the UNSAVED draft (nothing is stored), every finding with the section

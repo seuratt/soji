@@ -39,7 +39,9 @@ export async function getPaidOffer(tier: string, now = new Date()): Promise<Paid
   // The buy buttons are shown only to a signed-in admin with a test key, and with a live key until the legal texts are approved.
   const ownerOnly = testMode || !s.legalApproved;
   const admin = await isAdminViewer();
-  const live = s.paidEnabled && stripeConfigured() && (!ownerOnly || admin);
+  // Pedro 2026-12-14: with the public CV Studio on, CV Rebuild is not sold any more (everything leads to the App).
+  const studio = (await import("@/lib/app/settings")).getAppSettings().then((x) => x.cvStudioPublic, () => false);
+  const live = s.paidEnabled && stripeConfigured() && (!ownerOnly || admin) && !(await studio);
   let left: number | null = null;
   if (s.rebuildDailyCap > 0) {
     const used = await prisma.cvReview.count({ where: { paidAt: { gte: startOfUtcDay(now) }, refundedAt: null } });

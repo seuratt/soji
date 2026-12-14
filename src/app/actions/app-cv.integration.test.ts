@@ -19,7 +19,7 @@ vi.mock("@/lib/app/entitlements-server", () => {
 });
 
 import { ensureTestAccounts, prisma } from "@/test-support/dual-db";
-import { checkCvDraft, deleteVersion, updateVersion } from "./app-cv";
+import { checkCvDraft, deleteVersion, importCvDraft, updateVersion } from "./app-cv";
 import { ensureCvFromProfile } from "@/lib/app/base-cv";
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
@@ -94,6 +94,29 @@ describe.skipIf(!run)("APP-530 delete CV version in local MySQL", () => {
     expect((await prisma.cvVersion.findUnique({ where: { id: cv.id } }))?.doc).toEqual(doc);
     const theirs = await prisma.cvVersion.create({ data: { accountId: other, label: "Not mine", source: "BASE", locale: "en", doc } });
     expect(await checkCvDraft(theirs.id, { doc: draft as never, contact: {} })).toEqual({ ok: false, error: "not_found" });
+  });
+
+  it("models + colours (14/12): saves template and accent, refuses unknown ones, duplicate keeps them", async () => {
+    const cv = await prisma.cvVersion.create({ data: { accountId: account, label: "Look", source: "BASE", locale: "en", doc } });
+    expect(await updateVersion(cv.id, { template: "sidebar", accent: "teal" })).toMatchObject({ ok: true });
+    expect(await updateVersion(cv.id, { accent: "pink" })).toEqual({ ok: false, error: "invalid" });
+    expect(await updateVersion(cv.id, { template: "fancy" })).toEqual({ ok: false, error: "invalid" });
+    const row = await prisma.cvVersion.findUnique({ where: { id: cv.id } });
+    expect([row?.template, row?.accent]).toEqual(["sidebar", "teal"]);
+    expect(await updateVersion(cv.id, { accent: null })).toMatchObject({ ok: true });
+    expect((await prisma.cvVersion.findUnique({ where: { id: cv.id } }))?.accent).toBeNull();
+  });
+
+  it("public CV Studio: a draft from the browser comes in as a new version with its model, colour and contact", async () => {
+    const draft = { headline: "Writer", summary: "Remote writer.", experience: [{ company: "Co", title: "Writer", start: "2021-01", end: "Present", bullets: ["Wrote 120 articles"] }], education: [], skills: ["Writing"], languages: [], certifications: [], links: [] };
+    const r = await importCvDraft({ label: "From editor", doc: draft as never, template: "banner", accent: "plum", contact: { name: "QA", email: "bad" }, sectionOrder: ["experience", "summary"] });
+    expect(r).toMatchObject({ ok: true, id: expect.any(String) });
+    const row = await prisma.cvVersion.findUnique({ where: { id: (r as { id: string }).id } });
+    expect([row?.accountId, row?.label, row?.source, row?.template, row?.accent]).toEqual([account, "From editor", "MANUAL", "banner", "plum"]);
+    expect(row?.contact).toEqual({ name: "QA" });
+    expect((row?.sectionOrder as string[]).slice(0, 2)).toEqual(["experience", "summary"]);
+    expect(await importCvDraft({ doc: { headline: 3 } as never })).toEqual({ ok: false, error: "invalid" });
+    expect(await importCvDraft({ doc: draft as never, accent: "pink" })).toEqual({ ok: false, error: "invalid" });
   });
 
   it("CV Studio: a CV that only lives in the profile becomes one 'CV base' version, once", async () => {

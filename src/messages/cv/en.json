@@ -2067,7 +2067,51 @@
       ],
       "heroProblem": "Your experience needs more context.",
       "heroImprovement": "With confirmed facts",
-      "exampleLink": "View the sample diagnosis"
+      "exampleLink": "View the sample diagnosis",
+      "studio": {
+        "sub": "Edit your CV in a free editor that checks it as you write: score, issues, and what an application system reads.",
+        "cta": "Open the free CV editor",
+        "trust": "PDF, DOCX or text · No account to start",
+        "notice": "The editor, the score and the first 3 issues are free without an account. Saving, the PDF and the full list need a free SOJI account.",
+        "how": [
+          [
+            "Upload your CV or start from scratch",
+            "PDF, DOCX or pasted text. We read it in the editor and do not keep the file."
+          ],
+          [
+            "Fix it with a live score",
+            "Every change updates the score, the issues and what an application system reads."
+          ],
+          [
+            "Pick a model and save",
+            "10 models and 8 colours. A free account saves the CV and gives you the PDF."
+          ]
+        ],
+        "faq": {
+          "0": [
+            "What is free?",
+            "The editor, the live score, the first 3 issues and the 10 models. With a free account you also see every issue, save your CVs and download the PDF. AI rewriting is part of SOJI Pro."
+          ],
+          "3": [
+            "Is there still a paid rewrite?",
+            "No. The CV Rebuild is no longer sold: you edit your CV yourself in the free editor, with the checker telling you what to fix. AI help is part of SOJI Pro."
+          ],
+          "5": [
+            "What happens to my CV?",
+            "In the public editor your CV stays in your browser; we read an uploaded file to open it and do not keep it. When you create an account, the CV goes into your SOJI App, where you can delete it at any time. See the privacy policy for details."
+          ],
+          "6": [
+            "Do I need to pay?",
+            "No. The editor and the checker are free. SOJI Pro is optional and adds AI help and job tools."
+          ]
+        },
+        "rewriteBadge": "In the editor · free",
+        "rewriteTitle": "Your experience, clearer",
+        "rewriteBody": "The checker points at each line that costs you (no numbers, vague verbs, missing dates) and opens the right section to fix it. Nothing is invented: you write, the score follows.",
+        "delivery": "Pick one of 10 models and 8 colours. One-column models read well in every application system; two-column models are marked.",
+        "finalTitle": "Open the free CV editor.",
+        "finalBody": "Upload your CV and see what to fix before your next application."
+      }
     }
   },
   "cvRules": {

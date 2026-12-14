@@ -2067,7 +2067,51 @@
       ],
       "heroProblem": "A experiência precisa de mais contexto.",
       "heroImprovement": "Com os factos confirmados",
-      "exampleLink": "Ver diagnóstico de exemplo"
+      "exampleLink": "Ver diagnóstico de exemplo",
+      "studio": {
+        "sub": "Edita o teu CV num editor grátis que o verifica enquanto escreves: pontuação, problemas e o que um sistema de candidaturas lê.",
+        "cta": "Abrir o editor de CV grátis",
+        "trust": "PDF, DOCX ou texto · Sem conta para começar",
+        "notice": "O editor, a pontuação e os 3 primeiros problemas são grátis sem conta. Guardar, o PDF e a lista completa pedem uma conta SOJI grátis.",
+        "how": [
+          [
+            "Carrega o teu CV ou começa do zero",
+            "PDF, DOCX ou texto colado. Lemos no editor e não guardamos o ficheiro."
+          ],
+          [
+            "Corrige com a pontuação ao vivo",
+            "Cada mudança atualiza a pontuação, os problemas e o que um sistema de candidaturas lê."
+          ],
+          [
+            "Escolhe um modelo e guarda",
+            "10 modelos e 8 cores. Uma conta grátis guarda o CV e dá-te o PDF."
+          ]
+        ],
+        "faq": {
+          "0": [
+            "O que é grátis?",
+            "O editor, a pontuação ao vivo, os 3 primeiros problemas e os 10 modelos. Com uma conta grátis vês também todos os problemas, guardas os teus CVs e descarregas o PDF. A reescrita com IA faz parte do SOJI Pro."
+          ],
+          "3": [
+            "Ainda há reescrita paga?",
+            "Não. O CV Rebuild deixou de ser vendido: editas o teu CV no editor grátis, com o verificador a dizer-te o que corrigir. A ajuda de IA faz parte do SOJI Pro."
+          ],
+          "5": [
+            "O que acontece ao meu CV?",
+            "No editor público o teu CV fica no teu navegador; lemos o ficheiro carregado para o abrir e não o guardamos. Quando crias conta, o CV entra na tua SOJI App, onde o podes apagar quando quiseres. Vê os detalhes na política de privacidade."
+          ],
+          "6": [
+            "Tenho de pagar?",
+            "Não. O editor e o verificador são grátis. O SOJI Pro é opcional e junta ajuda de IA e ferramentas de candidatura."
+          ]
+        },
+        "rewriteBadge": "No editor · grátis",
+        "rewriteTitle": "A tua experiência, mais clara",
+        "rewriteBody": "O verificador aponta cada linha que te custa (sem números, verbos vagos, datas em falta) e abre a secção certa para corrigir. Nada é inventado: tu escreves, a pontuação acompanha.",
+        "delivery": "Escolhe um de 10 modelos e 8 cores. Os modelos de 1 coluna leem-se bem em qualquer sistema de candidaturas; os de 2 colunas estão assinalados.",
+        "finalTitle": "Abre o editor de CV grátis.",
+        "finalBody": "Carrega o teu CV e vê o que corrigir antes da próxima candidatura."
+      }
     }
   },
   "cvRules": {

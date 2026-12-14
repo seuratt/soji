@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, CircleAlert, Download, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, CircleAlert, Download, Plus, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/app/v2/ui/button";
 import { Field, Input, Textarea, focusFirstInvalid } from "@/components/app/v2/ui/field";
 import { ProgressRing } from "@/components/app/v2/ui/progress-ring";
@@ -69,6 +69,7 @@ export function CvStudio({
   fallbackContact,
   pdfHref,
   gate,
+  onImprove,
 }: {
   v: Pick<VersionRow, "label" | "doc" | "template" | "sectionOrder" | "contact" | "accent" | "locale">;
   c: C;
@@ -87,6 +88,8 @@ export function CvStudio({
    * free account (`onNeedAccount` keeps the draft and sends the person to sign up); the check shows the score and the
    * first 3 issues, the rest is counted (`hidden`) and unlocked in the App.
    */
+  /** "Melhorar com IA": opens the App's AI review for this saved CV (credits, consent and checks as in the list). */
+  onImprove?: () => void;
   gate?: { title: string; sub: string; saveLabel: string; footNote: string; lockedTitle: string; lockedCta: string; headEnd?: React.ReactNode; /** Every change (public mode keeps the draft in the browser). */ onChange?: (input: StudioInput) => void; onNeedAccount: (why: "save" | "pdf" | "check", input: StudioInput) => void };
 }) {
   const [st, setSt] = React.useState<StudioState>(() => initial ?? studioStateFrom(v, fallbackContact));
@@ -454,6 +457,11 @@ export function CvStudio({
               { value: "check", label: checkLabel },
             ]}
           />
+          {onImprove && (
+            <Button variant="secondary" size="sm" className="v2-studio-ai" disabledReason={dirty ? copy.ai.saveFirst : undefined} onClick={onImprove}>
+              <Sparkles aria-hidden="true" /> {copy.ai.button}
+            </Button>
+          )}
           <div className="v2-studio-pagetoggle">
             <Segmented
               size="sm"
@@ -595,6 +603,14 @@ export function CvStudio({
                     </li>
                   ))}
                 </ol>
+                {onImprove && findings.length > 0 && (
+                  <div className="v2-studio-locked">
+                    <p className="v2-meta m-0 flex-1">{copy.ai.checkHint}</p>
+                    <Button variant="primary" disabledReason={dirty ? copy.ai.saveFirst : undefined} onClick={onImprove}>
+                      <Sparkles aria-hidden="true" /> {copy.ai.button}
+                    </Button>
+                  </div>
+                )}
                 {gate && (check.result?.hidden ?? 0) > 0 && (
                   <div className="v2-studio-locked">
                     <p className="v2-label m-0">{fill(gate.lockedTitle, { n: check.result!.hidden! })}</p>

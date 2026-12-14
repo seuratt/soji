@@ -60,6 +60,8 @@ export type StudioCopy = {
   close: string;
   pdf: string;
   pdfSaveFirst: string;
+  /** "Melhorar com IA" (2026-12-14): the App's AI review (credits, consent, checks), started from the editor. */
+  ai: { button: string; saveFirst: string; checkHint: string };
   moved: string;
   removed: string;
 };
@@ -131,6 +133,7 @@ const en: StudioCopy = {
   close: "Close",
   pdf: "Download PDF",
   pdfSaveFirst: "Save first to download the new version.",
+  ai: { button: "Improve with AI", saveFirst: "Save first: the AI works on the saved CV.", checkHint: "The AI can rewrite these lines for you, using only what your CV says. You accept or decline each change." },
   moved: "Moved to position {n} of {total}.",
   removed: "Removed.",
 };
@@ -202,6 +205,7 @@ const pt: StudioCopy = {
   close: "Fechar",
   pdf: "Descarregar PDF",
   pdfSaveFirst: "Guarda primeiro para descarregar a versão nova.",
+  ai: { button: "Melhorar com IA", saveFirst: "Guarda primeiro: a IA trabalha sobre o CV guardado.", checkHint: "A IA pode reescrever estas linhas por ti, só com o que o teu CV diz. Aceitas ou recusas cada mudança." },
   moved: "Passou para a posição {n} de {total}.",
   removed: "Removido.",
 };
@@ -273,6 +277,7 @@ const es: StudioCopy = {
   close: "Cerrar",
   pdf: "Descargar PDF",
   pdfSaveFirst: "Guarda primero para descargar la versión nueva.",
+  ai: { button: "Mejorar con IA", saveFirst: "Guarda primero: la IA trabaja sobre el CV guardado.", checkHint: "La IA puede reescribir estas líneas por ti, solo con lo que dice tu CV. Aceptas o rechazas cada cambio." },
   moved: "Pasó a la posición {n} de {total}.",
   removed: "Quitado.",
 };

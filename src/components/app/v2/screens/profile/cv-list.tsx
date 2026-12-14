@@ -346,6 +346,17 @@ export function CvList(props: CvListProps) {
             editor.close();
           }}
           onCheck={(d) => checkCvDraft(editing.id, d)}
+          onImprove={
+            aiShown
+              ? () =>
+                  tryAi(editing, () => {
+                    const v = editing;
+                    setDraft(v.id, null);
+                    editor.close();
+                    setImproving(v);
+                  })
+              : undefined
+          }
           onSave={async (x) => {
             // The editor shows the display name; an untouched name keeps the stored one (QA M3).
             const stored = props.rows.find((r) => r.id === editing.id)?.label;

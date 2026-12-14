@@ -4104,3 +4104,4 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-studio-start-logo { display: inline-flex; align-items: center; gap: 10px; color: var(--v2-fg); font-weight: 650; font-size: 16px; text-decoration: none; border-radius: var(--v2-r-sm); }
 .soji-app[data-ui="v2"] .v2-studio-start-logo:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 3px; }
 .soji-app[data-ui="v2"] .v2-studio-start-logo .v2-logo { display: block; width: 36px; height: 36px; border-radius: 10px; }
+.soji-app[data-ui="v2"] .v2-studio-ai { margin-left: auto; }

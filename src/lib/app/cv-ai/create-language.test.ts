@@ -38,6 +38,6 @@ describe("CREATE · language of the answers", () => {
   });
 
   it("the CREATE rules tell the model to write in the answers' language and never translate facts", () => {
-    expect(cvAiRules("CREATE").join("\n")).toMatch(/docLocale.*Never translate/s);
+    expect(cvAiRules("CREATE").join("\n")).toMatch(/docLocale[\s\S]*Never translate/);
   });
 });

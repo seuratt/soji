@@ -59,7 +59,7 @@ export type JobsClientProps = {
   /** Funnel wave 0 (F1.1): the job the account signed up from while its profile is still empty (the panel for it asks 2 questions + the CV). */
   entrySlug?: string | null;
   /** Onda A (free plan, switch on): levels + "Para ti", the match offer after applying, the weekly alert offer. */
-  onda?: { teaser: boolean; matchHref: string | null; alert: "WEEKLY" | "OFF" | null } | null;
+  onda?: { teaser: boolean; lockedStrong?: number; matchHref: string | null; alert: "WEEKLY" | "OFF" | null } | null;
   /** Onda B (free plan, switch on): the panel's free AI preparation, weekly limit and sale moments. */
   ondaB?: PanelOndaB | null;
   /** 02/12: the scored Worldwide rows (fits first): how many there are, and where the next page starts (null = all sent). */
@@ -386,6 +386,8 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
         now={now}
         scored={scored}
         teaser={!!onda?.teaser}
+        lockedStrong={onda?.lockedStrong ?? 0}
+        billingHref={billingHref}
         hasProfile={hasProfile}
         prepared={prepared}
         alerts={freq ? { value: freq, onChange: changeAlert } : undefined}

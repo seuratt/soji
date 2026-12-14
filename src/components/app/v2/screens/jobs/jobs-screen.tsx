@@ -1,5 +1,7 @@
 "use client";
 
+import { LockedStrong } from "./locked-strong";
+import { STRONG_FREE } from "@/lib/app/onda-a";
 import * as React from "react";
 import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
 import { useSearchParams } from "next/navigation";
@@ -57,6 +59,9 @@ export type JobsScreenProps = {
   scored: boolean;
   /** Onda A · free plan with match levels: "Para ti" by level, the level on each fit's row (the % stays Pro). */
   teaser?: boolean;
+  /** Pedro 14/12: strong matches past the best 2 (free plan), shown blurred in "Para ti" after the 2. */
+  lockedStrong?: number;
+  billingHref?: string;
   hasProfile: boolean;
   /** Job slug → AI preparation state (paid plans), for the Preparadas view. */
   prepared?: Record<string, string>;
@@ -121,14 +126,14 @@ function setUrl(search: string, mode: "push" | "replace") {
  * list (APP-515). The panel (APP-517) and the compare bar (APP-518) plug in here. The selection to compare (max 3)
  * lives here so the compare bar can read it.
  */
-export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = false, hasProfile, prepared = {}, alerts, onLocked, onOpen, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld, fitMore, remote }: JobsScreenProps) {
+export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = false, lockedStrong = 0, billingHref = "", hasProfile, prepared = {}, alerts, onLocked, onOpen, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld, fitMore, remote }: JobsScreenProps) {
   const params = useSearchParams();
   const jobs = allJobs;
   const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, teaser, forYou: hasForYou(jobs, scored, hasProfile, teaser) }), [jobs, scored, hasProfile, teaser]);
   const query = React.useMemo(() => parseJobsQuery(params, ctx), [params, ctx]);
   const levelCopy = React.useMemo(() => {
     const o = ONDA_A_COPY[appLocale(locale)];
-    return { text: o.levelShort, label: o.level, locked: o.lockedPctLabel, caption: o.forYouCaption };
+    return { text: o.levelShort, label: o.level, locked: o.lockedPctLabel, caption: o.forYouCaption, o };
   }, [locale]);
   // APP-553: the filters of the panel (country, city, mode, kind, area, sector, level, salary, visa), also in the URL.
   const filters = React.useMemo(() => parseJobFilters(params), [params]);
@@ -519,6 +524,11 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = fal
           loading={rows.length === 0 && (!pageLoaded || (worldViaDb && panelCount > 0 && !!world?.busy && world.key === worldPageKey && !world.done) || (remotePending && (!remoteMine || !!remote!.busy || chainStep === "next")))}
           // Remotas with pages left: no empty state, the "Ver mais vagas remotas" / "Continuar a procurar" below says what to do.
           emptyPending={remotePending}
+          insert={
+            teaser && lockedStrong > 0 && query.view === "foryou" && !query.q && filterCount === 0
+              ? { after: STRONG_FREE, node: <LockedStrong count={lockedStrong} href={billingHref} copy={levelCopy.o.panel} /> }
+              : null
+          }
         />
         {/* 02/12 · ONE "Ver mais" at the end of the list (Lead): first the person's remaining Worldwide fits (the server's
             5-minute set, the same fits the wizard counts), then the newest Worldwide roles from the database with the same

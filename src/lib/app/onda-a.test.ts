@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeAlertAllowed, improveList, matchLevel, ondaAOn, ondaQueryFromPath, quickStart, teaserForYou, teaserRows } from "./onda-a";
+import { freeAlertAllowed, improveList, matchLevel, ondaAOn, ondaQueryFromPath, quickStart, teaserForYou, teaserRows, teaserSplit } from "./onda-a";
 import { applyJobsQuery, hasForYou, jobsViews, parseJobsQuery } from "./jobs-query";
 import { ONDA_A_COPY } from "./copy-onda-a";
 
@@ -112,5 +112,26 @@ describe("copy", () => {
     const en = keys(ONDA_A_COPY.en).sort();
     expect(keys(ONDA_A_COPY.pt).sort()).toEqual(en);
     expect(keys(ONDA_A_COPY.es).sort()).toEqual(en);
+  });
+});
+
+describe("strong-match cut (Pedro 14/12)", () => {
+  const row = (slug: string, score: number) => ({ slug, matched: true, score, elig: { status: "ok" }, fit: null } as unknown as Parameters<typeof teaserSplit>[0][number]);
+  it("4+ strong fits: only the best 2 keep their place, the rest are counted and unmarked", () => {
+    const rows = [row("a", 95), row("b", 93), row("c", 90), row("d", 88), row("e", 72)];
+    const { rows: out, lockedStrong } = teaserSplit(rows);
+    expect(lockedStrong).toBe(2);
+    const by = Object.fromEntries(out.map((j) => [j.slug, j]));
+    expect(by.a.matched && by.b.matched).toBe(true);
+    for (const s of ["c", "d"]) {
+      expect(by[s].matched).toBe(false);
+      expect(by[s].level).toBeNull();
+      expect("teaserRank" in by[s]).toBe(false);
+      expect(by[s].score).toBeNull();
+    }
+    expect(by.e.matched).toBe(true);
+  });
+  it("3 strong fits: nothing locked", () => {
+    expect(teaserSplit([row("a", 95), row("b", 93), row("c", 90)]).lockedStrong).toBe(0);
   });
 });

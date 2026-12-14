@@ -1,5 +1,6 @@
 "use client";
 
+import { LockedStrong } from "@/components/app/v2/screens/jobs/locked-strong";
 import { MatchRingLocked } from "@/components/app/v2/ui/match-ring";
 import * as React from "react";
 import Link from "next/link";
@@ -54,6 +55,8 @@ export type TodayData = {
    */
   today3?: {
     title: string; meta: string; seeAll: string; allHref: string; lockedLabel: string;
+    /** Pedro 14/12: strong matches past the best 2 on the free plan (count only). */
+    locked?: { count: number; href: string; copy: { lockedStrong: string; lockedStrongOne: string; lockedStrongCta: string; lockedRowLabel: string } } | null;
     jobs: { slug: string; title: string; company: string; href: string; level: MatchLevelId; levelShort: string; levelLabel: string; score: number | null }[];
   } | null;
   /** APP-522 · Vagas para ti: the first 3 picks (free plan: the newest real jobs, locked). */
@@ -149,6 +152,7 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
                 }
               />
             ))}
+            {t3.locked && <LockedStrong count={t3.locked.count} href={t3.locked.href} copy={t3.locked.copy} rows={1} />}
           </List>
         </Section>
       ) : (

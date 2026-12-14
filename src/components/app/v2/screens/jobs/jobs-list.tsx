@@ -48,6 +48,8 @@ export function jobsCaption(c: C, n: number, opts: { byFit: boolean; selectable:
 }
 
 export type JobsListProps = {
+  /** Pedro 14/12: a block placed after the first `after` rows (the blurred strong matches in the free "Para ti"). */
+  insert?: { after: number; node: React.ReactNode } | null;
   jobs: SojiJob[];
   c: C;
   locale: string;
@@ -84,7 +86,7 @@ export type JobsListProps = {
  * Jobs list v2 (APP-515): caption, one `List` of `JobRow` entering with `.v2-stagger`, "Mostrar mais" by pages of 30,
  * empty state per view (illustration `jobs-saved`) and loading skeleton (6 rows, only after 300 ms).
  */
-export function JobsList({ jobs, c, locale, now, byFit, locked, levels, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", emptyPending = false, onClearSelection, captionNote, total, totalAtLeast }: JobsListProps) {
+export function JobsList({ jobs, c, locale, now, byFit, locked, levels, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", emptyPending = false, onClearSelection, captionNote, total, totalAtLeast, insert }: JobsListProps) {
   const [limit, setLimit] = React.useState(JOBS_PAGE);
   const showSkeleton = useDelayedFlag(loading);
   const fromSkeleton = useSkeletonSwap(showSkeleton); // motion M8
@@ -159,8 +161,9 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, levels, selectab
       <div ref={listRef} data-v2-loaded={fromSkeleton ? "" : undefined}>
       <List className="v2-stagger">
         {page.map((j, i) => (
+          <React.Fragment key={j.slug}>
+          {insert && i === Math.min(insert.after, page.length) && insert.node}
           <JobRow
-            key={j.slug}
             selectTip={i === 0 ? compareTip : undefined}
             job={j}
             c={c}
@@ -175,7 +178,9 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, levels, selectab
             onSelectedChange={onSelectedChange}
             onOpen={onOpen}
           />
+          </React.Fragment>
         ))}
+        {insert && insert.after >= page.length && insert.node}
       </List>
       </div>
       {left > 0 && (

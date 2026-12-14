@@ -91,6 +91,10 @@ type Copy = {
     cta: string;
     levelTitle: string;
     ringEmpty: string;
+    lockedStrong: string;
+    lockedStrongOne: string;
+    lockedStrongCta: string;
+    lockedRowLabel: string;
     lockLine: string;
     lockCta: string;
     alertTitle: string;
@@ -190,6 +194,10 @@ const en: Copy = {
     cta: "See my match",
     levelTitle: "Your match",
     ringEmpty: "Add your CV to see your match",
+    lockedStrong: "+{n} more roles with a strong match",
+    lockedStrongOne: "+1 more role with a strong match",
+    lockedStrongCta: "See them with Pro",
+    lockedRowLabel: "Role with a strong match, visible with SOJI Pro",
     lockLine: "See the exact %, why it fits you and what you're missing.",
     lockCta: "SOJI Pro",
     alertTitle: "Jobs like this by e-mail",
@@ -289,6 +297,10 @@ const pt: Copy = {
     cta: "Ver o meu match",
     levelTitle: "O teu match",
     ringEmpty: "Adiciona o CV para veres o teu match",
+    lockedStrong: "+{n} vagas com match forte",
+    lockedStrongOne: "+1 vaga com match forte",
+    lockedStrongCta: "Ver com o Pro",
+    lockedRowLabel: "Vaga com match forte, visível com o SOJI Pro",
     lockLine: "Vê o % exato, porque te serve e o que te falta.",
     lockCta: "SOJI Pro",
     alertTitle: "Vagas como esta por email",
@@ -388,6 +400,10 @@ const es: Copy = {
     cta: "Ver mi match",
     levelTitle: "Tu match",
     ringEmpty: "Añade tu CV para ver tu match",
+    lockedStrong: "+{n} ofertas con match fuerte",
+    lockedStrongOne: "+1 oferta con match fuerte",
+    lockedStrongCta: "Verlas con Pro",
+    lockedRowLabel: "Oferta con match fuerte, visible con SOJI Pro",
     lockLine: "Mira el % exacto, por qué encaja contigo y qué te falta.",
     lockCta: "SOJI Pro",
     alertTitle: "Ofertas como esta por email",

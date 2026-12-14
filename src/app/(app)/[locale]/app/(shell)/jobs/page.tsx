@@ -15,7 +15,7 @@ import { withListTexts } from "@/lib/app/job-list-texts";
 import { profileIsEmpty } from "@/lib/app/entry-setup";
 import { entryJobRef } from "@/lib/app/preparation";
 import { ondaAFor } from "@/lib/app/onda-a-server";
-import { teaserRows } from "@/lib/app/onda-a";
+import { teaserSplit } from "@/lib/app/onda-a";
 import { profileToPrefs } from "@/lib/app/match-adapter";
 
 export const dynamic = "force-dynamic";
@@ -58,7 +58,8 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
   ]);
   const fullProfile = onda ? await appDb().proProfile.findUnique({ where: { accountId: account.id } }) : null;
   // Onda A: a free list keeps no score, eligibility or reasons (only the level and the "Para ti" place of each fit).
-  const jobs = onda ? Object.assign(teaserRows(jobsRaw), { worldBusy: jobsRaw.worldBusy, worldScored: undefined }) : jobsRaw;
+  const split = onda ? teaserSplit(jobsRaw) : null;
+  const jobs = split ? Object.assign(split.rows, { worldBusy: jobsRaw.worldBusy, worldScored: undefined }) : jobsRaw;
   const teaser = onda && jobs.some((j) => j.level);
   const hasProfile = Array.isArray(profile?.targetRoles) && (profile!.targetRoles as unknown[]).length > 0;
   // QA M1: answers to the wizard's "Onde e como" (without them the panel asks for them instead of an eligibility verdict).
@@ -97,7 +98,7 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         entrySlug={account.entryJobSlug && profileIsEmpty(profile) ? entryJobRef(account.entryJobSlug) : null}
         // Onda A: levels + "Para ti" on the free plan; the match offer after applying (no usable profile yet); weekly alerts.
         ondaB={!ent.paid && ondaB.on ? panelOndaBCopy(l, ondaB.settings.ondaBAnchor, ondaB.settings.ondaBMoments) : null}
-        onda={onda ? { teaser, matchHref: teaser || (fullProfile && profileToPrefs(fullProfile)) ? null : appPath(l, "/onboarding"), alert: pref?.frequency === "WEEKLY" || pref?.frequency === "OFF" ? pref.frequency : null } : null}
+        onda={onda ? { teaser, lockedStrong: split?.lockedStrong ?? 0, matchHref: teaser || (fullProfile && profileToPrefs(fullProfile)) ? null : appPath(l, "/onboarding"), alert: pref?.frequency === "WEEKLY" || pref?.frequency === "OFF" ? pref.frequency : null } : null}
         worldBusy={!!jobs.worldBusy}
         worldScored={jobs.worldScored}
       />

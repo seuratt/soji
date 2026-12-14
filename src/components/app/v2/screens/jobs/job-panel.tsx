@@ -504,6 +504,10 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
             <p className="v2-label">{fillN(ondaB?.limit.title ?? "", { limit: lim.limit })}</p>
             <p className="v2-body mt-1">{fillN(ondaB?.limit.body ?? "", { limit: lim.limit })}</p>
           </Panel>
+          {/* Pedro 14/12: at the weekly limit the Pro card (blurred tailored CV) takes the place of the details. */}
+          <div className="mt-4">
+            <ProCard l={l} href={billingHref} plain />
+          </div>
         </SheetBody>
         <SheetFooter>
           <div className="flex w-full flex-col gap-2 sm:flex-row">

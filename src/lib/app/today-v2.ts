@@ -7,7 +7,7 @@ import { loadWorks } from "@/lib/app/work-load";
 import { allJobsForAccount, jobsForAccount, type SojiJob } from "@/lib/app/jobs-feed";
 import { forYouCandidates, pickForYou } from "@/lib/app/for-you-pick";
 import { fitPercent } from "@/lib/app/fit-band";
-import { matchLevel } from "@/lib/app/onda-a";
+import { matchLevel, STRONG_FREE, STRONG_LOCK_MIN } from "@/lib/app/onda-a";
 import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
 import { ONDA_C_COPY } from "@/lib/app/copy-onda-c";
 import { todayThree } from "@/lib/app/onda-c";
@@ -352,7 +352,12 @@ async function loadWeek(account: Account, ent: Ent, l: AppLocale, now: Date, tod
 async function loadTodayThree(account: Account, ent: Ent, l: AppLocale, now: Date): Promise<TodayData["today3"]> {
   const paid = ent.can("weeklyMatch", "view");
   const rows = await allJobsForAccount(account.id, l, { scored: true, early: paid, world: true });
-  const fits = forYouCandidates(rows);
+  const ranked = forYouCandidates(rows);
+  // Pedro 14/12: on the free plan, with STRONG_LOCK_MIN strong fits or more, only the best STRONG_FREE are shown; the rest
+  // are only counted (nothing about them leaves the server).
+  const strong = paid ? [] : ranked.filter((j) => matchLevel(j.score) === "strong");
+  const hidden = new Set(strong.length >= STRONG_LOCK_MIN ? strong.slice(STRONG_FREE).map((j) => j.slug) : []);
+  const fits = ranked.filter((j) => !hidden.has(j.slug));
   if (!fits.length) return null;
   const c = ONDA_C_COPY[l].today;
   const a = ONDA_A_COPY[l];
@@ -363,6 +368,7 @@ async function loadTodayThree(account: Account, ent: Ent, l: AppLocale, now: Dat
     seeAll: c.seeAll,
     allHref: jobs,
     lockedLabel: a.lockedPctLabel,
+    locked: hidden.size ? { count: hidden.size, href: appPath(l, "/billing"), copy: { lockedStrong: a.panel.lockedStrong, lockedStrongOne: a.panel.lockedStrongOne, lockedStrongCta: a.panel.lockedStrongCta, lockedRowLabel: a.panel.lockedRowLabel } } : null,
     jobs: todayThree(fits, now, (j) => ({ strong: 3, good: 2, weak: 1 })[matchLevel(j.score) ?? "weak"]).map((j) => {
       const level = matchLevel(j.score) ?? "weak";
       return { slug: j.slug, title: j.title, company: j.company, href: `${jobs}?job=${encodeURIComponent(j.slug)}`, level, levelShort: a.levelShort[level], levelLabel: a.level[level], score: paid ? fitPercent(j, true) : null };

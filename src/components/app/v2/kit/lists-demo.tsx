@@ -1,5 +1,7 @@
 "use client";
 
+import { LockedStrong } from "@/components/app/v2/screens/jobs/locked-strong";
+import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
 import { MatchRingEmpty, MatchRingLocked } from "@/components/app/v2/ui/match-ring";
 import * as React from "react";
 import { Clock, Ellipsis, ListChecks, Send, Sparkles, UserRoundCheck } from "lucide-react";
@@ -108,6 +110,8 @@ export function ListsDemo() {
           />
           <Row onClick={() => setRowClicks((n) => n + 1)} hasControls title="AI Safety Red Teamer" meta={["Mercor", "60–80 US$/h", "Remoto · Mundo", "há 1 dia"]} trailing={<EligibilityIcon status="warn" label="Confirma no anúncio" />} hoverActions={<Button variant="icon" aria-label="Mais ações"><Ellipsis /></Button>} chevron />
           <Row onClick={() => setRowClicks((n) => n + 1)} title="Staff Product Designer" meta={["Decagon", "Tarifa não indicada", "Híbrido · Lisboa", "há 1 dia"]} trailing={<FitScore score={95} text="95 %" label="Compatibilidade 95 %" tip="Compatibilidade muito alta · 95 %" />} chevron />
+          {/* Pedro 14/12: free "Para ti" with 4+ strong matches: the best 2, then the rest blurred. */}
+          <LockedStrong count={5} href="#" copy={ONDA_A_COPY.pt.panel} />
           <Row onClick={() => setRowClicks((n) => n + 1)} title="Data Annotator (Spanish)" meta={["Micro1", "20 US$/h", "Remoto · LATAM"]} trailing={<EligibilityIcon status="no" label="Não podes (região)" />} chevron />
           <Row onClick={() => setRowClicks((n) => n + 1)} title="Search Quality Rater · Portugal" meta={["TELUS Digital", "14 €/h", <Chip key="t" size="sm">Tech & Startups</Chip>]} trailing={<EligibilityIcon status="locked" label="Elegibilidade no Pro" />} chevron />
         </List>

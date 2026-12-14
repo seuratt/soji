@@ -77,8 +77,24 @@ type ScoredRow = {
  * not fits read as unscored (`matched: false`), exactly like the free list today.
  */
 export function teaserRows<T extends ScoredRow>(rows: T[]): T[] {
-  const order = new Map(forYouCandidates(rows).map((j, i) => [j.slug, i]));
-  return rows.map((j) => {
+  return teaserSplit(rows).rows;
+}
+
+/** Pedro 2026-12-14: with this many strong matches or more, the free plan sees only the best `STRONG_FREE`. */
+export const STRONG_LOCK_MIN = 4;
+export const STRONG_FREE = 2;
+
+/**
+ * `teaserRows` plus the strong-match cut (Pedro 2026-12-14): when the person has STRONG_LOCK_MIN strong fits or more, only
+ * the best STRONG_FREE keep their place in "Para ti"; the others leave the free payload as plain unscored rows (still in
+ * "Todas" by date, nothing marks them) and are only counted (`lockedStrong`), so the browser never learns which they are.
+ */
+export function teaserSplit<T extends ScoredRow>(rows: T[]): { rows: T[]; lockedStrong: number } {
+  const ranked = forYouCandidates(rows);
+  const strong = ranked.filter((j) => matchLevel(j.score) === "strong");
+  const hidden = new Set(strong.length >= STRONG_LOCK_MIN ? strong.slice(STRONG_FREE).map((j) => j.slug) : []);
+  const order = new Map(ranked.filter((j) => !hidden.has(j.slug)).map((j, i) => [j.slug, i]));
+  const out = rows.map((j) => {
     const rank = order.get(j.slug);
     const level = rank == null ? null : matchLevel(j.score);
     const out = { ...j, matched: rank != null, score: null, elig: null, fit: null, level, teaserRank: rank };
@@ -86,6 +102,7 @@ export function teaserRows<T extends ScoredRow>(rows: T[]): T[] {
     if (rank == null) delete (out as Record<string, unknown>).teaserRank;
     return out;
   });
+  return { rows: out, lockedStrong: hidden.size };
 }
 
 /** "Para ti" for the free plan: the fits in the paid order (teaserRank), first `top`. */

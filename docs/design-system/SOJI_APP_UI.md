@@ -805,6 +805,13 @@ notifyMoneySaved(); // depois de guardar um ganho pago
 
 Peças da gamificação "estilo Duolingo, sem culpa" (sequência diária pequena, meta semanal de qualidade, congelamentos, XP só por qualidade, 3 missões + baú, marcos, percurso). Só aparecem com o switch global `gamification` (off/preview/on, **off por omissão**) e enquanto a pessoa não escondeu tudo em Definições ("Mostrar progresso e metas"); com o switch desligado a App fica exatamente igual. Os números vêm sempre do servidor (`src/lib/app/gamification/service.ts`, regras puras e testadas em `engine.ts`).
 
+#### BrandMark · `v2/ui/brand-mark.tsx`
+```tsx
+<span className="v2-logo" aria-hidden="true"><BrandMark /></span>
+```
+- **O que é:** a marca SOJI (Pedro 14/12): o avião de papel 3D em peluche, no lugar da letra "S". Enche o quadrado onde está (`.v2-logo` da barra lateral e do rail v3, `.v2-flow-mark` do assistente, `.v3-auth-mark` da entrada), que mantém tamanho e raio. Ficheiros em `public/app/brand/` (mark 64/128/256 em WebP + PNG, favicon 32/64, apple-touch 180); os ícones da App instalada (`public/app/icon-192/512.png`) e o cabeçalho dos e-mails (`MARK_URL` em `src/lib/mail/apple-layout.ts`) usam a mesma imagem.
+- **Quando usar:** só como marca, ao lado do nome "SOJI" ou dentro de um link com `aria-label="SOJI"`. Decorativa (alt vazio). Para o coach com poses, usar `Mascot`.
+
 #### Mascot · `v2/ui/mascot.tsx`
 ```tsx
 <Mascot pose="consolar" size="sm" />            // decorativo (alt vazio, aria-hidden)

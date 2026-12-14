@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/app/v2/ui/brand-mark";
 import * as React from "react";
 import { appWidthFor } from "../hooks/use-app-width";
 
@@ -30,7 +31,7 @@ export function FlowShell({
       <header className="v2-flow-top">
         <div className="v2-flow-col v2-flow-topbar">
           <span className="v2-flow-mark" aria-hidden="true">
-            S
+            <BrandMark />
           </span>
           <span className="v2-flow-brand">SOJI</span>
           {end ? <span className="v2-flow-end">{end}</span> : null}

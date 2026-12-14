@@ -9,6 +9,7 @@ import { aiRequestsPaused } from "@/lib/app/ai/cost";
 import { cleanupFailedCreateSources, hasVisibleCv } from "@/lib/app/ai/create-source";
 import { confirmVersionFlag, setChangeDecision } from "@/lib/app/ai/decisions";
 import { appDb } from "@/lib/app/db";
+import { cvGaps, type CvGap } from "@/lib/app/profile";
 import { prepEntFor } from "@/lib/pro/onda-b-server";
 import { consentDecision, consentProviders, currentJobPrepConsentVersion, hasJobPrepConsent, requestProviders } from "@/lib/app/job-prep/core";
 
@@ -26,6 +27,8 @@ export async function prepareForJob(input: {
   messageLanguage?: "en" | "pt" | "es" | "fr" | "de" | "it";
   /** APP-557 (A3): "Gerar de novo com isto" from this ready preparation. */
   regenerateFrom?: string | null;
+  /** "Partir de: O meu perfil": a new base CV from the profile. */
+  fromProfile?: boolean;
 }): Promise<{ ok: true; id: string } | { ok: false; error: JobPrepError | "signed_out" }> {
   const { account, ent: base } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
@@ -51,6 +54,7 @@ export async function prepareForJob(input: {
       language: typeof input.language === "string" ? input.language : null,
       messageLanguage: typeof input.messageLanguage === "string" ? input.messageLanguage : null,
       regenerateFrom: typeof input.regenerateFrom === "string" ? input.regenerateFrom : null,
+      fromProfile: input.fromProfile === true,
     },
     new Date(),
   );
@@ -67,7 +71,7 @@ export async function jobPrepState(jobRef: string) {
   const { account, ent: base } = await currentAccess();
   if (!account || typeof jobRef !== "string" || jobRef.length > 200) return null;
   const ent = await prepEntFor(account, base);
-  const [usage, prep, versions, settings, consent, letter, cvCount] = await Promise.all([
+  const [usage, prep, versions, settings, consent, letter, cvCount, profileGaps] = await Promise.all([
     jobPrepUsage(account.id, ent, new Date()),
     jobPrepFor(account.id, jobRef),
     ent.paid ? prepSourceVersions(account.id) : [],
@@ -75,6 +79,7 @@ export async function jobPrepState(jobRef: string) {
     appDb().academyLearner.findUnique({ where: { id: account.id }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } }),
     jobLetterFor(account.id, jobRef),
     hasVisibleCv(account.id),
+    cvProfileGaps(account.id),
     cleanupFailedCreateSources(account.id).catch(() => 0),
   ]);
   // R2-m3 · paused for THIS account: what its consent (or the text it would be asked for) allows.
@@ -96,6 +101,8 @@ export async function jobPrepState(jobRef: string) {
     paused,
     /** APP-558 (A5): the person has a CV (a version or an uploaded file); without one, AI preparations wait for it. */
     hasCv: cvCount,
+    /** What a CV made from the profile would miss (Pedro 14/12: suggest completing the profile before preparing from it). */
+    profileGaps,
   };
 }
 
@@ -163,4 +170,16 @@ export async function confirmAiFlag(kind: "prep" | "cv", itemId: string, flagId:
   const ok = kind === "cv" ? await confirmVersionFlag(account.id, itemId, flagId) : await confirmPrepFlag(account.id, itemId, flagId);
   if (ok && kind === "cv") revalidatePath("/[locale]/app/profile", "page");
   return { ok };
+}
+
+/** The parts a CV built from the profile needs and the profile does not have yet. */
+async function cvProfileGaps(accountId: string): Promise<CvGap[]> {
+  const db = appDb();
+  const [p, exps, skills, edu] = await Promise.all([
+    db.proProfile.findUnique({ where: { accountId }, select: { headline: true, summary: true } }),
+    db.proExperience.findMany({ where: { accountId }, select: { bullets: true } }),
+    db.proSkill.count({ where: { accountId } }),
+    db.proEducation.count({ where: { accountId } }),
+  ]);
+  return cvGaps({ headline: p?.headline, summary: p?.summary, experiences: exps.map((e) => (Array.isArray(e.bullets) ? e.bullets.length : 0)), skills, education: edu });
 }

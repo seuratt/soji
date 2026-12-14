@@ -7,6 +7,8 @@ type C = {
   leftTrial: string;
   none: string;
   noneTrial: string;
+  /** "Partir de: O meu perfil" with an incomplete profile (Pedro 14/12). {list} = the missing parts. */
+  gaps: { title: string; body: string; cta: string; parts: Record<"experience" | "bullets" | "summary" | "skills" | "education", string> };
   locked: { title: string; body: string; cta: string };
   notEligible: string;
   checkFirst: string;
@@ -41,8 +43,9 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
     left: "{n} of {limit} credits left ✦",
     leftTrial: "{n} of {limit} free credits left ✦",
     none: "You have used your {limit} credits. Buy more or wait for the renewal.",
-    noneTrial: "You have used the AI preparation of your free week. With Pro you get 10 a week.",
-    locked: { title: "A CV and a message for this role", body: "With Pro, the AI tailors your CV to the role and writes a short intro message, using only what your CV says. 10 a week.", cta: "See Pro" },
+    noneTrial: "You have used the AI preparation of your free week. With Pro you get 40 AI credits a month.",
+    gaps: { title: "Your profile is not complete yet.", body: "A CV made from it would miss {list}.", cta: "Complete my profile first", parts: { experience: "work experience", bullets: "what you did in each role", summary: "a headline or summary", skills: "at least 3 skills", education: "education" } },
+    locked: { title: "A CV and a message for this role", body: "With Pro, the AI tailors your CV to the role and writes a short intro message, using only what your CV says. 40 AI credits a month.", cta: "See Pro" },
     notEligible: "The ad rules you out, so we do not spend a preparation on it.",
     checkFirst: "Check the conditions above before you apply.",
     dialog: {
@@ -100,8 +103,9 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
     left: "Restam {n} de {limit} créditos ✦",
     leftTrial: "Restam {n} de {limit} créditos grátis ✦",
     none: "Já usaste os teus {limit} créditos. Compra mais ou espera pela renovação.",
-    noneTrial: "Já usaste a preparação de IA da semana grátis. Com o Pro tens 10 por semana.",
-    locked: { title: "Um CV e uma mensagem para esta vaga", body: "Com o Pro, a IA ajusta o teu CV à vaga e escreve uma mensagem de apresentação curta, só com o que o teu CV diz. 10 por semana.", cta: "Ver Pro" },
+    noneTrial: "Já usaste a preparação de IA da semana grátis. Com o Pro tens 40 créditos IA por mês.",
+    gaps: { title: "O teu perfil ainda não está completo.", body: "Um CV feito a partir dele ficava sem {list}.", cta: "Completar o perfil primeiro", parts: { experience: "experiência profissional", bullets: "o que fizeste em cada função", summary: "título ou resumo", skills: "pelo menos 3 competências", education: "formação" } },
+    locked: { title: "Um CV e uma mensagem para esta vaga", body: "Com o Pro, a IA ajusta o teu CV à vaga e escreve uma mensagem de apresentação curta, só com o que o teu CV diz. 40 créditos IA por mês.", cta: "Ver Pro" },
     notEligible: "O anúncio exclui-te, por isso não gastamos uma preparação nesta vaga.",
     checkFirst: "Confirma as condições acima antes de te candidatares.",
     dialog: {
@@ -159,8 +163,9 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
     left: "Te quedan {n} de {limit} créditos ✦",
     leftTrial: "Te quedan {n} de {limit} créditos gratis ✦",
     none: "Ya usaste tus {limit} créditos. Compra más o espera a la renovación.",
-    noneTrial: "Ya usaste la preparación de IA de la semana gratis. Con Pro tienes 10 por semana.",
-    locked: { title: "Un CV y un mensaje para esta oferta", body: "Con Pro, la IA adapta tu CV a la oferta y escribe un mensaje de presentación corto, solo con lo que dice tu CV. 10 por semana.", cta: "Ver Pro" },
+    noneTrial: "Ya usaste la preparación de IA de la semana gratis. Con Pro tienes 40 créditos IA al mes.",
+    gaps: { title: "Tu perfil aún no está completo.", body: "Un CV hecho a partir de él quedaría sin {list}.", cta: "Completar el perfil primero", parts: { experience: "experiencia laboral", bullets: "lo que hiciste en cada puesto", summary: "titular o resumen", skills: "al menos 3 habilidades", education: "formación" } },
+    locked: { title: "Un CV y un mensaje para esta oferta", body: "Con Pro, la IA adapta tu CV a la oferta y escribe un mensaje de presentación corto, solo con lo que dice tu CV. 40 créditos IA al mes.", cta: "Ver Pro" },
     notEligible: "El anuncio te excluye, así que no gastamos una preparación en esta oferta.",
     checkFirst: "Revisa las condiciones de arriba antes de presentarte.",
     dialog: {

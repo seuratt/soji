@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completeness, parseLanguage, structureToDraft, toYearMonth } from "./profile";
+import { completeness, cvGaps, parseLanguage, structureToDraft, toYearMonth } from "./profile";
 import type { CvStructure } from "@/lib/cv/structure";
 
 describe("toYearMonth", () => {
@@ -58,5 +58,13 @@ describe("completeness", () => {
     expect(
       completeness({ headline: "x", country: "PT", targetRoles: ["developer"], languages: [{}], paymentMethods: ["paypal"], minHourlyUsd: 15, experiences: 1, skills: 3, education: 1, links: [{}] }),
     ).toBe(100);
+  });
+});
+
+describe("cvGaps (Pedro 2026-12-14)", () => {
+  it("lists what a CV from the profile would miss", () => {
+    expect(cvGaps({ headline: "", summary: "", experiences: [], skills: 0, education: 0 })).toEqual(["experience", "summary", "skills", "education"]);
+    expect(cvGaps({ headline: "Engineer", summary: null, experiences: [3, 0], skills: 5, education: 1 })).toEqual(["bullets"]);
+    expect(cvGaps({ headline: null, summary: "x", experiences: [2], skills: 3, education: 1 })).toEqual([]);
   });
 });

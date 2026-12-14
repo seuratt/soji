@@ -3946,3 +3946,8 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   .soji-app[data-ui="v2"] .v2-row--invite::before { display: none; }
   .soji-app[data-ui="v2"] .v2-aura-word { color: CanvasText; background: none; }
 }
+
+/* SOJI mark (Pedro 2026-12-14): the 3D mascot fills the logo tiles that used to hold an "S". */
+.soji-app[data-ui="v2"] :is(.v2-logo, .v2-flow-mark, .v3-auth-mark):has(.v2-brand-mark) { overflow: hidden; padding: 0; background: #5b55b8; }
+.soji-app[data-ui="v2"] .v2-brand-mark, .soji-app[data-ui="v2"] .v2-brand-mark img { display: block; width: 100%; height: 100%; }
+.soji-app[data-ui="v2"] .v2-brand-mark img { object-fit: cover; border-radius: inherit; }

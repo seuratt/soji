@@ -11,6 +11,8 @@ export const SOFT = "#f5f5f7";
 export const LINK = "#0066cc";
 export const FINE = "#86868b";
 export const ACCENT = "#bf4800";
+/** The SOJI mark (3D mascot) for e-mails. */
+export const MARK_URL = "https://hiring.sojistudio.com/app/brand/mark-128.png";
 
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -74,7 +76,9 @@ export function appleShell(o: { lang: string; preheader: string; rows: string[] 
     + `<body style="margin:0;padding:0;background:#ffffff">${pre}`
     + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff"><tr><td align="center">`
     + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:640px">`
-    + `<tr><td align="center" style="padding:28px 24px 8px;font-family:${FONT};font-size:20px;font-weight:700;letter-spacing:-0.3px;color:${INK}">SOJI</td></tr>`
+    // Pedro 2026-12-14: the 3D mascot above the wordmark (absolute URL: mail clients load nothing relative).
+    + `<tr><td align="center" style="padding:28px 24px 0"><img src="${MARK_URL}" width="44" height="44" alt="" style="display:block;width:44px;height:44px;border:0;border-radius:11px"></td></tr>`
+    + `<tr><td align="center" style="padding:8px 24px 8px;font-family:${FONT};font-size:20px;font-weight:700;letter-spacing:-0.3px;color:${INK}">SOJI</td></tr>`
     + o.rows.join("")
     + `</table></td></tr></table></body></html>`;
 }

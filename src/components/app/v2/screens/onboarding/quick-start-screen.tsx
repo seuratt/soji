@@ -99,6 +99,9 @@ export function QuickStartScreen({
   const [profession, setProfession] = React.useState(initial.profession);
   const [roleSel, setRoleSel] = React.useState<string[]>(initial.roles);
   const rolesTouched = React.useRef(initial.roles.length > 0);
+  /** Edited by hand on this screen: a CV read now must not overwrite it. */
+  const roleTyped = React.useRef(false);
+  const areasPicked = React.useRef(false);
   const [workplaces, setWorkplaces] = React.useState<Workplace[]>(initial.workplaces.length ? initial.workplaces : ["REMOTE"]);
   const [errs, setErrs] = React.useState<{ country?: boolean; role?: boolean; areas?: boolean; workplace?: boolean }>({});
 
@@ -180,8 +183,9 @@ export function QuickStartScreen({
     // Pre-fill step 2 from the CV (the person confirms it there).
     const title = draft.experiences.find((e) => e.title.trim())?.title.trim() ?? (draft.headline.trim() || null);
     setCvTitle(title);
-    if (!profession.trim() && title) setProfession(title.slice(0, 80));
-    if (!rolesTouched.current) {
+    // A CV read now is newer than a role saved before: it wins unless typed here.
+    if (title && (!profession.trim() || !roleTyped.current)) setProfession(title.slice(0, 80));
+    if (!areasPicked.current) {
       const s = suggest(title ?? "", draft.headline || null);
       if (s.length) setRoleSel(s);
     }
@@ -408,6 +412,7 @@ export function QuickStartScreen({
                 disabled={pending}
                 onChange={(e) => {
                   const v = e.target.value;
+                  roleTyped.current = true;
                   setProfession(v);
                   setErrs((x) => ({ ...x, role: false }));
                   if (!rolesTouched.current) setRoleSel(suggest(v, null));
@@ -428,6 +433,7 @@ export function QuickStartScreen({
                 value={roleSel}
                 onChange={(v) => {
                   rolesTouched.current = true;
+                  areasPicked.current = true;
                   setRoleSel(v);
                   setErrs((x) => ({ ...x, areas: false }));
                 }}

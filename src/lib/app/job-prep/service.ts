@@ -154,6 +154,8 @@ export async function requestJobPrep(
     messageLanguage?: string | null;
     /** APP-557 (A3): "Gerar de novo com isto" — a new CV + message from this ready preparation with its confirmed answers. */
     regenerateFrom?: string | null;
+    /** "Partir de: O meu perfil" picked by hand: a new base CV from the profile, even when the person has versions. */
+    fromProfile?: boolean;
   },
   now: Date,
 ): Promise<{ ok: true; id: string; existing: boolean } | { ok: false; error: JobPrepError }> {
@@ -192,7 +194,9 @@ export async function requestJobPrep(
   const sources = keepsCv(kind) ? {} : { source: { in: REVIEWABLE_SOURCES } };
   let version = input.versionId
     ? await appDb().cvVersion.findFirst({ where: { id: input.versionId, accountId: account.id, ...sources } })
-    : await appDb().cvVersion.findFirst({ where: { accountId: account.id, source: { in: REVIEWABLE_SOURCES }, id: { notIn: [...(await createSourceIds(account.id))] } }, orderBy: { updatedAt: "desc" } });
+    : input.fromProfile && !keepsCv(kind)
+      ? null
+      : await appDb().cvVersion.findFirst({ where: { accountId: account.id, source: { in: REVIEWABLE_SOURCES }, id: { notIn: [...(await createSourceIds(account.id))] } }, orderBy: { updatedAt: "desc" } });
   if (input.versionId && !version) return { ok: false, error: "invalid" };
   if (!version) {
     const base = await buildBaseDoc(account.id, l);

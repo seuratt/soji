@@ -24,15 +24,17 @@ export function mountPlanPicker(root: HTMLElement): () => void {
     pp.querySelectorAll<HTMLFieldSetElement>(".pp-rowset").forEach((set) => {
       const active = set.dataset.ppPeriod === state.period;
       set.hidden = !active;
+      // The pass tab has no "paid" row: there the plan choice is the pass.
+      const tier = set.dataset.ppPeriod === "pass" && state.tier === "paid" ? "pass" : state.tier;
       set.querySelectorAll<HTMLLabelElement>(".pp-row").forEach((row) => {
         const input = row.querySelector("input");
-        const on = input?.value === state.tier;
+        const on = input?.value === tier;
         if (input) input.checked = on;
         row.toggleAttribute("data-on", on);
         if (on && active) href = input?.dataset.href ?? null;
       });
     });
-    const key = state.tier === "free" ? "free" : state.period;
+    const key = state.tier === "free" ? "free" : state.tier === "pass" || state.period === "pass" ? "pass" : state.period;
     pp.querySelectorAll<HTMLElement>("[data-pp-for]").forEach((el) => {
       el.hidden = el.dataset.ppFor !== key;
     });

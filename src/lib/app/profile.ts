@@ -119,3 +119,19 @@ export function completeness(p: {
   ];
   return parts.reduce((s, [ok, w]) => s + (ok ? w : 0), 0);
 }
+
+export type CvGap = "experience" | "bullets" | "summary" | "skills" | "education";
+
+/**
+ * What a CV made from the profile would miss (Pedro 2026-12-14): no experience, roles without a single bullet, no headline
+ * or summary, fewer than 3 skills, no education. Empty: the profile is ready to be a CV. Pure.
+ */
+export function cvGaps(p: { headline?: string | null; summary?: string | null; experiences: number[]; skills: number; education: number }): CvGap[] {
+  const out: CvGap[] = [];
+  if (!p.experiences.length) out.push("experience");
+  else if (p.experiences.some((n) => n === 0)) out.push("bullets");
+  if (!p.headline?.trim() && !p.summary?.trim()) out.push("summary");
+  if (p.skills < 3) out.push("skills");
+  if (p.education < 1) out.push("education");
+  return out;
+}

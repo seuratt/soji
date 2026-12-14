@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/app/v2/ui/brand-mark";
 import * as React from "react";
 import { Check, ChevronDown, Globe } from "lucide-react";
 import { useViewportDeviceClass } from "../../shell/flow-shell";
@@ -95,7 +96,7 @@ export function AuthShell({ locale: raw, children }: { locale?: string; children
           <div className="v3-auth-stack">
             <div className="v2-auth-brand v3-auth-brand">
               <span className="v3-auth-mark" aria-hidden="true">
-                S
+                <BrandMark />
               </span>
               <span className="v3-auth-word">SOJI</span>
             </div>

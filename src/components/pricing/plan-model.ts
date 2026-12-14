@@ -9,7 +9,8 @@ import type { PickerCopy } from "./picker-copy";
  * (React). Prices and old prices come from `onda-b.ts` only — this file never sets a price.
  */
 export type Period = OndaBPlan;
-export type Tier = "free" | "paid";
+/** "pass": the 7-day pass, shown under the plan in every period so everyone sees it (Pedro 2026-12-14). */
+export type Tier = "free" | "paid" | "pass";
 export const PERIODS: readonly Period[] = ["month", "quarter", "year", "pass"];
 
 export type SummaryLine = { label: string; value: string; tone?: "save" };
@@ -29,7 +30,8 @@ export type PickerRow = {
   includes: string[];
 };
 
-export type PickerPeriod = { id: Period; label: string; rows: [PickerRow, PickerRow] };
+/** Rows: free, then the plan; in month/quarter/year also the 7-day pass (when the pass is on sale). */
+export type PickerPeriod = { id: Period; label: string; rows: PickerRow[] };
 
 export function pickerModel(i: { locale: string; intl: string; anchor: boolean; copy: PickerCopy; periods?: readonly Period[] }): PickerPeriod[] {
   const site = ondaBSiteCopy(i.locale);
@@ -48,7 +50,8 @@ export function pickerModel(i: { locale: string; intl: string; anchor: boolean; 
     total: { value: money(0), unit: c.free.unit },
     includes: c.includes.free,
   };
-  return (i.periods ?? PERIODS).map((id): PickerPeriod => {
+  const list = i.periods ?? PERIODS;
+  const paidRow = (id: Period): PickerRow => {
     const cents = ONDA_B_PRICE[id];
     const old = wasPrice(id, i.anchor);
     const pct = savedPct(id);
@@ -57,8 +60,8 @@ export function pickerModel(i: { locale: string; intl: string; anchor: boolean; 
     const name = pass ? c.passName : c.proName;
     const lines: SummaryLine[] = [{ label: pass ? name : `${name} · ${c.periods[id]}`, value: money(old ?? cents) }];
     if (old && old > cents) lines.push({ label: c.discount, value: `−${money(old - cents)}`, tone: "save" });
-    const paid: PickerRow = {
-      tier: "paid",
+    return {
+      tier: pass ? "pass" : "paid",
       name,
       price: money(cents),
       unit: plan.unit,
@@ -70,9 +73,23 @@ export function pickerModel(i: { locale: string; intl: string; anchor: boolean; 
       total: { value: money(cents), unit: plan.unit },
       includes: pass ? c.includes.pass : c.includes.pro,
     };
-    return { id, label: c.periods[id], rows: [free, paid] };
+  };
+  const passRow = list.includes("pass") ? paidRow("pass") : null;
+  return list.map((id): PickerPeriod => {
+    const rows = [free, paidRow(id)];
+    if (id !== "pass" && passRow) rows.push(passRow);
+    return { id, label: c.periods[id], rows };
   });
 }
+
+/** The row a period shows for a tier: the pass tab has no "paid" row, so "paid" there means the pass. */
+export function rowFor(p: PickerPeriod, tier: Tier): PickerRow {
+  const want = p.id === "pass" && tier === "paid" ? "pass" : tier;
+  return p.rows.find((r) => r.tier === want) ?? p.rows[1] ?? p.rows[0]!;
+}
+
+/** Which summary a choice shows: one free summary, one per plan period, one for the pass. */
+export const summaryKey = (period: Period, tier: Tier): string => (tier === "free" ? "free" : tier === "pass" || period === "pass" ? "pass" : period);
 
 function perMonthText(id: Period, intl: string): string {
   if (id === "quarter") return eur(Math.round(ONDA_B_PRICE.quarter / 3), intl);

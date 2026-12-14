@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/app/v2/ui/brand-mark";
 import { clearCvDrafts } from "@/components/app/v2/hooks/cv-drafts";
 import { viewDirection } from "@/components/app/v2/hooks/view-direction";
 import { useAuraFollow } from "@/components/app/v2/hooks/use-aura-follow";
@@ -326,7 +327,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
         ) : (
         <aside className="v2-side" aria-label={c.nav.label}>
           <div className="v2-side-brand">
-            <span className="v2-logo" aria-hidden="true">S</span>
+            <span className="v2-logo" aria-hidden="true"><BrandMark /></span>
             <span className="v2-side-brand-text">
               <span className="v2-side-name">SOJI</span>
               <span className="v2-side-plan">{planLabel}</span>
@@ -673,7 +674,7 @@ function RailV3({ locale, base, pathname, active, collapsed, jobsNew, applicatio
     <aside className="v2-side v3-side" aria-label={c.nav.label}>
       <div className="v3-rail">
         <Link href={base} className="v3-rail-logo" aria-label="SOJI">
-          <span className="v2-logo" aria-hidden="true">S</span>
+          <span className="v2-logo" aria-hidden="true"><BrandMark /></span>
         </Link>
         {active && REGISTER_DESTINATIONS.includes(active) && (
           <SideTip label={c.capture.register} show>

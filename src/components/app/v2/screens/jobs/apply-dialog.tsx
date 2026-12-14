@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Copy, Download, ExternalLink, Mail, Sparkles } from "lucide-react";
+import { CircleAlert, Copy, Download, ExternalLink, Mail, Sparkles } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
 import { Button, useButtonFeedback } from "@/components/app/v2/ui/button";
 import { ChoiceList } from "@/components/app/v2/ui/choice-list";
@@ -35,6 +35,8 @@ type PrepC = (typeof JOBPREP_COPY)["en"];
 export type ApplyStep = "choose" | "progress" | "review";
 /** CvVersion sources the AI can start a full preparation from (same list as the server's REVIEWABLE_SOURCES). */
 const REVIEWABLE = ["BASE", "MANUAL", "AI_REVIEW", "AI_LANG"];
+/** "Partir de" value of "O meu perfil (novo CV base)". */
+const PROFILE = "__profile";
 
 export type OpenedApp = { id: string; status: string; listingOpenedAt: string; cvVersionId: string | null; cvChoice: CvChoiceKind };
 
@@ -252,7 +254,10 @@ function ChooseStep(
   const ready = prepRow?.status === "READY";
   // "Partir de": the versions the AI can start from, with name · source · date (QA M1).
   const sources = p.cvs.filter((c) => c.kind === "version" && REVIEWABLE.includes(c.source));
-  const [version, setVersion] = React.useState(sources[0]?.id ?? p.prep?.versions[0]?.id ?? "");
+  // Pedro 14/12: the person picks — one of their CVs, or "O meu perfil" (a new base CV from the profile).
+  const [version, setVersion] = React.useState(sources[0]?.id ?? PROFILE);
+  const fromProfile = version === PROFILE;
+  const gaps = p.prep?.profileGaps ?? [];
   const [note, setNote] = React.useState("");
   // R4-M1 · the box is tied to the version of the text shown; the server stores the consent only for the current version.
   const shownConsent = useShownConsent(p.prep?.consentVersion);
@@ -320,8 +325,8 @@ function ChooseStep(
 
   const request = (kind: "FULL" | "MESSAGE") =>
     start(async () => {
-      const versionId = kind === "MESSAGE" ? (picked?.id ?? null) : version || null;
-      const r = await prepareForJob({ jobRef: p.job.slug, versionId, note, consentVersion: shownConsent.version, kind, language }).catch(() => null);
+      const versionId = kind === "MESSAGE" ? (picked?.id ?? null) : fromProfile ? null : version || null;
+      const r = await prepareForJob({ jobRef: p.job.slug, versionId, note, consentVersion: shownConsent.version, kind, language, fromProfile: kind === "FULL" && fromProfile }).catch(() => null);
       // v3 dock and rings: look at the AI queue now, not at the next poll.
       if (r && "ok" in r && r.ok) window.dispatchEvent(new Event("soji:ai-started"));
       if (r?.ok) p.onRequested();
@@ -384,12 +389,19 @@ function ChooseStep(
         !noCv && (
           <>
             <Field label={prepCopy.dialog.cv}>
-              {sources.length ? (
-                <Select value={version} onValueChange={setVersion} options={sources.map((c) => ({ value: c.id!, label: cvOptionLabel(c, p) }))} />
-              ) : (
-                <Input value={prepCopy.dialog.cvBase} readOnly />
-              )}
+              <Select value={version} onValueChange={setVersion} options={[...sources.map((c) => ({ value: c.id!, label: cvOptionLabel(c, p) })), { value: PROFILE, label: prepCopy.dialog.cvBase }]} />
             </Field>
+            {fromProfile && gaps.length > 0 && (
+              <div className="v2-meta flex items-start gap-1.5" role="note">
+                <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-v2-warn" />
+                <p>
+                  <span className="v2-label">{prepCopy.gaps.title}</span> {prepCopy.gaps.body.replace("{list}", gaps.map((g) => prepCopy.gaps.parts[g]).join(", "))}{" "}
+                  <Button variant="link" size="sm" asChild>
+                    <Link href={p.profileHref}>{prepCopy.gaps.cta}</Link>
+                  </Button>
+                </p>
+              </div>
+            )}
             <Field label={prepCopy.dialog.note}>
               <Input maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={prepCopy.dialog.notePlaceholder} />
             </Field>

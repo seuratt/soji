@@ -12,7 +12,7 @@ import { Chip } from "@/components/app/v2/ui/chip";
 import { PriceTag } from "@/components/app/v2/ui/price-tag";
 import { intlOf } from "@/lib/pro/onda-b";
 import type { OndaBBilling } from "@/lib/pro/onda-b-billing";
-import { PERIODS, acceptParts, pickerModel, type Period, type Tier } from "./plan-model";
+import { PERIODS, acceptParts, pickerModel, rowFor, type Period, type Tier } from "./plan-model";
 import { legalHrefs, pickerCopy } from "./picker-copy";
 import "./pricing.css";
 
@@ -41,8 +41,10 @@ export function PlanPickerApp({ b, pending, onPass, onCheckout }: { b: OndaBBill
 
   const current = model.find((p) => p.id === period) ?? model[0];
   if (!current) return null;
-  const row = tier === "free" ? current.rows[0] : current.rows[1];
-  const buyable = b.rows.find((r) => r.plan === period)?.buyable ?? false;
+  const row = rowFor(current, tier);
+  // The pass tab has no "paid" row: there the plan choice is the pass.
+  const buying: Period = row.tier === "pass" ? "pass" : period;
+  const buyable = b.rows.find((r) => r.plan === buying)?.buyable ?? false;
   const reason = tier === "free" ? c.currentNote : !buyable ? c.unavailable : !accepted ? c.acceptFirst : null;
   const a = acceptParts(c.accept);
   const links = [
@@ -57,8 +59,8 @@ export function PlanPickerApp({ b, pending, onPass, onCheckout }: { b: OndaBBill
 
   const go = () => {
     if (reason) return;
-    if (period === "pass") onPass();
-    else onCheckout(period);
+    if (buying === "pass") onPass();
+    else onCheckout(buying as "month" | "quarter" | "year");
   };
 
   return (
@@ -68,7 +70,7 @@ export function PlanPickerApp({ b, pending, onPass, onCheckout }: { b: OndaBBill
         <ChoiceList
           type="single"
           label={`${c.plans} · ${current.label}`}
-          value={tier}
+          value={row.tier}
           onChange={(v) => setTier(v as Tier)}
           options={current.rows.map((r) => ({
             value: r.tier,
@@ -112,7 +114,7 @@ export function PlanPickerApp({ b, pending, onPass, onCheckout }: { b: OndaBBill
               </li>
             ))}
           </ul>
-          {tier === "paid" && (
+          {tier !== "free" && (
             <>
               <Checkbox
                 className="pp-accept-row"

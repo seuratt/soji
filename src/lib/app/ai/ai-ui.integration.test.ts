@@ -161,4 +161,27 @@ describe.skipIf(!run)("APP-557/558 AI UI in local MySQL", () => {
     const v = await prisma.cvVersion.findFirstOrThrow({ where: { accountId, aiRequestId: asked.id } });
     expect(v.aiDoc).not.toBeNull();
   });
+
+  it("Pedro 14/12: 'Partir de: O meu perfil' builds a new base CV from the profile even when the person has CVs", async () => {
+    const other = await prisma.job.findMany({ where: { active: true, slug: { not: jobSlug } }, select: { slug: true }, take: 1 });
+    const fixture = other[0] ? null : `${TAG}-job2`;
+    if (fixture) await prisma.job.create({ data: { id: fixture, slug: fixture, company: "Fixture Co", location: "Worldwide", referralUrl: "https://example.test", translations: { create: { locale: "en", title: "Data QA", description: "Review data.", summary: "QA" } } } });
+    const ref = other[0]?.slug ?? fixture!;
+    await prisma.proProfile.upsert({ where: { accountId }, create: { accountId, headline: "Profile headline", summary: "From the profile." }, update: { headline: "Profile headline", summary: "From the profile." } });
+    await prisma.proExperience.create({ data: { accountId, title: "Analyst", company: "Profile Co", startDate: "2021-01", current: true, bullets: ["Did profile things"], order: 0 } });
+    try {
+      expect(await prisma.cvVersion.count({ where: { accountId, source: "MANUAL" } })).toBeGreaterThan(0);
+      const r = await requestJobPrep({ id: accountId, locale: "pt" }, ent, { jobRef: ref, fromProfile: true, language: "pt" }, new Date());
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const row = await prisma.jobPrep.findUniqueOrThrow({ where: { id: r.id } });
+      const v = await prisma.cvVersion.findUniqueOrThrow({ where: { id: row.versionId } });
+      expect(v.source).toBe("BASE");
+      expect(JSON.stringify(v.doc)).toContain("Profile headline");
+    } finally {
+      await prisma.proExperience.deleteMany({ where: { accountId } });
+      await prisma.proProfile.deleteMany({ where: { accountId } });
+      if (fixture) await prisma.job.delete({ where: { id: fixture } }).catch(() => undefined);
+    }
+  });
 });

@@ -28,7 +28,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
   // Installable app (APP-131): manifest + home-screen icons.
   manifest: "/app/manifest.webmanifest",
-  icons: { apple: "/app/icon-192.png" },
+  // Pedro 2026-12-14: the 3D mascot is the App's mark (tab icon, home screen).
+  icons: { icon: [{ url: "/app/brand/favicon-32.png", sizes: "32x32", type: "image/png" }, { url: "/app/brand/favicon-64.png", sizes: "64x64", type: "image/png" }], apple: "/app/brand/apple-touch-180.png" },
   appleWebApp: { capable: true, title: "SOJI", statusBarStyle: "default" },
 };
 

@@ -10,7 +10,7 @@ describe("plan picker model", () => {
   it("lists the four Onda B periods, each with a free and a paid row", () => {
     expect(model.map((p) => p.id)).toEqual(["month", "quarter", "year", "pass"]);
     expect(model.map((p) => p.label)).toEqual(["Mensal", "Trimestral", "Anual", "Passe 7 dias"]);
-    for (const p of model) expect(p.rows.map((r) => r.tier)).toEqual(["free", "paid"]);
+    for (const p of model) expect(p.rows.map((r) => r.tier)).toEqual(p.id === "pass" ? ["free", "pass"] : ["free", "paid", "pass"]);
   });
 
   it("monthly: 29 € struck → 19 €, a 10 € discount line and a 19 € total", () => {
@@ -115,5 +115,14 @@ describe("hero gradient contrast", () => {
   it("muted and body text stay ≥ 4.5:1 on the brightest spot", () => {
     expect(contrast("#9ba0b4", peak)).toBeGreaterThanOrEqual(4.5);
     expect(contrast("#f3f4f7", peak)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("7-day pass in every period (Pedro 2026-12-14)", () => {
+  it("month, 3 months and year show free, the plan and the pass; the pass row links to the pass sign-up", () => {
+    for (const p of model.slice(0, 3)) expect(p.rows.map((r) => r.name)).toEqual([pt.free.name, pt.proName, pt.passName]);
+    const html = proPickerHtml(model, pt, { locale: "pt", appPrefix: "/pt/app" });
+    expect(html.match(/name="pp-row-month" value="pass" data-href="\/pt\/app\/register\?src=pro_pass"/g)).toHaveLength(1);
+    expect(html.match(/data-pp-for="pass"/g)).toHaveLength(1);
   });
 });

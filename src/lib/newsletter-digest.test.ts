@@ -49,7 +49,7 @@ describe("weekly digest layout", () => {
   });
   it("tags every link with the weekly-digest campaign", () => {
     const m = renderDigest({ ...base, promo: "cv", locale: "en", story: story.en });
-    for (const u of m.html.match(/https:\/\/hiring\.sojistudio\.com[^"]+/g) ?? []) if (!u.includes("/privacy")) expect(u).toContain("utm_campaign=weekly-digest");
+    for (const u of m.html.match(/https:\/\/hiring\.sojistudio\.com[^"]+/g) ?? []) if (!u.includes("/privacy") && !u.includes("/app/brand/")) expect(u).toContain("utm_campaign=weekly-digest");
   });
 });
 

@@ -1,4 +1,4 @@
-import { acceptParts, type PickerPeriod, type PickerRow, type Period, type Tier } from "./plan-model";
+import { acceptParts, rowFor, summaryKey, type PickerPeriod, type PickerRow, type Period, type Tier } from "./plan-model";
 import { legalHrefs, type PickerCopy } from "./picker-copy";
 
 /**
@@ -67,14 +67,15 @@ export function proPickerHtml(model: PickerPeriod[], c: PickerCopy, i: { locale:
     .map(
       (p) =>
         `<fieldset class="pp-rowset" data-pp-period="${p.id}"${p.id === period ? "" : " hidden"}><legend class="sr">${esc(`${c.plans} · ${p.label}`)}</legend>` +
-        p.rows.map((r) => rowHtml(p, r, pickerHref(i.appPrefix, r.tier === "free" ? "free" : p.id), r.tier === tier)).join("") +
+        p.rows.map((r) => rowHtml(p, r, pickerHref(i.appPrefix, r.tier === "free" ? "free" : r.tier === "pass" ? "pass" : p.id), r === rowFor(p, tier))).join("") +
         `</fieldset>`,
     )
     .join("");
-  // One free summary (identical in every period), one paid summary per period.
+  // One free summary (identical in every period), one paid summary per period (the pass period's is the pass one).
   const free = model[0]?.rows[0];
-  const sums = [free ? summaryHtml("free", free, c, tier === "free") : "", ...model.map((p) => summaryHtml(p.id, p.rows[1], c, tier === "paid" && p.id === period))].join("");
-  const href = pickerHref(i.appPrefix, tier === "free" ? "free" : period);
+  const shown = summaryKey(period, tier);
+  const sums = [free ? summaryHtml("free", free, c, shown === "free") : "", ...model.map((p) => summaryHtml(p.id, p.rows[1], c, shown === p.id))].join("");
+  const href = pickerHref(i.appPrefix, tier === "free" ? "free" : shown === "pass" ? "pass" : period);
 
   return (
     `<div class="pp pp--site" data-pp data-period="${period}" data-tier="${tier}" data-cta="${esc(c.cta)}" data-cta-free="${esc(c.ctaFree)}">` +

@@ -110,7 +110,21 @@ export async function groupPriceFor(acc: WindowAccount & { id: string; email: st
 
 /** The group open to new seats now: after the Black Friday deadline group 1 is closed to newcomers (black-friday.ts). */
 export async function waitlistState(now = new Date()) {
-  return openWave(shownGiven(await seatsGiven().catch(() => 0), now));
+  return openWave(shownGiven(await shownSeatsGiven(), now));
+}
+
+/**
+ * `seatsGiven` for display only (the Pro block on site pages, the /pro page), kept 5 minutes in memory. It ran on every page
+ * render: 2.7 million small Supabase queries since 2026-11-19. Seat numbering never uses it (it reads inside the lock).
+ */
+let seatsCache: { at: number; value: number } | null = null;
+const SEATS_TTL_MS = 5 * 60_000;
+async function shownSeatsGiven(): Promise<number> {
+  if (seatsCache && Date.now() - seatsCache.at < SEATS_TTL_MS) return seatsCache.value;
+  const value = await seatsGiven().catch(() => null);
+  if (value === null) return seatsCache?.value ?? 0;
+  seatsCache = { at: Date.now(), value };
+  return value;
 }
 
 const eur = (cents: number, locale: string) => new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(cents / 100);

@@ -150,13 +150,32 @@ export async function syncJobsMirror() {
   return { copied: changed.length, removed: existing.filter((job) => !byId.has(job.id)).length };
 }
 
-/** The periodic safety net: job writes already sync the mirror right away, so a full reconciliation every 6 hours is enough. */
-export const RECONCILE_EVERY_MS = 6 * 3_600_000;
+/**
+ * The periodic safety net: job writes already sync the mirror right away, and the App reads jobs from MySQL, so one full
+ * reconciliation a day is enough.
+ */
+export const RECONCILE_EVERY_MS = 24 * 3_600_000;
+const RECONCILE_KEY = "jobs_mirror_reconciled_at";
 let lastReconcile = 0;
 
-/** Called from the frequent cron: runs `syncJobsMirror` at most once per RECONCILE_EVERY_MS in this server process. */
+/** Pure: whether a reconciliation is due, given the last run (ms, 0 = never). */
+export const reconcileDue = (last: number, now: number) => !(last > 0 && now - last < RECONCILE_EVERY_MS);
+
+/**
+ * Called from the frequent cron: runs `syncJobsMirror` at most once per RECONCILE_EVERY_MS. The last run is stored in the
+ * website's MySQL settings, not only in memory: Hostinger restarts the Node process often, and an in-memory timer made the
+ * reconciliation run ~107 times a day (2.5 MB of Supabase egress each, ~80% of the 2026-12 overrun).
+ */
 export async function reconcileJobsMirrorIfDue(now = Date.now()) {
-  if (now - lastReconcile < RECONCILE_EVERY_MS) return { skipped: true as const };
+  if (!reconcileDue(lastReconcile, now)) return { skipped: true as const };
+  const row = await prisma.appSetting.findUnique({ where: { key: RECONCILE_KEY } }).catch(() => null);
+  const stored = row ? Date.parse(row.value) : 0;
+  if (!reconcileDue(Number.isFinite(stored) ? stored : 0, now)) {
+    lastReconcile = stored;
+    return { skipped: true as const };
+  }
+  // Claim the run before it starts, so a second process (or a restart mid-run) does not start another one.
   lastReconcile = now;
+  await prisma.appSetting.upsert({ where: { key: RECONCILE_KEY }, update: { value: new Date(now).toISOString() }, create: { key: RECONCILE_KEY, value: new Date(now).toISOString() } });
   return syncJobsMirror();
 }

@@ -7,7 +7,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: { job: { findMany: vi.fn(async () => []
 vi.mock("@/lib/app/db", () => ({ usingAppPostgres: () => false }));
 vi.mock("@/generated/prisma-supabase", () => ({ Prisma: { DbNull: null } }));
 
-const { jobsMirrorEnabled, mirrorAfterJobWrite, mirrorFingerprints, sourceFingerprint } = await import("./jobs-mirror");
+const { jobsMirrorEnabled, mirrorAfterJobWrite, mirrorFingerprints, sourceFingerprint, reconcileDue, RECONCILE_EVERY_MS } = await import("./jobs-mirror");
 
 const PROD = {
   JOBS_MIRROR: "1",
@@ -88,5 +88,15 @@ describe("reconciliation fingerprints (egress fix 2026-11-26)", () => {
 
   it("a job without translations in the mirror differs from one with translations", () => {
     expect(mirrorFingerprints([job], [])[0]).not.toEqual(sourceFingerprint({ ...job, translations: [tr("en", "x")] } as never));
+  });
+});
+
+describe("reconcileDue (egress fix 2026-12-14)", () => {
+  const now = Date.UTC(2026, 11, 14, 16);
+  it("runs when it never ran", () => expect(reconcileDue(0, now)).toBe(true));
+  it("waits a full day after the last run", () => {
+    expect(RECONCILE_EVERY_MS).toBe(24 * 3_600_000);
+    expect(reconcileDue(now - 23 * 3_600_000, now)).toBe(false);
+    expect(reconcileDue(now - 25 * 3_600_000, now)).toBe(true);
   });
 });

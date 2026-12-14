@@ -56,18 +56,18 @@ describe.skipIf(process.env.SOJI_LOCAL_POSTGRES_TEST !== "1")("app database swit
     const slug = id;
     try {
       await prisma.job.create({ data: { id, slug, company: "Fixture", location: "Worldwide", referralUrl: "https://example.test", translations: { create: { locale: "en", title: "First", description: "Text", summary: "Summary" } } } });
-      expect(await appJobReader().findUnique({ where: { id } })).toBeNull();
+      expect(await (sdb().jobMirror as unknown as ReturnType<typeof appJobReader>).findUnique({ where: { id } })).toBeNull();
       expect(await prisma.job.findUnique({ where: { id } })).not.toBeNull();
 
       await syncJobsMirror();
-      expect(await appJobReader().findUnique({ where: { id }, include: { translations: true } })).toMatchObject({ active: true, translations: [{ title: "First" }] });
+      expect(await (sdb().jobMirror as unknown as ReturnType<typeof appJobReader>).findUnique({ where: { id }, include: { translations: true } })).toMatchObject({ active: true, translations: [{ title: "First" }] });
       await prisma.job.update({ where: { id }, data: { active: false, translations: { update: { where: { jobId_locale: { jobId: id, locale: "en" } }, data: { title: "Updated" } } } } });
       await syncJobsMirror();
-      expect(await appJobReader().findUnique({ where: { id }, include: { translations: true } })).toMatchObject({ active: false, translations: [{ title: "Updated" }] });
+      expect(await (sdb().jobMirror as unknown as ReturnType<typeof appJobReader>).findUnique({ where: { id }, include: { translations: true } })).toMatchObject({ active: false, translations: [{ title: "Updated" }] });
 
       await prisma.job.delete({ where: { id } });
       await syncJobsMirror();
-      expect(await appJobReader().findUnique({ where: { id } })).toBeNull();
+      expect(await (sdb().jobMirror as unknown as ReturnType<typeof appJobReader>).findUnique({ where: { id } })).toBeNull();
       expect(await sdb().jobTranslationMirror.count({ where: { jobId: id } })).toBe(0);
     } finally {
       await prisma.job.deleteMany({ where: { id } });

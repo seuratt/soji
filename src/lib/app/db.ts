@@ -65,9 +65,12 @@ export function appDb(): AppDb {
 
 export type JobReader = Pick<MysqlClient["job"], "findMany" | "findUnique" | "findFirst" | "count">;
 
-/** The public site keeps MySQL. Only app callers ask for the mirror. */
+/**
+ * Jobs for the App. Always the website's MySQL, the source the Supabase mirror is copied from: it runs on the same host, so
+ * reading it costs no Supabase egress (2026-12-14: App job lists from the mirror were ~1 MB each, part of an egress overrun).
+ */
 export function appJobReader(): JobReader {
-  return usingAppPostgres() ? sdb().jobMirror as unknown as JobReader : prisma.job;
+  return prisma.job;
 }
 
 export function appDbNull(): typeof Prisma.DbNull {

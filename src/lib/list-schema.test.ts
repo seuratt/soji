@@ -7,8 +7,8 @@ describe("collectionPageJsonLd", () => {
   it("numbers items across pages and carries dateModified", () => {
     const ld = collectionPageJsonLd({ name: "L", url: "https://x/l?page=2", total: 95, page: 2, pageSize: 30, dateModified: new Date("2026-11-28T10:00:00Z"), items: [{ url: "https://x/a", name: "A" }, { url: "https://x/b", name: "B" }] });
     expect(ld.dateModified).toBe("2026-11-28T10:00:00.000Z");
-    expect(ld.mainEntity.numberOfItems).toBe(95);
-    expect(ld.mainEntity.itemListElement.map((i) => i.position)).toEqual([31, 32]);
+    expect(ld.mainEntity?.numberOfItems).toBe(95);
+    expect(ld.mainEntity?.itemListElement.map((i) => i.position)).toEqual([31, 32]);
     expect("dateModified" in collectionPageJsonLd({ name: "L", url: "u", total: 0, page: 1, pageSize: 30, dateModified: null, items: [] })).toBe(false);
   });
 });

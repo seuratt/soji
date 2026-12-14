@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { TechJobsCard } from "./tech-jobs-card";
 import { WorldJobsCard } from "./world-jobs-card";
 import { JobMatchCard } from "./job-match-card";
+import { RoleNoindexCard } from "./role-noindex-card";
 
 const FILTERS = [
   { id: "all", label: "Todas" },
@@ -30,6 +31,8 @@ export async function JobsTab({ section }: { section?: string }) {
         <TechJobsCard />
         <WorldJobsCard clicks={{ weekKey: stats?.week ?? "", week: stats?.totals.world.week ?? 0, total: stats?.totals.world.total ?? 0, roles: stats?.totals.world.roles ?? 0, truncated: stats?.truncated ?? false }} />
       </div>
+
+      <RoleNoindexCard />
 
       <section id="job-clicks" lang="pt-PT" className="scroll-mt-24">
         <SectionCard title="Cliques por vaga"

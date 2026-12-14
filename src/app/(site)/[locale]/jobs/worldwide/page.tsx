@@ -29,6 +29,7 @@ import { visitorToken } from "@/lib/bot-gate";
 import { getWorldGeoHubsOn } from "@/lib/world/geo-hubs";
 import { geoHubCopy } from "@/lib/world/geo-hub-copy";
 import { COUNTRIES_INDEX, countryHubPath, geoHubIndexable } from "@/lib/world/geo-hub-paths";
+import { listRoleItems, rolePagesNoindex } from "@/lib/role-pages-noindex";
 
 export const dynamic = "force-dynamic";
 
@@ -142,8 +143,9 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
     ? [
         collectionPageJsonLd({
           name: c.listTitle, url: `${localizedUrl(locale, WORLD_LIST.slice(1))}${p > 1 ? `?page=${p}` : ""}`, total: data.total, page: p, pageSize: WORLD_PAGE_SIZE, dateModified: checked,
-          // Role pages are indexed in English only (remote roles live in Tech & Startups), so the list points to those URLs.
-          items: data.jobs.map((j) => ({ url: localizedUrl("en", (j.techSlug ? `${TECH_LIST}/${j.techSlug}` : `${WORLD_LIST}/${j.slug}`).slice(1)), name: `${j.title} · ${j.company}` })),
+          // Role pages are indexed in English only (remote roles live in Tech & Startups), so the list points to those URLs;
+          // none while the switch role_pages_noindex is on (plan 2026-12-14, phase 1).
+          items: listRoleItems(() => data.jobs.map((j) => ({ url: localizedUrl("en", (j.techSlug ? `${TECH_LIST}/${j.techSlug}` : `${WORLD_LIST}/${j.slug}`).slice(1)), name: `${j.title} · ${j.company}` })), await rolePagesNoindex()),
         }),
         ...(faq.length ? [faqPageJsonLd(faq)] : []),
       ]

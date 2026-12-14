@@ -27,6 +27,7 @@ import { JobMatchSlot } from "@/components/job-match/match-slot";
 import { TrustBlock } from "@/components/job-extras/trust-block";
 import { JobFaq } from "@/components/job-extras/job-faq";
 import { PayVsMarket } from "@/components/job-extras/pay-vs-market";
+import { roleIndexable, rolePagesNoindex, roleRobots } from "@/lib/role-pages-noindex";
 
 export const dynamic = "force-dynamic";
 
@@ -54,12 +55,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const job = worldEnabled() ? await getWorldJob(slug).catch(() => null) : null;
   if (!job || job.techSlug) return { robots: { index: false } };
   // Role pages: English only, open, with a real description (spec §9/§15); other languages are noindex with their own canonical.
-  const index = locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS;
+  // Switch role_pages_noindex on: every role page is noindex, follow (plan 2026-12-14, phase 1).
+  const index = roleIndexable(locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS, await rolePagesNoindex());
   return {
     title: `${job.title} · ${job.company}`,
     // SEO-06: built from the stored summary, never the raw posting ("About the Role\n\n…").
     description: roleMetaDescription({ title: job.title, company: job.company, place: job.location, mode: worldCopy(locale).modes[job.workMode] ?? job.workMode, summary: job.summary }, locale),
-    robots: index ? undefined : { index: false, follow: true },
+    robots: roleRobots(index),
     alternates: { canonical: localizedPath(locale, `${WORLD_LIST.slice(1)}/${job.slug}`) },
   };
 }
@@ -121,6 +123,8 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
   // Remote with no country in the text: Google needs one, so the employer's country (JobPosting only, never the apply
   // answer); none known → no JobPosting (Pedro 2026-12-05).
   const place = worldJobPostingPlace(job, geo, (list) => countryNames(list, locale), needsCompanyCountry(job, geo) ? await worldEmployerCountry(job) : null);
+  // No JobPosting while the switch role_pages_noindex is on (plan 2026-12-14, phase 1).
+  const noindex = await rolePagesNoindex();
   const jsonLd = place && {
     "@context": "https://schema.org/",
     "@type": "JobPosting",
@@ -138,7 +142,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
 
   return (
     <Container className="pb-28 pt-10 lg:pb-20">
-      {jsonLd && job.words >= MIN_INDEX_WORDS && locale === "en" && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
+      {jsonLd && roleIndexable(job.words >= MIN_INDEX_WORDS && locale === "en", noindex) && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
       <Link href={WORLD_LIST} className="text-sm font-medium text-text-muted hover:text-text">← {c.listTitle}</Link>
       {limit === "anon" || limit === "free" ? (
         <section role="status" className="mt-6 rounded-2xl border border-accent/40 bg-accent-soft p-6">

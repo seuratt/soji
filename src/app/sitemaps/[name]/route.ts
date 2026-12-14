@@ -3,6 +3,7 @@ import { GROUP_NAME_RE, WORLD_FILE_RE, groupEntries, renderUrlset } from "@/lib/
 import { localizedUrl } from "@/lib/seo";
 import { worldEnabled } from "@/lib/world/db";
 import { worldSitemapPage } from "@/lib/world/queries";
+import { rolePagesNoindex } from "@/lib/role-pages-noindex";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ name: string }
   const { name: file } = await ctx.params;
   const name = file.replace(/\.xml$/, "");
   const world = WORLD_FILE_RE.exec(name);
+  // Switch role_pages_noindex on (plan 2026-12-14, phase 1): the world-N files are gone (404), like any unknown file.
+  if (world && (await rolePagesNoindex())) return new Response("Not found", { status: 404 });
   if (world && worldEnabled()) {
     const rows = await worldSitemapPage(Number(world[1]) - 1);
     if (!rows.length) return new Response("Not found", { status: 404 });

@@ -2,6 +2,7 @@ import { getSitemapEntries } from "@/lib/sitemap-data";
 import { groupEntries, renderIndex } from "@/lib/sitemap-groups";
 import { worldEnabled } from "@/lib/world/db";
 import { worldSitemapFiles } from "@/lib/world/queries";
+import { rolePagesNoindex, worldSitemapNames } from "@/lib/role-pages-noindex";
 
 export const dynamic = "force-dynamic";
 
@@ -9,8 +10,10 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const groups = groupEntries(await getSitemapEntries());
   // Worldwide Jobs (Pedro, 2026-11-27: every role indexable): its own files; the site's sitemap still answers if that database is down.
-  const worldFiles = worldEnabled() ? await worldSitemapFiles().catch(() => 0) : 0;
-  return new Response(renderIndex(groups, undefined, Array.from({ length: worldFiles }, (_, i) => `world-${i + 1}`)), {
+  // Switch role_pages_noindex on (plan 2026-12-14, phase 1): the world-N files leave the index, and nothing reads that database here.
+  const noindex = await rolePagesNoindex();
+  const worldFiles = worldEnabled() && !noindex ? await worldSitemapFiles().catch(() => 0) : 0;
+  return new Response(renderIndex(groups, undefined, worldSitemapNames(worldFiles, noindex)), {
     headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400" },
   });
 }

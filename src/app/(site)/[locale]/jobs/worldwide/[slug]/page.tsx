@@ -4,6 +4,9 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
 import { TechApplyButton } from "@/components/tech-jobs/apply-button";
+import { ApplyAppButton } from "@/components/tech-jobs/apply-app-button";
+import { appJobRef, appliesViaApp, applyAppLinks, applyViaAppOn } from "@/lib/apply-via-app";
+import { applyViaAppCopy } from "@/lib/apply-via-app-copy";
 import { proApplyGate } from "@/lib/pro/apply-gate";
 import { formatDate } from "@/lib/utils";
 import { absoluteUrl } from "@/lib/site";
@@ -104,6 +107,9 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
     gate: await proApplyGate(locale),
     job: { ref: `world-${job.slug}`.slice(0, 190), title: job.title },
   };
+  // Phase 2 (switch apply_via_app): apply through the SOJI App, no link to the employer on this page; USAJOBS keeps it.
+  const appRef = appliesViaApp(await applyViaAppOn(), job.source) ? appJobRef("world", job.slug) : null;
+  const viaApp = appRef ? { section: "world" as const, locale, copy: applyViaAppCopy(locale), links: applyAppLinks(locale, appRef) } : null;
 
   // Who posted it and the job FAQ (SEO-12/13); the visitor's own country is answered in the browser (SEO-11).
   // Pay read from the description (SEO-23) when the board gives none, so the pay question can be answered.
@@ -147,7 +153,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
           <div className="mt-4 flex flex-wrap items-center gap-4">
             <a href={limit === "anon" ? prefixed(locale, "/app/register?src=world-limit-anon") : prefixed(locale, "/pro?src=world-limit")}
               className="rounded-full bg-accent-button px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">{limit === "anon" ? c.limitAnonCta : c.limitFreeCta}</a>
-            <a href={`${goHref}&continue=1`} target="_blank" rel="noopener" className="text-sm font-medium text-text-muted underline underline-offset-4 hover:text-text">{c.continue}</a>
+            {!viaApp && <a href={`${goHref}&continue=1`} target="_blank" rel="noopener" className="text-sm font-medium text-text-muted underline underline-offset-4 hover:text-text">{c.continue}</a>}
           </div>
           <p className="mt-3 text-xs text-text-muted">{c.renews}</p>
         </section>
@@ -163,7 +169,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
             <div><dt className="inline">{c.checked}: </dt><dd className="inline text-text">{formatDate(job.lastSeenAt, locale)}</dd></div>
           </dl>
           {/* "Your match with this job" (switch job_match_card, off by default: renders nothing). */}
-          <JobMatchSlot section="world" slug={job.slug} locale={locale} jobRef={apply.job.ref} gate={apply.gate} apply={{ kind: "external", href: apply.href }} />
+          <JobMatchSlot section="world" slug={job.slug} locale={locale} jobRef={apply.job.ref} gate={apply.gate} apply={viaApp ? null : { kind: "external", href: apply.href }} />
           <div className="mt-6 lg:hidden"><ProCard c={c} href={prefixed(locale, "/pro?src=world-job")} /></div>
           <section className="mt-8 rounded-2xl border border-line p-5">
             <h2 className="text-sm font-semibold text-text">{job.workMode === "remote" ? c.where : c.placeTitle}</h2>
@@ -181,12 +187,12 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
           {variants.length > 1 && (
             <section className="mt-6 rounded-2xl border border-line p-5">
               <h2 className="text-sm font-semibold text-text">{c.variantsTitle(variants.length)}</h2>
-              <p className="mt-1 text-sm text-text-muted">{c.variantsBody}</p>
+              <p className="mt-1 text-sm text-text-muted">{viaApp ? viaApp.copy.variantsNote : c.variantsBody}</p>
               <ul className="mt-4 divide-y divide-line">
                 {variants.map((v, i) => (
                   <li key={i} className="flex items-center justify-between gap-4 py-2 text-sm">
                     <span className="text-text">{v.location || job.location}</span>
-                    <a href={`${goHref}&v=${i}`} target="_blank" rel="noopener nofollow" className="shrink-0 font-medium text-accent-strong underline underline-offset-4 hover:text-text">{c.variantApply} →</a>
+                    {!viaApp && <a href={`${goHref}&v=${i}`} target="_blank" rel="noopener nofollow" className="shrink-0 font-medium text-accent-strong underline underline-offset-4 hover:text-text">{c.variantApply} →</a>}
                   </li>
                 ))}
               </ul>
@@ -201,18 +207,18 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
                 : <p key={i}>{b.lines.map((l, k) => <span key={k}>{k > 0 && <br />}{l}</span>)}</p>)}
             </div>
           </section>
-          <p className="mt-10 text-sm text-text-muted">{c.source(job.company, ats)} <a href={job.url} rel="nofollow noopener" target="_blank" className="underline underline-offset-4 hover:text-text">{job.url.replace(/^https?:\/\//, "").slice(0, 60)}</a></p>
+          <p className="mt-10 text-sm text-text-muted">{c.source(job.company, ats)}{viaApp ? null : <>{" "}<a href={job.url} rel="nofollow noopener" target="_blank" className="underline underline-offset-4 hover:text-text">{job.url.replace(/^https?:\/\//, "").slice(0, 60)}</a></>}</p>
           <p className="mt-2 text-xs text-text-muted">{c.removal}</p>
           <TrustBlock locale={locale} data={extras.trust} />
           <JobFaq locale={locale} items={extras.faq} />
         </article>
         <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
           <div className="mb-5"><ProCard c={c} href={prefixed(locale, "/pro?src=world-job")} /></div>
-          <TechApplyButton {...apply} />
+          {viaApp ? <ApplyAppButton {...viaApp} /> : <TechApplyButton {...apply} />}
           <p className="mt-6 text-center text-xs text-text-muted"><a href={worldListPath(locale)} className="hover:text-text">{c.more}</a></p>
         </aside>
       </div>
-      <TechApplyButton {...apply} sticky />
+      {viaApp ? <ApplyAppButton {...viaApp} sticky /> : <TechApplyButton {...apply} sticky />}
     </Container>
   );
 }

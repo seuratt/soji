@@ -27,6 +27,7 @@ import { ondaAFor } from "@/lib/app/onda-a-server";
 import { improveList, isQuickStep, quickStart } from "@/lib/app/onda-a";
 import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
 import { QuickStartScreen } from "@/components/app/v2/screens/onboarding/quick-start-screen";
+import { wizardJobDonePath } from "@/lib/app/apply-app-entry";
 
 export const dynamic = "force-dynamic";
 const LANGUAGE_CODES = ["en", "pt", "es", "fr", "de", "it", "nl", "pl", "ro", "ru", "uk", "tr", "ar", "hi", "zh", "ja", "ko", "id", "vi", "sv"];
@@ -50,6 +51,9 @@ export default async function OnboardingPage({ params, searchParams }: { params:
   const coll = new Intl.Collator(intlLocale(l));
   const labels = roleLabels(l);
   const settings = await getAppSettings();
+  // Opened for a job (sign-up from "apply through the App", plan phase 2): finishing or leaving the wizard opens that job's panel.
+  const jobDone = wizardJobDonePath(search.get("job"));
+  const homeHref = appPath(l, jobDone ?? "");
   // Onda A (Pedro 2026-12-13): the 3-step wizard. The full wizard stays one link away ("Melhora o teu match", `?full=1`) and
   // for direct links to its other steps (Perfil "Rever respostas", the visa invite).
   const rawStep = search.get("step");
@@ -72,10 +76,11 @@ export default async function OnboardingPage({ params, searchParams }: { params:
         countries={COUNTRY_CODES.map((code) => ({ code, name: country.of(code) ?? code })).sort((a, b) => coll2.compare(a.name, b.name))}
         roles={ROLE_TYPES.map((slug) => ({ slug, label: labels.roles[slug] ?? slug }))}
         improve={improveList({ languages: p?.languages, skills: skillCount, seniority: p?.seniority, nationalities: p?.nationalities, workCountries: p?.workCountries, remoteScope: p?.remoteScope, minPay: p?.minPay, startWhen: p?.startWhen, sectorsSeek: p?.sectorsSeek, sectorsAvoid: p?.sectorsAvoid })}
-        homeHref={appPath(l)}
+        homeHref={homeHref}
         jobsHref={appPath(l, "/jobs")}
+        doneHref={jobDone ? homeHref : undefined}
         billingHref={appPath(l, "/billing")}
-        fullWizardHref={appPath(l, "/onboarding?full=1&step=")}
+        fullWizardHref={appPath(l, `/onboarding?full=1${jobDone ? `&job=${encodeURIComponent(search.get("job") ?? "")}` : ""}&step=`)}
         ondaC={(await ondaCFor(account)) ? ONDA_C_COPY[l].wizard : null}
       />
     );
@@ -128,7 +133,7 @@ export default async function OnboardingPage({ params, searchParams }: { params:
       trial={JOBS_COPY[l].v2.panel.trial}
       trialErrors={BILLING_COPY[l].errors}
       locale={l}
-      homeHref={appPath(l)}
+      homeHref={homeHref}
       jobsHref={appPath(l, "/jobs")}
       billingHref={appPath(l, "/billing")}
       proFeatures={[BILLING_COPY[l].start.features.a, BILLING_COPY[l].start.features.b, BILLING_COPY[l].start.features.c, BILLING_COPY[l].start.features.d]}

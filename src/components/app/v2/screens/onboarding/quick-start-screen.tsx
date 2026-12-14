@@ -52,6 +52,7 @@ export function QuickStartScreen({
   improve,
   homeHref,
   jobsHref,
+  doneHref,
   billingHref,
   fullWizardHref,
   ondaC = null,
@@ -66,6 +67,8 @@ export function QuickStartScreen({
   improve: { id: ImproveId; done: boolean }[];
   homeHref: string;
   jobsHref: string;
+  /** Where "finish" goes; the jobs list by default, a job's panel when the wizard was opened for that job. */
+  doneHref?: string;
   billingHref: string;
   /** The full wizard at one step: `${fullWizardHref}<stepId>`. */
   fullWizardHref: string;
@@ -201,7 +204,7 @@ export function QuickStartScreen({
   const finish = async () => {
     setPending(true);
     await quickFinish().catch(() => undefined);
-    nav.push(jobsHref);
+    nav.push(doneHref ?? jobsHref);
   };
 
   const primary = async () => {

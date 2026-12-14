@@ -147,6 +147,17 @@ export async function ConfigTab({ params }: { params: Record<string, string | st
               <Input id="ondaAPreview" name="ondaAPreview" defaultValue={settings.ondaAPreview.join(", ")} placeholder="you@example.com" />
             </Field>
             <Field>
+              <Label htmlFor="appV3">App v3: OpenBot-style shell, tabs, dock, AI rings, shortcuts (app_v3)</Label>
+              <select id="appV3" name="appV3" defaultValue={settings.uiV3} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
+                <option value="off">Off: the App looks as before (v2)</option>
+                <option value="preview">Preview: only the e-mails below</option>
+                <option value="on">On: everyone</option>
+              </select>
+              <span className="text-sm text-muted-foreground">On: the v3 look for everyone (neutral greys, indigo + amber); on desktop the icon rail with a context column, browser-like tabs, the floating dock, AI status rings, settings search and the Shortcuts page. Phones keep the same screens with the v3 colours.</span>
+              <Label htmlFor="appV3Preview" className="mt-2">App v3 preview e-mails (comma separated)</Label>
+              <Input id="appV3Preview" name="appV3Preview" defaultValue={settings.uiV3Preview.join(", ")} placeholder="you@example.com" />
+            </Field>
+            <Field>
               <Label htmlFor="ondaC">Onda C: activation + trust (onda_c)</Label>
               <select id="ondaC" name="ondaC" defaultValue={settings.ondaC} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
                 <option value="off">Off: as before</option>

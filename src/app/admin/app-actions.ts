@@ -295,6 +295,20 @@ export async function setJobMatchSwitch(fd: FormData) {
   redirect("/admin/app?tab=jobs#job-match");
 }
 
+/** Worldwide + Tech & Startups role pages out of Google (plan 2026-12-14, phase 1). pilot:admin only, audited. */
+export async function setRoleNoindexSwitch(fd: FormData) {
+  const access = await requireAppAdmin("pilot:admin");
+  const { ROLE_NOINDEX_KEY, forgetRoleNoindexSetting } = await import("@/lib/role-pages-noindex");
+  const value = fd.get("on") === "true" ? "true" : "false";
+  await prisma.$transaction(async (tx) => {
+    await tx.appSetting.upsert({ where: { key: ROLE_NOINDEX_KEY }, create: { key: ROLE_NOINDEX_KEY, value }, update: { value } });
+    await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "ROLE_NOINDEX_SWITCH", field: `${ROLE_NOINDEX_KEY}=${value}` });
+  });
+  forgetRoleNoindexSetting();
+  revalidatePath("/admin/app");
+  redirect("/admin/app?tab=jobs#role-noindex");
+}
+
 /** Tech & Startups switches (section public; soft weekly counter). pilot:admin only, audited. */
 export async function setTechJobsSwitch(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");

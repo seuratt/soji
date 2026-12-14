@@ -7,18 +7,22 @@ import { formatCount } from "./tech-jobs/copy";
 export type ListItem = { url: string; name: string };
 export type Faq = { q: string; a: string };
 
-export function collectionPageJsonLd(p: { name: string; url: string; total: number; page: number; pageSize: number; items: ListItem[]; dateModified: Date | null }) {
+/** `items: null` leaves out the ItemList (switch role_pages_noindex: no role URLs in the lists' structured data). */
+export function collectionPageJsonLd(p: { name: string; url: string; total: number; page: number; pageSize: number; items: ListItem[] | null; dateModified: Date | null }) {
+  const items = p.items;
   return {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     name: p.name,
     url: p.url,
     ...(p.dateModified && { dateModified: p.dateModified.toISOString() }),
-    mainEntity: {
-      "@type": "ItemList",
-      numberOfItems: p.total,
-      itemListElement: p.items.map((it, i) => ({ "@type": "ListItem", position: (p.page - 1) * p.pageSize + i + 1, url: it.url, name: it.name })),
-    },
+    ...(items && {
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: p.total,
+        itemListElement: items.map((it, i) => ({ "@type": "ListItem", position: (p.page - 1) * p.pageSize + i + 1, url: it.url, name: it.name })),
+      },
+    }),
   };
 }
 

@@ -22,6 +22,7 @@ import { CanApplyLive } from "@/components/job-extras/can-apply";
 import { JobMatchSlot } from "@/components/job-match/match-slot";
 import { TrustBlock } from "@/components/job-extras/trust-block";
 import { JobFaq } from "@/components/job-extras/job-faq";
+import { roleIndexable, rolePagesNoindex, roleRobots } from "@/lib/role-pages-noindex";
 
 export const dynamic = "force-dynamic";
 
@@ -49,12 +50,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const job = await getTechJob(slug);
   if (!job) return { robots: { index: false } };
   // Role pages: English only, open, with a real description (spec §9/§15); other languages are noindex with their own canonical.
-  const index = locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS;
+  // Switch role_pages_noindex on: every role page is noindex, follow (plan 2026-12-14, phase 1).
+  const index = roleIndexable(locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS, await rolePagesNoindex());
   return {
     title: `${job.title} · ${job.company}`,
     // SEO-06: built from the card summary, never the raw posting ("About the Role\n\n…").
     description: roleMetaDescription({ title: job.title, company: job.company, place: placeOnly(job.location).replace(/^Global$/, ""), mode: worldCopy(locale).modes.remote, summary: summaryOf(job.description) }, locale),
-    robots: index ? undefined : { index: false, follow: true },
+    robots: roleRobots(index),
     alternates: { canonical: localizedPath(locale, `${TECH_LIST.slice(1)}/${job.slug}`) },
   };
 }
@@ -100,6 +102,8 @@ export default async function TechJobPage({ params, searchParams }: Props) {
   // Who posted it and the job FAQ (SEO-12/13); the visitor's own country is answered in the browser (SEO-11).
   const extras = await careersJobExtras({ ...job, ats }, locale);
 
+  // No JobPosting while the switch role_pages_noindex is on (plan 2026-12-14, phase 1).
+  const noindex = await rolePagesNoindex();
   const jsonLd = {
     "@context": "https://schema.org/",
     "@type": "JobPosting",
@@ -118,7 +122,7 @@ export default async function TechJobPage({ params, searchParams }: Props) {
 
   return (
     <Container className="pb-28 pt-10 lg:pb-20">
-      {job.words >= MIN_INDEX_WORDS && locale === "en" && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
+      {roleIndexable(job.words >= MIN_INDEX_WORDS && locale === "en", noindex) && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
       <Link href={TECH_LIST} className="text-sm font-medium text-text-muted hover:text-text">← {c.listTitle}</Link>
       {limit === "anon" || limit === "free" ? (
         <section role="status" className="mt-6 rounded-2xl border border-accent/40 bg-accent-soft p-6">

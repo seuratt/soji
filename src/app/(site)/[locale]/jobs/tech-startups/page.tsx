@@ -22,6 +22,7 @@ import { cityCopy } from "@/lib/tech-jobs/city-copy";
 import { worldEnabled } from "@/lib/world/db";
 import { VisitorMark } from "@/components/visitor-mark";
 import { visitorToken } from "@/lib/bot-gate";
+import { listRoleItems, rolePagesNoindex } from "@/lib/role-pages-noindex";
 
 export const dynamic = "force-dynamic";
 
@@ -87,8 +88,9 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
     ? [
         collectionPageJsonLd({
           name: c.listTitle, url: `${localizedUrl(locale, TECH_LIST.slice(1))}${p > 1 ? `?page=${p}` : ""}`, total: data.total, page: p, pageSize: TECH_PAGE_SIZE, dateModified: checked,
-          // Role pages are indexed in English only, so the list points to the English URLs.
-          items: data.jobs.map((j) => ({ url: localizedUrl("en", `${TECH_LIST.slice(1)}/${j.slug}`), name: `${j.title} · ${j.company}` })),
+          // Role pages are indexed in English only, so the list points to the English URLs; none while the switch
+          // role_pages_noindex is on (plan 2026-12-14, phase 1).
+          items: listRoleItems(() => data.jobs.map((j) => ({ url: localizedUrl("en", `${TECH_LIST.slice(1)}/${j.slug}`), name: `${j.title} · ${j.company}` })), await rolePagesNoindex()),
         }),
         ...(faq.length ? [faqPageJsonLd(faq)] : []),
       ]

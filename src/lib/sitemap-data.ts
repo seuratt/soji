@@ -33,6 +33,7 @@ import { PAY_COUNTRIES, payByCountry } from "@/lib/pay-index";
 import { APPLY_COUNTRIES, canApplyData, canApplyPath } from "@/lib/can-i-apply";
 import { GLOSSARY, rolesUsing } from "@/lib/glossary";
 import { listPayReports } from "@/lib/pay-report";
+import { rolePagesNoindex } from "@/lib/role-pages-noindex";
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
 type Entry = SitemapEntry;
@@ -205,7 +206,8 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     const tech = await prisma.techJob.findMany({ where: { closedAt: null, words: { gte: MIN_INDEX_WORDS } }, select: { slug: true, lastSeenAt: true } });
     const listLangs = Object.fromEntries([...TECH_LIST_INDEXED.map((l) => [l, localizedUrl(l, "jobs/tech-startups")]), ["x-default", localizedUrl("en", "jobs/tech-startups")]]);
     for (const l of TECH_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/tech-startups"), alternates: { languages: listLangs }, lastModified: latest(tech.map((t) => t.lastSeenAt)), changeFrequency: "daily", priority: 0.6 });
-    for (const t of tech) out.push({ url: localizedUrl("en", `jobs/tech-startups/${t.slug}`), lastModified: t.lastSeenAt, changeFrequency: "daily", priority: 0.5 });
+    // Role URLs leave while the switch role_pages_noindex is on (plan 2026-12-14, phase 1); the list above stays.
+    if (!(await rolePagesNoindex())) for (const t of tech) out.push({ url: localizedUrl("en", `jobs/tech-startups/${t.slug}`), lastModified: t.lastSeenAt, changeFrequency: "daily", priority: 0.5 });
     // City hubs (SEO-24): cities with CITY_MIN_ROLES+ roles, in all 7 languages (fully translated). They read the Worldwide database; an error leaves them out.
     const cities = worldEnabled() ? (await cityCounts().catch(() => [])).filter((x) => x.n >= CITY_MIN_ROLES && hubIndexable(x.n)) : [];
     for (const x of cities) {
@@ -215,7 +217,7 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
-  // Worldwide Jobs listing in EN/PT/ES (its role pages are in the world-N files, see /sitemaps/[name]).
+  // Worldwide Jobs listing in EN/PT/ES (its role pages are in the world-N files, see /sitemaps/[name]; none while role_pages_noindex is on).
   if (worldEnabled()) {
     const worldLangs = Object.fromEntries([...WORLD_LIST_INDEXED.map((l) => [l, localizedUrl(l, "jobs/worldwide")]), ["x-default", localizedUrl("en", "jobs/worldwide")]]);
     // Same date as the list's visible "Updated" line (SEO-08), not the time of the sitemap request.

@@ -21,6 +21,7 @@ const en = {
   },
   balance: "Your credits",
   credit: { INTERVIEW: "Interview practices", CV_REVIEW: "AI CV reviews", MATCH: "Extra Market Match (withdrawn)", HUMAN_REVIEW: "Human reviews", JOB_PREP: "AI preparations" },
+  aiCredits: "AI credits",
   errors: { closed: "Not available yet.", no_price: "Not available yet.", not_paid: "Available with SOJI Pro.", stripe: "The payment page did not open. Try again.", no_credit: "No credits left.", busy: "—", empty: "No new jobs fit your profile right now.", full: "This month's human reviews are full. Try a credit pack or next month.", used: "Already done.", invalid: "Check the fields.", signed_out: "Sign in again." },
   review: {
     title: "Human review",
@@ -61,6 +62,7 @@ const pt: C = {
   },
   balance: "Os teus créditos",
   credit: { INTERVIEW: "Treinos de entrevista", CV_REVIEW: "Revisões IA do CV", MATCH: "Market Match extra (retirado)", HUMAN_REVIEW: "Revisões humanas", JOB_PREP: "Preparações IA" },
+  aiCredits: "Créditos IA",
   errors: { closed: "Ainda não disponível.", no_price: "Ainda não disponível.", not_paid: "Disponível com o SOJI Pro.", stripe: "A página de pagamento não abriu. Tenta outra vez.", no_credit: "Sem créditos.", busy: "—", empty: "Agora não há vagas novas que sirvam ao teu perfil.", full: "As revisões humanas deste mês estão esgotadas. Experimenta um pacote ou o próximo mês.", used: "Já feito.", invalid: "Confirma os campos.", signed_out: "Entra outra vez." },
   review: {
     title: "Revisão humana",
@@ -100,6 +102,7 @@ const es: C = {
   },
   balance: "Tus créditos",
   credit: { INTERVIEW: "Prácticas de entrevista", CV_REVIEW: "Revisiones IA del CV", MATCH: "Market Match extra (retirado)", HUMAN_REVIEW: "Revisiones humanas", JOB_PREP: "Preparaciones IA" },
+  aiCredits: "Créditos IA",
   errors: { closed: "Aún no disponible.", no_price: "Aún no disponible.", not_paid: "Disponible con SOJI Pro.", stripe: "La página de pago no se abrió. Inténtalo de nuevo.", no_credit: "Sin créditos.", busy: "—", empty: "Ahora no hay ofertas nuevas que encajen con tu perfil.", full: "Las revisiones humanas de este mes están completas. Prueba un paquete o el mes que viene.", used: "Ya hecho.", invalid: "Revisa los campos.", signed_out: "Vuelve a entrar." },
   review: {
     title: "Revisión humana",

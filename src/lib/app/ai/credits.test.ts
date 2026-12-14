@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  chargeCredits, creditCost, creditPlanOf, creditsAllowance, creditWindow, inWindow, lisbonMidnight, lisbonMonth, PLAN_CREDITS, rowCredits, SPEND_KIND,
+  addMonths, billingMonth, chargeCredits, creditCost, creditPlanOf, creditsAllowance, creditWindow, inWindow, lisbonMidnight, lisbonMonth, PLAN_CREDITS, rowCredits, SPEND_KIND,
 } from "./credits";
 
 const base = { spent: 0, extraGranted: 0, extraSpentBefore: 0, extraSpentInWindow: 0 };
@@ -105,5 +105,28 @@ describe("AI credits · periods (Lisbon)", () => {
     const f = creditWindow("free", new Date());
     expect(f).toEqual({ period: "free", from: null, to: null, resetsOn: null });
     expect(inWindow(f, new Date("2020-01-01T00:00:00Z"))).toBe(true);
+  });
+});
+
+describe("billing-date month (Pedro 2026-12-14)", () => {
+  it("steps monthly from the billing anchor, clamping short months", () => {
+    const a = new Date("2026-01-31T10:00:00Z");
+    expect(addMonths(a, 1).toISOString()).toBe("2026-02-28T10:00:00.000Z");
+    expect(addMonths(a, 2).toISOString()).toBe("2026-03-31T10:00:00.000Z");
+    const b = billingMonth(new Date("2026-11-17T09:00:00Z"), new Date("2026-12-14T12:00:00Z"));
+    expect(b.start.toISOString()).toBe("2026-11-17T09:00:00.000Z");
+    expect(b.next.toISOString()).toBe("2026-12-17T09:00:00.000Z");
+    const q = billingMonth(new Date("2026-10-05T00:00:00Z"), new Date("2026-12-06T00:00:00Z"));
+    expect(q.start.toISOString()).toBe("2026-12-05T00:00:00.000Z");
+  });
+  it("Pro window uses the anchor and resets on the billing day", () => {
+    const w = creditWindow("pro", new Date("2026-12-14T12:00:00Z"), null, new Date("2026-11-17T09:00:00Z"));
+    expect(w.from?.toISOString()).toBe("2026-11-17T09:00:00.000Z");
+    expect(w.resetsOn).toBe("2026-12-17");
+  });
+  it("a pass leftover adds on top of the 40", () => {
+    const a = creditsAllowance({ plan: "pro", spent: 3, extraGranted: 0, extraSpentBefore: 0, extraSpentInWindow: 0, bonus: 7 });
+    expect(a.limit).toBe(47);
+    expect(a.left).toBe(44);
   });
 });

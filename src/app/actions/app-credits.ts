@@ -10,7 +10,7 @@ export type AiCredits = {
   left: number;
   /** Plan allowance of the period (free 3 once, pass 10, Pro 40 a month). */
   limit: number;
-  /** "free": one-time; "pass": the 7-day pass window; "month": the Lisbon calendar month. */
+  /** "free": one-time; "pass": the 7-day pass window; "month": monthly from the billing date (calendar month without a subscription). */
   period: CreditPeriod;
   /** "YYYY-MM-DD" (Lisbon): month → when the 40 come back; pass → the day the pass ends; free → null. */
   resetsOn: string | null;

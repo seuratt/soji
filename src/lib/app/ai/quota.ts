@@ -4,7 +4,7 @@ import { JOB_PREP_COUNTED } from "@/lib/app/job-prep/core";
 import { COUNTED as CV_AI_COUNTED } from "@/lib/app/cv-ai/core";
 import { getAppSettings } from "@/lib/app/settings";
 import {
-  CREDIT_COSTS_FOR_UI, CREDIT_KINDS, creditCost, creditPlanOf, creditsAllowance, creditWindow, inWindow, rowCredits,
+  CREDIT_COSTS_FOR_UI, CREDIT_KINDS, PLAN_CREDITS, creditCost, creditPlanOf, creditsAllowance, creditWindow, inWindow, rowCredits,
   type CreditAllowance, type CreditCosts, type CreditPeriod, type CreditPlan,
 } from "@/lib/app/ai/credits";
 
@@ -17,7 +17,7 @@ import {
  * Before 2026-12-13 this was APP-559's weekly pool of uses (`aiPoolCounts`, kept below for older callers and diagnostics).
  */
 type PoolDb = Pick<Prisma.TransactionClient, "jobPrep" | "aiCvRequest" | "proCredit">;
-type CreditDb = PoolDb & Pick<Prisma.TransactionClient, "proGrant">;
+type CreditDb = PoolDb & Pick<Prisma.TransactionClient, "proGrant" | "billingState">;
 
 export type CreditEnt = { paid: boolean; trialLimited: boolean; freePrep?: boolean; readOnly?: boolean; granted?: boolean };
 
@@ -36,16 +36,43 @@ async function activePass(accountId: string, now: Date, db: CreditDb) {
   });
 }
 
+const LIVE_SUB = ["active", "trialing", "past_due"];
+
+/** The Stripe subscription that is live now (support projection), with the start of its current period. */
+async function liveSubscription(accountId: string, db: CreditDb) {
+  const s = await db.billingState.findUnique({ where: { accountId }, select: { status: true, periodStart: true } });
+  return s && s.status && LIVE_SUB.includes(s.status) ? s : null;
+}
+
+/** Pass credits not used before Pro started (items made from the pass start until `proFrom`). */
+async function passLeftover(accountId: string, pass: { startsAt: Date; endsAt: Date }, proFrom: Date, db: CreditDb): Promise<number> {
+  const until = new Date(Math.min(pass.endsAt.getTime(), Math.max(pass.startsAt.getTime(), proFrom.getTime())));
+  if (until.getTime() <= pass.startsAt.getTime()) return PLAN_CREDITS.pass;
+  const createdAt = { gte: pass.startsAt, lt: until };
+  const [preps, cvs] = await Promise.all([
+    db.jobPrep.findMany({ where: { accountId, status: { in: JOB_PREP_COUNTED }, freeRegen: false, createdAt }, select: { kind: true } }),
+    db.aiCvRequest.findMany({ where: { accountId, status: { in: CV_AI_COUNTED }, createdAt }, select: { kind: true } }),
+  ]);
+  return Math.max(0, PLAN_CREDITS.pass - [...preps, ...cvs].reduce((s, r) => s + creditCost(r.kind), 0));
+}
+
 /**
  * Credits of `accountId` now: plan allowance of the period, extras, and what is left. Call it inside the request transaction
  * (with the account row locked) to enforce, or outside to show. `rewardOn` defaults to the `gamification_chest_reward` switch.
  */
 export async function aiCreditState(accountId: string, ent: CreditEnt, now: Date, db: CreditDb = appDb(), opts: { rewardOn?: boolean } = {}): Promise<AiCreditState> {
-  // A pass only matters for offered access (a Stripe subscription wins). `granted` unknown (older callers): look it up anyway.
-  const pass = ent.paid && !ent.trialLimited && !ent.freePrep && ent.granted !== false ? await activePass(accountId, now, db) : null;
+  // Pro counts 40 a month from the billing date (Pedro, 2026-12-14): a live Stripe subscription wins over a pass, and the pass's
+  // leftover stays on top until the pass ends. Offered access without a subscription: pass if one runs, else calendar month.
+  const eligible = ent.paid && !ent.trialLimited && !ent.freePrep;
+  const [passRow, sub] = eligible
+    ? await Promise.all([activePass(accountId, now, db), liveSubscription(accountId, db)])
+    : [null, null];
+  const subscribed = !!sub?.periodStart && ent.granted !== true;
+  const pass = subscribed ? null : passRow;
   const plan = creditPlanOf(ent, !!pass);
-  const w = creditWindow(plan, now, pass);
+  const w = creditWindow(plan, now, pass, subscribed ? sub!.periodStart : null);
   const created = w.from || w.to ? { createdAt: { ...(w.from ? { gte: w.from } : {}), ...(w.to ? { lt: w.to } : {}) } } : {};
+  const bonus = subscribed && passRow && w.from ? await passLeftover(accountId, passRow, w.from, db) : 0;
   const rewardOn = opts.rewardOn ?? (await getAppSettings()).gamificationChestReward;
 
   const [preps, cvs, rows] = await Promise.all([
@@ -78,7 +105,7 @@ export async function aiCreditState(accountId: string, ent: CreditEnt, now: Date
     if (inWindow(w, at)) extraSpentInWindow += c;
     else extraSpentBefore += c;
   }
-  const a = creditsAllowance({ plan, spent, extraGranted, extraSpentBefore, extraSpentInWindow });
+  const a = creditsAllowance({ plan, spent, extraGranted, extraSpentBefore, extraSpentInWindow, bonus });
   return { ...a, plan, period: w.period, resetsOn: w.resetsOn };
 }
 

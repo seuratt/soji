@@ -16,6 +16,7 @@ import { billingReady } from "@/lib/app/stripe-app";
 import { planPriceText, priceForAccount } from "@/lib/pro/account-price";
 import { formatMoney } from "@/lib/app/money";
 import { PLUS_COPY } from "@/lib/app/copy-plus";
+import { getAiCredits } from "@/app/actions/app-credits";
 import { FOUNDER_COPY } from "@/lib/app/copy-founder";
 import { founderState, loadExtras } from "@/lib/app/billing-load";
 
@@ -132,6 +133,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
     ? { title: v.inviteDays.title.replace("{days}", String(inviteDays)), body: v.inviteDays.body.replace("{days}", String(inviteDays)).replace("{date}", dateTz(account.currentPeriodEnd)) }
     : null;
   const pc = PLUS_COPY[l];
+  const aiLeft = extras ? ((await getAiCredits())?.left ?? 0) : 0;
   // Onda B: the 4 plans with the old price struck through (Pedro 2026-12-13), the refund guarantee and the pass state.
   const ondaB = group.ondaB && !ent.paused ? await ondaBBilling({ l, intl, anchor: settings.ondaBAnchor, ready: billing.ready && !group.closing, prices: billing.prices, canBuy: !(ent.paid && !ent.granted && ent.plan !== "TRIAL"), account, dateTz, now }) : null;
   return (
@@ -168,7 +170,13 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
               plusPrice: extras.plusPrice,
               isPlus: extras.isPlus,
               packs: extras.packs.map((p) => ({ id: p.id, name: pc.pack[p.id as PackId].name, body: pc.pack[p.id as PackId].body, price: p.price, unit: group.ondaB ? packUnitText(p.id, extras.cents, l, intl) : null })),
-              credits: (Object.entries(extras.credits) as [CreditKind, number][]).filter(([, n]) => n > 0).map(([k, n]) => ({ label: pc.credit[k], n })),
+              // Pedro 14/12: AI packs show as ONE credits number (the same as the ✦ counter); other credits keep their own rows.
+              credits: [
+                ...(aiLeft > 0 ? [{ label: pc.aiCredits, n: aiLeft }] : []),
+                ...(Object.entries(extras.credits) as [CreditKind, number][])
+                  .filter(([k, n]) => n > 0 && k !== "JOB_PREP" && k !== "CV_REVIEW")
+                  .map(([k, n]) => ({ label: pc.credit[k], n })),
+              ],
             }
           : null
       }

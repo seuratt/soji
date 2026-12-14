@@ -30,7 +30,7 @@ import {
 import { parseCompare, toggleCompare, writeCompare } from "@/lib/app/jobs-compare";
 import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { JobsList, type JobsEmptyKind } from "./jobs-list";
-import { JobsToolbar, type JobsAlerts, type JobsKind, type JobsQuickFilters } from "./jobs-toolbar";
+import { barKind, JobsToolbar, type JobsAlerts, type JobsKind, type JobsQuickFilters } from "./jobs-toolbar";
 import { CompareBar, CompareDialog } from "./compare";
 import { JobsFilters } from "./jobs-filters";
 import { Segmented } from "@/components/app/v2/ui/segmented";
@@ -209,7 +209,7 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = fal
   const filterCount = jobsFilterCount(query, ctx) + panelCount;
   // "Filtros · N" counts only what lives behind the button: the quick filters in the bar (País, Novas, IA, Remotas) show
   // their own pressed state.
-  const hiddenCount = jobFiltersCount({ ...filters, countries: [], city: null }) + (query.can ? 1 : 0) + (query.origin ? 1 : 0);
+  const hiddenCount = jobFiltersCount({ ...filters, countries: [], city: null }) + (query.can ? 1 : 0) + (query.origin ? 1 : 0) + (barKind(query.view) ? 1 : 0);
   // APP-549 · counts per origin for the Filtros menu (QA I3): what each origin would show with the current view, filters
   // and search. Pelo mundo in Todas (without "Só as que posso") counts in the database with the same search and "Novas",
   // since "Ver mais" reaches all of them; elsewhere it counts the loaded rows like the other origins.
@@ -595,7 +595,13 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, teaser = fal
         countryName={countryName}
         top={
           <>
-            <FilterSection title={v.show} active={query.can ? 1 : 0}>
+            <FilterSection title={v.show} active={(query.can ? 1 : 0) + (barKind(query.view) ? 1 : 0)}>
+              {/* Pedro 2026-12-14: Vagas IA and Remotas live here (one at a time, each its own list underneath). */}
+              {/* Origem already lists "Vagas IA" when it shows; no second checkbox with the same name. */}
+              {(!showOrigins || barKind(query.view) === "ai") && (
+                <FilterOption label={t.views.ai} checked={barKind(query.view) === "ai"} onCheckedChange={(on) => onKind(on ? "ai" : null)} />
+              )}
+              <FilterOption label={t.views.remote} checked={barKind(query.view) === "remote"} onCheckedChange={(on) => onKind(on ? "remote" : null)} />
               {scored ? (
                 <FilterOption label={t.can} checked={query.can} onCheckedChange={(on) => onFilters({ can: on })} />
               ) : (

@@ -69,13 +69,12 @@ function Toggle({ on, onChange, children }: { on: boolean; onChange: (on: boolea
 
 /**
  * Vagas bar (APP-516; distill 2026-12-13, Pedro): what I see (3 views: Para ti · Todas · Guardadas) is separate from how
- * I narrow it. First line: view · search · Filtros. Second line, the quick filters: País, Novas esta semana, Vagas IA,
- * Remotas; everything else stays behind Filtros (the panel). Narrow (< 560 px of App width): the view takes the whole
+ * I narrow it. First line: view · search · Filtros. Second line, the quick filters: País, Novas esta semana (Pedro
+ * 2026-12-14: Vagas IA and Remotas moved into Filtros → Mostrar, 7 actions); everything else stays behind Filtros (the panel). Narrow (< 560 px of App width): the view takes the whole
  * first line; the quick filters wrap.
  */
 export function JobsToolbar({ c, views, query, search, onSearch, onView, filterCount, onOpenFilters, quick }: JobsToolbarProps) {
   const t = c.v2.bar;
-  const kind = barKind(query.view);
   const ct = quick.country;
   const countryText = ct.multi > 1 ? `${ct.label} · ${ct.multi}` : ct.value ? (ct.options.find((o) => o.value === ct.value)?.label ?? ct.value) : ct.label;
   return (
@@ -151,12 +150,6 @@ export function JobsToolbar({ c, views, query, search, onSearch, onView, filterC
         </Menu>
         <Toggle on={query.fresh} onChange={quick.onFresh}>
           {t.fresh}
-        </Toggle>
-        <Toggle on={kind === "ai"} onChange={(on) => quick.onKind(on ? "ai" : null)}>
-          {t.views.ai}
-        </Toggle>
-        <Toggle on={kind === "remote"} onChange={(on) => quick.onKind(on ? "remote" : null)}>
-          {t.views.remote}
         </Toggle>
       </div>
     </div>

@@ -49,11 +49,11 @@ import { CV_V2_COPY } from "@/lib/app/copy-cv-v2";
 import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
 import { MatchLevel } from "@/components/app/v2/ui/match-level";
 import { ApplyDoneDialog } from "./apply-done";
-import { PRO_CARD_COPY } from "@/lib/app/copy-apply-done";
+import { PRO_CARD_COPY, PRO_CARD_PLAIN } from "@/lib/app/copy-apply-done";
 import { Panel } from "@/components/app/v2/ui/panel";
 import { COUNTER_WARN_LEFT } from "@/lib/pro/onda-b";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
-import { appLocale, appPath } from "@/lib/app/copy";
+import { appLocale, appPath, type AppLocale } from "@/lib/app/copy";
 import { answerApplied, undoApplyAnswer } from "@/app/actions/app-apply";
 import { celebrate } from "@/components/app/v2/celebrate/celebrations";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
@@ -685,22 +685,11 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
                 </p>
               )}
               {/* Pedro 13/12: the sale comes right after the free analysis — the tailored version, blurred. */}
-              <div className="v2-procard" data-testid="panel-procard">
-                <div className="v2-grain" aria-hidden />
-                <p className="v2-label">{PRO_CARD_COPY[l].title}</p>
-                <div className="v2-procard-doc" role="img" aria-label={PRO_CARD_COPY[l].docLabel}>
-                  {[92, 70, 84, 55, 78].map((w) => (
-                    <span key={w} style={{ width: `${w}%` }} />
-                  ))}
-                </div>
-                <p className="v2-meta">{PRO_CARD_COPY[l].body}</p>
-                <Button size="sm" className="self-start" asChild>
-                  <Link href={billingHref}>
-                    <Sparkles aria-hidden /> {PRO_CARD_COPY[l].cta}
-                  </Link>
-                </Button>
-              </div>
+              <ProCard l={l} href={billingHref} />
             </section>
+          ) : !paid ? (
+            // Pedro 14/12: the blurred tailored CV shows on every job, also without a free match level (plain copy).
+            <ProCard l={l} href={billingHref} plain />
           ) : null /* Test 13/12: the free "Podes candidatar-te? · Porque te serve" padlock row is gone (read as a locked job). */}
 
           {(paid ? [...(job.fitText ?? []), ...shownHints] : shownHints).length > 0 && (
@@ -1239,5 +1228,28 @@ function VisaSection({ visa, locale, names }: { visa: NonNullable<SojiJob["visa"
       {/* L6 / QA M3: "sponsored in the past is no guarantee" only when a register says so; with the ad as source, confirm. */}
       {visa.state === "sponsors" && <p className="v2-caption">{regs.length && ad?.says !== "yes" ? v.visaNoPromise : v.visaConfirm}</p>}
     </section>
+  );
+}
+
+/** The tailored CV, blurred, and the way to Pro (Pedro 13/12 and 14/12). `plain`: no match level, so no "3 gaps" claim. */
+function ProCard({ l, href, plain = false }: { l: AppLocale; href: string; plain?: boolean }) {
+  const k = PRO_CARD_COPY[l];
+  const p = plain ? PRO_CARD_PLAIN[l] : k;
+  return (
+    <div className="v2-procard" data-testid="panel-procard">
+      <div className="v2-grain" aria-hidden />
+      <p className="v2-label">{p.title}</p>
+      <div className="v2-procard-doc" role="img" aria-label={k.docLabel}>
+        {[92, 70, 84, 55, 78].map((w) => (
+          <span key={w} style={{ width: `${w}%` }} />
+        ))}
+      </div>
+      <p className="v2-meta">{p.body}</p>
+      <Button size="sm" className="self-start" asChild>
+        <Link href={href}>
+          <Sparkles aria-hidden /> {k.cta}
+        </Link>
+      </Button>
+    </div>
   );
 }

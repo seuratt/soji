@@ -130,6 +130,13 @@ export const APPLY_DONE_COPY: Record<AppLocale, C> = {
 };
 
 /** Pro card after the free analysis (Pedro 2026-12-13): the tailored version, blurred, and what Pro does with it. */
+/** Jobs without a free match level (Pedro 2026-12-14: the card shows on every job): no "3 gaps" claim. */
+export const PRO_CARD_PLAIN: Record<AppLocale, { title: string; body: string }> = {
+  en: { title: "See your CV tailored to this role", body: "Pro reads this ad, rewrites your CV for it and writes the message. You review it before sending." },
+  pt: { title: "Vê o teu CV adaptado a esta vaga", body: "O Pro lê este anúncio, reescreve o teu CV para ele e escreve a mensagem. Revês tudo antes de enviar." },
+  es: { title: "Mira tu CV adaptado a esta oferta", body: "Pro lee este anuncio, reescribe tu CV para él y redacta el mensaje. Lo revisas antes de enviar." },
+};
+
 export const PRO_CARD_COPY: Record<AppLocale, { title: string; body: string; cta: string; docLabel: string }> = {
   en: { title: "Your CV, tailored to this role", body: "Pro rewrites your CV for this ad, fixes the 3 gaps and writes the message. You review it before sending.", cta: "Tailor with Pro", docLabel: "Preview of the tailored CV, available with Pro" },
   pt: { title: "O teu CV, adaptado a esta vaga", body: "O Pro reescreve o teu CV para este anúncio, corrige as 3 lacunas e escreve a mensagem. Revês tudo antes de enviar.", cta: "Adaptar com o Pro", docLabel: "Pré-visualização do CV adaptado, disponível com o Pro" },

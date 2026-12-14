@@ -8,8 +8,10 @@ import { lisbonDay } from "@/lib/app/weekly/core";
  *   counted), and a free regeneration (JobPrep.freeRegen) costs 0.
  * - Plan allowance (`PLAN_CREDITS`): free plan (Onda B `freePrep`) and the old free week (`trialLimited`) 3 credits ONE-TIME
  *   (period "free": every counted item ever made counts); the 7-day pass 10 credits for the pass window (period "pass", one
- *   allowance per pass grant); Pro (paid or offered) 40 a CALENDAR MONTH in Lisbon time (period "month"). The billing period is not
- *   used: only BillingState (a support projection) holds it and quarter/year plans would need splitting anyway.
+ *   allowance per pass grant); Pro (paid or offered) 40 a month counted from the BILLING DATE (Pedro, 2026-12-14): monthly steps
+ *   from the subscription's current period start (BillingState.periodStart; quarter/year plans step monthly inside their period);
+ *   without a subscription (offered Pro) the calendar month in Lisbon time. A pass still running when Pro starts keeps its leftover
+ *   credits on top of the 40 until the pass ends (`bonus`).
  * - Extra credits (packs and rewards), used only after the plan allowance: a JOB_PREP pack unit = 3 credits, a CV_REVIEW pack unit
  *   = 2 credits (same prices, no new Stripe prices); a gamification JOB_PREP reward unit = 3 (only while the reward switch is on and
  *   not in the free week). A future AI_CREDIT grant counts 1 per unit.
@@ -74,8 +76,33 @@ export type CreditWindow = {
   resetsOn: string | null;
 };
 
-/** The window whose counted items use the plan allowance. */
-export function creditWindow(plan: CreditPlan, now: Date, pass: { startsAt: Date; endsAt: Date } | null = null): CreditWindow {
+/** `anchor` moved by `k` months, keeping its time of day; the day is clamped to the month's length (31 Jan + 1 = 28/29 Feb). */
+export function addMonths(anchor: Date, k: number): Date {
+  const y = anchor.getUTCFullYear();
+  const m = anchor.getUTCMonth() + k;
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(anchor.getUTCDate(), last), anchor.getUTCHours(), anchor.getUTCMinutes(), anchor.getUTCSeconds(), anchor.getUTCMilliseconds()));
+}
+
+/** The monthly step of a billing anchor that holds `now`: [start, next). */
+export function billingMonth(anchor: Date, now: Date): { start: Date; next: Date } {
+  let k = (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 + (now.getUTCMonth() - anchor.getUTCMonth());
+  while (k > 0 && addMonths(anchor, k).getTime() > now.getTime()) k--;
+  if (k < 0) k = 0;
+  return { start: addMonths(anchor, k), next: addMonths(anchor, k + 1) };
+}
+
+/** The window whose counted items use the plan allowance. `billingAnchor`: start of the subscription's current period (Pro only). */
+export function creditWindow(
+  plan: CreditPlan,
+  now: Date,
+  pass: { startsAt: Date; endsAt: Date } | null = null,
+  billingAnchor: Date | null = null,
+): CreditWindow {
+  if (plan === "pro" && billingAnchor) {
+    const b = billingMonth(billingAnchor, now);
+    return { period: "month", from: b.start, to: null, resetsOn: lisbonDay(b.next) };
+  }
   if (plan === "pro") {
     const m = lisbonMonth(now);
     return { period: "month", from: lisbonMidnight(m.start), to: null, resetsOn: m.next };
@@ -99,6 +126,8 @@ export type CreditInputs = {
   extraSpentInWindow: number;
   /** Whether extras may be used at all (false: no AI on this plan). */
   extrasUsable?: boolean;
+  /** Plan credits added on top of the allowance (a pass's leftover while it still runs under Pro). */
+  bonus?: number;
 };
 
 export type CreditAllowance = {
@@ -116,7 +145,7 @@ export type CreditAllowance = {
 
 /** The allowance: plan credits first, then extras. Never negative. */
 export function creditsAllowance(i: CreditInputs): CreditAllowance {
-  const limit = i.plan === "none" ? 0 : PLAN_CREDITS[i.plan];
+  const limit = i.plan === "none" ? 0 : PLAN_CREDITS[i.plan] + Math.max(0, i.bonus ?? 0);
   const spent = Math.max(0, i.spent);
   const over = Math.max(0, spent - limit);
   const covered = Math.min(Math.max(0, i.extraSpentInWindow), over);

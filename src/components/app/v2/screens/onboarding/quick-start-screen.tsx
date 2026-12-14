@@ -1,6 +1,7 @@
 "use client";
 
 import { MatchRingLocked } from "@/components/app/v2/ui/match-ring";
+import { LockedStrong } from "@/components/app/v2/screens/jobs/locked-strong";
 import * as React from "react";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 import { Check, Sparkles } from "lucide-react";
@@ -516,6 +517,7 @@ export function QuickStartScreen({
                           }
                         />
                       ))}
+                      {!match.paid && match.lockedStrong > 0 ? <LockedStrong count={match.lockedStrong} href={billingHref} copy={t.panel} rows={1} /> : null}
                     </List>
                   </>
                 ) : null}

@@ -35,7 +35,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
     side: {
       freeTitle: "7 days of Pro for free",
       freeLink: "See what you get →",
-      quotaWeek: "AI preparations this week",
+      quotaWeek: "AI credits",
       quotaTrial: "AI preparations in your trial",
       quotaValue: "{left} of {limit} left",
       readOnlyTitle: "Your data is kept",
@@ -64,7 +64,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
     side: {
       freeTitle: "7 dias de Pro grátis",
       freeLink: "Ver o que ganhas →",
-      quotaWeek: "Preparações IA esta semana",
+      quotaWeek: "Créditos IA",
       quotaTrial: "Preparações IA do teste",
       quotaValue: "{left} de {limit} disponíveis",
       readOnlyTitle: "Os teus dados estão guardados",
@@ -93,7 +93,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
     side: {
       freeTitle: "7 días de Pro gratis",
       freeLink: "Ver qué ganas →",
-      quotaWeek: "Preparaciones IA esta semana",
+      quotaWeek: "Créditos IA",
       quotaTrial: "Preparaciones IA de la prueba",
       quotaValue: "{left} de {limit} disponibles",
       readOnlyTitle: "Tus datos están guardados",

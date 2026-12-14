@@ -8,7 +8,7 @@ import { profileToPrefs } from "@/lib/app/match-adapter";
 import { allJobsForAccount } from "@/lib/app/jobs-feed";
 import { forYouCandidates } from "@/lib/app/for-you-pick";
 import { fitPercent } from "@/lib/app/fit-band";
-import { matchLevel, type MatchLevel } from "@/lib/app/onda-a";
+import { lockedStrongSlugs, matchLevel, type MatchLevel } from "@/lib/app/onda-a";
 import { ondaAFor } from "@/lib/app/onda-a-server";
 import { saveProfileSection } from "@/app/actions/app-profile";
 import { saveWizardAnswers } from "@/app/actions/app-onboarding";
@@ -56,6 +56,8 @@ export type QuickMatch = {
   count: number;
   jobs: QuickJob[];
   paid: boolean;
+  /** Free plan: strong fits left out of `jobs` (Pedro 14/12); 0 on Pro. */
+  lockedStrong: number;
   /** Current alert frequency; `daily` = the plan may pick daily (Pro). */
   alerts: { frequency: "DAILY" | "WEEKLY" | "OFF" | null; daily: boolean };
 };
@@ -72,11 +74,13 @@ export async function quickMatch(locale: string): Promise<QuickMatch | null> {
   const paid = ent.can("weeklyMatch", "view");
   const rows = await allJobsForAccount(account.id, appLocale(locale), { scored: true, early: paid, world: true });
   const fits = forYouCandidates(rows);
-  const jobs = fits.slice(0, 10).map((j) => ({ slug: j.slug, title: j.title, company: j.company, level: matchLevel(j.score) ?? "weak", score: paid ? fitPercent(j, true) : null }));
+  // Pedro 14/12: the free plan sees its best STRONG_FREE strong fits here too; the rest are only counted.
+  const hidden = paid ? new Set<string>() : lockedStrongSlugs(fits);
+  const jobs = fits.filter((j) => !hidden.has(j.slug)).slice(0, 10).map((j) => ({ slug: j.slug, title: j.title, company: j.company, level: matchLevel(j.score) ?? "weak", score: paid ? fitPercent(j, true) : null }));
   const pref = await appDb().jobAlertPref.findUnique({ where: { accountId: account.id }, select: { frequency: true } });
   const f = pref?.frequency;
   const frequency = f === "OFF" ? "OFF" : f === "WEEKLY" ? "WEEKLY" : f ? (ent.can("alerts", "edit") ? "DAILY" : "WEEKLY") : null;
-  return { count: fits.length, jobs, paid, alerts: { frequency, daily: ent.can("alerts", "edit") } };
+  return { count: fits.length, jobs, paid, lockedStrong: hidden.size, alerts: { frequency, daily: ent.can("alerts", "edit") } };
 }
 
 /** End of the 3 steps: the wizard counts as finished (Hoje's setup card leaves; "Melhora o teu match" takes its place). */

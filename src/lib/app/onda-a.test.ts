@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeAlertAllowed, improveList, matchLevel, ondaAOn, ondaQueryFromPath, quickStart, teaserForYou, teaserRows, teaserSplit } from "./onda-a";
+import { freeAlertAllowed, improveList, matchLevel, ondaAOn, ondaQueryFromPath, quickStart, teaserForYou, teaserRows, teaserSplit, lockedStrongSlugs } from "./onda-a";
 import { applyJobsQuery, hasForYou, jobsViews, parseJobsQuery } from "./jobs-query";
 import { ONDA_A_COPY } from "./copy-onda-a";
 
@@ -133,5 +133,13 @@ describe("strong-match cut (Pedro 14/12)", () => {
   });
   it("3 strong fits: nothing locked", () => {
     expect(teaserSplit([row("a", 95), row("b", 93), row("c", 90)]).lockedStrong).toBe(0);
+  });
+});
+
+describe("lockedStrongSlugs (step 3, Hoje, Para ti)", () => {
+  it("hides strong fits past the best 2 only from 4 strong on", () => {
+    const r = (slug: string, score: number) => ({ slug, score });
+    expect([...lockedStrongSlugs([r("a", 95), r("b", 93), r("c", 90), r("d", 88), r("e", 60)])]).toEqual(["c", "d"]);
+    expect(lockedStrongSlugs([r("a", 95), r("b", 93), r("c", 90)]).size).toBe(0);
   });
 });

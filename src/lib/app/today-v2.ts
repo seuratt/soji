@@ -7,7 +7,7 @@ import { loadWorks } from "@/lib/app/work-load";
 import { allJobsForAccount, jobsForAccount, type SojiJob } from "@/lib/app/jobs-feed";
 import { forYouCandidates, pickForYou } from "@/lib/app/for-you-pick";
 import { fitPercent } from "@/lib/app/fit-band";
-import { matchLevel, STRONG_FREE, STRONG_LOCK_MIN } from "@/lib/app/onda-a";
+import { lockedStrongSlugs, matchLevel } from "@/lib/app/onda-a";
 import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
 import { ONDA_C_COPY } from "@/lib/app/copy-onda-c";
 import { todayThree } from "@/lib/app/onda-c";
@@ -355,8 +355,7 @@ async function loadTodayThree(account: Account, ent: Ent, l: AppLocale, now: Dat
   const ranked = forYouCandidates(rows);
   // Pedro 14/12: on the free plan, with STRONG_LOCK_MIN strong fits or more, only the best STRONG_FREE are shown; the rest
   // are only counted (nothing about them leaves the server).
-  const strong = paid ? [] : ranked.filter((j) => matchLevel(j.score) === "strong");
-  const hidden = new Set(strong.length >= STRONG_LOCK_MIN ? strong.slice(STRONG_FREE).map((j) => j.slug) : []);
+  const hidden = paid ? new Set<string>() : lockedStrongSlugs(ranked);
   const fits = ranked.filter((j) => !hidden.has(j.slug));
   if (!fits.length) return null;
   const c = ONDA_C_COPY[l].today;

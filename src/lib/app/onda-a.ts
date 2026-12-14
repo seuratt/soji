@@ -84,6 +84,12 @@ export function teaserRows<T extends ScoredRow>(rows: T[]): T[] {
 export const STRONG_LOCK_MIN = 4;
 export const STRONG_FREE = 2;
 
+/** The slugs the free plan does not see: strong fits past the best STRONG_FREE, once there are STRONG_LOCK_MIN or more. */
+export function lockedStrongSlugs(ranked: { slug: string; score: number | null }[]): Set<string> {
+  const strong = ranked.filter((j) => matchLevel(j.score) === "strong");
+  return new Set(strong.length >= STRONG_LOCK_MIN ? strong.slice(STRONG_FREE).map((j) => j.slug) : []);
+}
+
 /**
  * `teaserRows` plus the strong-match cut (Pedro 2026-12-14): when the person has STRONG_LOCK_MIN strong fits or more, only
  * the best STRONG_FREE keep their place in "Para ti"; the others leave the free payload as plain unscored rows (still in
@@ -91,8 +97,7 @@ export const STRONG_FREE = 2;
  */
 export function teaserSplit<T extends ScoredRow>(rows: T[]): { rows: T[]; lockedStrong: number } {
   const ranked = forYouCandidates(rows);
-  const strong = ranked.filter((j) => matchLevel(j.score) === "strong");
-  const hidden = new Set(strong.length >= STRONG_LOCK_MIN ? strong.slice(STRONG_FREE).map((j) => j.slug) : []);
+  const hidden = lockedStrongSlugs(ranked);
   const order = new Map(ranked.filter((j) => !hidden.has(j.slug)).map((j, i) => [j.slug, i]));
   const out = rows.map((j) => {
     const rank = order.get(j.slug);

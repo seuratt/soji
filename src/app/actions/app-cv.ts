@@ -5,7 +5,7 @@ import { gameCvEdit } from "@/lib/app/gamification/service";
 import { appDb } from "@/lib/app/db";
 import { revalidatePath } from "next/cache";
 import { requireFeature, currentAccess, AppAccessError } from "@/lib/app/entitlements-server";
-import { cvDocSchema, sameFacts } from "@/lib/app/cv-doc";
+import { cvDocSchema } from "@/lib/app/cv-doc";
 import { CV_DOC_LIMITS } from "@/lib/cv/cv-limits";
 import { buildBaseDoc } from "@/lib/app/base-cv";
 import { appLocale } from "@/lib/app/copy";
@@ -14,7 +14,8 @@ import { scoreDoc, type DocScore } from "@/lib/app/cv-score";
 import { loadScoreCtx, scoreFields } from "@/lib/app/cv-score-ctx";
 import { isCvTemplate } from "@/lib/cv/pdf";
 import { isCvDocLocale, normalizeOrder } from "@/lib/cv/cv-options";
-import type { CvDoc } from "@/lib/cv/render";
+import { cleanContact, versionContact, type Contact, type CvDoc } from "@/lib/cv/render";
+import { sectionOfRule, type StudioSection } from "@/lib/app/cv-studio";
 import { nextCopyLabel } from "@/lib/app/cv-rows";
 
 /** CV versions (APP-063). Writing needs `cvVersions:edit` (paid plans); every action checks the row belongs to the account. */
@@ -70,12 +71,14 @@ export async function duplicateVersion(id: string): Promise<CvResult> {
  * Saves edits to a version. The document is validated against the CV schema (same limits as the CV Review); the score is
  * recalculated whenever the text changes. The model (template) must be one of the five the builder knows.
  */
-export async function updateVersion(id: string, input: { label?: string; doc?: CvDoc; template?: string; sectionOrder?: string[] }): Promise<CvResult> {
+export async function updateVersion(id: string, input: { label?: string; doc?: CvDoc; template?: string; sectionOrder?: string[]; contact?: Contact | null }): Promise<CvResult> {
   const account = await guard();
   if (typeof account === "string") return { ok: false, error: account };
   const v = await appDb().cvVersion.findFirst({ where: { id, accountId: account.id } });
   if (!v) return { ok: false, error: "not_found" };
-  const data: { label?: string; doc?: object; template?: string; sectionOrder?: string[]; score?: number | null; scoreAt?: Date | null } = {};
+  const data: { label?: string; doc?: object; template?: string; sectionOrder?: string[]; score?: number | null; scoreAt?: Date | null; contact?: object } = {};
+  // CV Studio: each CV keeps its own contact block (cleaned like the CV Review's; an empty block means "none").
+  if (input.contact !== undefined) data.contact = cleanContact(input.contact ?? {});
   if (input.sectionOrder !== undefined) data.sectionOrder = normalizeOrder(input.sectionOrder);
   if (input.label !== undefined) {
     const label = input.label.trim().slice(0, CV_DOC_LIMITS.label);
@@ -87,15 +90,12 @@ export async function updateVersion(id: string, input: { label?: string; doc?: C
     data.template = input.template;
   }
   if (input.doc !== undefined) {
+    // CV Studio (Pedro 14/12): the person edits everything in their own CV (employers, titles, dates, education…);
+    // the schema's limits still apply. The AI keeps using only what the CV says.
     const parsed = cvDocSchema.safeParse(input.doc);
     if (!parsed.success) return { ok: false, error: "invalid" };
-    // A stored document that no longer matches the schema can't be compared, so the facts rule can't be checked:
-    // refuse instead of skipping the check (APP-532 D QA M2). The person can make a new version from the profile.
-    const old = cvDocSchema.safeParse(v.doc);
-    if (!old.success) return { ok: false, error: "damaged" };
-    if (!sameFacts(old.data as CvDoc, parsed.data as CvDoc)) return { ok: false, error: "invalid" };
     data.doc = parsed.data;
-    Object.assign(data, await scoreFields(account, parsed.data as CvDoc, v.locale));
+    Object.assign(data, await scoreFields(account, parsed.data as CvDoc, v.locale, undefined, data.contact ? (data.contact as Contact) : versionContact(v.contact, account)));
   }
   await appDb().cvVersion.update({ where: { id }, data });
   // APP-554 M8: the CV mission counts only a saved edit that changes the content.
@@ -127,8 +127,28 @@ export async function analyzeVersion(id: string): Promise<({ ok: true } & DocSco
   const v = await appDb().cvVersion.findFirst({ where: { id, accountId: account.id } });
   const parsed = v ? cvDocSchema.safeParse(v.doc) : null;
   if (!v || !parsed?.success) return { ok: false, error: "not_found" };
-  const s = scoreDoc(parsed.data as CvDoc, { name: account.name || undefined, email: account.email }, v.locale, await loadScoreCtx(account.id), appLocale(account.locale));
+  const s = scoreDoc(parsed.data as CvDoc, versionContact(v.contact, account), v.locale, await loadScoreCtx(account.id), appLocale(account.locale));
   // Keep the stored score in step with what the person sees (versions made before scoring existed).
   if (v.score !== s.score && ent.can("cvVersions", "edit")) await appDb().cvVersion.update({ where: { id }, data: { score: s.score, scoreAt: s.score === null ? null : new Date() } });
   return { ok: true, ...s };
+}
+
+/** A checker finding for the CV Studio's Check tab, with the Write section where it is fixed. */
+export type StudioFinding = { id: string; severity: "critical" | "warning" | "info"; title: string; why: string; fix: string; section: StudioSection };
+export type StudioCheck = { score: number | null; insufficient: boolean; categories: { key: string; score: number; max: number }[]; findings: StudioFinding[] };
+
+/**
+ * CV Studio "Verificar": the CV Review rule engine on the UNSAVED draft (nothing is stored), every finding with the section
+ * where it is fixed. Same engine and texts as "Analisar esta versão"; the draft is validated against the CV schema first.
+ */
+export async function checkCvDraft(id: string, draft: { doc: CvDoc; contact: Contact }): Promise<({ ok: true } & StudioCheck) | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" }> {
+  const { account, ent } = await currentAccess();
+  if (!account) return { ok: false, error: "signed_out" };
+  if (!ent.can("cvVersions", "view")) return { ok: false, error: "forbidden" };
+  const v = await appDb().cvVersion.findFirst({ where: { id, accountId: account.id }, select: { locale: true } });
+  if (!v) return { ok: false, error: "not_found" };
+  const parsed = cvDocSchema.safeParse(draft?.doc);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const s = scoreDoc(parsed.data as CvDoc, cleanContact(draft.contact), v.locale, await loadScoreCtx(account.id), appLocale(account.locale), 40);
+  return { ok: true, ...s, findings: s.findings.map((f) => ({ ...f, section: sectionOfRule(f.id) })) };
 }

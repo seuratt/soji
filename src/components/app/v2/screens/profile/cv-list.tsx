@@ -19,15 +19,17 @@ import { Select } from "@/components/app/v2/ui/select";
 import { ProgressRing } from "@/components/app/v2/ui/progress-ring";
 import { Skeleton } from "@/components/app/v2/ui/skeleton";
 import { toast } from "@/components/app/v2/ui/toast";
-import { CvEditorV2 } from "./cv-editor/cv-editor";
+import { CvStudio } from "./cv-editor/cv-studio";
+import { studioCopy } from "@/lib/app/copy-cv-studio";
+import type { StudioState } from "@/lib/app/cv-studio";
 import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { useAppWidth } from "@/components/app/v2/hooks/use-app-width";
 import { fmtDate } from "@/lib/app/format";
 import { intlLocale } from "@/lib/app/money";
 import { CV_DOC_LOCALES, CV_TEMPLATES, type CvTemplate } from "@/lib/cv/cv-options";
-import { cvAiBlock, cvDisplayLabel, isAiSource, MAX_CV_VERSIONS, type AiState, type CvAiBlock, type CvEditorInput as EditorInput, type VersionRow } from "@/lib/app/cv-rows";
+import { cvAiBlock, cvDisplayLabel, isAiSource, MAX_CV_VERSIONS, type AiState, type CvAiBlock, type VersionRow } from "@/lib/app/cv-rows";
 import { CV_V2_COPY, removeConsequence } from "@/lib/app/copy-cv-v2";
-import { analyzeVersion, createVersionFromProfile, deleteVersion, duplicateVersion, updateVersion, type CvResult } from "@/app/actions/app-cv";
+import { analyzeVersion, checkCvDraft, createVersionFromProfile, deleteVersion, duplicateVersion, updateVersion, type CvResult } from "@/app/actions/app-cv";
 import { discardAiVersion, requestCvAi, type CvAiActionError } from "@/app/actions/app-cv-ai";
 import type { CV_COPY } from "@/lib/app/copy-cv";
 import type { DocScore } from "@/lib/app/cv-score";
@@ -132,8 +134,8 @@ export function CvList(props: CvListProps) {
   // changes are kept per version (same approach as the Perfil editor, APP-529) and come back when it reopens.
   const editor = useUrlLayer("cv", { shallow: true });
   const editing = editor.value ? (p.rows.find((r) => r.id === editor.value) ?? null) : null;
-  const [drafts, setDrafts] = React.useState<ReadonlyMap<string, EditorInput>>(() => new Map());
-  const setDraft = React.useCallback((id: string, x: EditorInput | null) => {
+  const [drafts, setDrafts] = React.useState<ReadonlyMap<string, StudioState>>(() => new Map());
+  const setDraft = React.useCallback((id: string, x: StudioState | null) => {
     setDrafts((m) => {
       if (!x && !m.has(id)) return m;
       const n = new Map(m);
@@ -331,17 +333,19 @@ export function CvList(props: CvListProps) {
       {p.canEdit && atLimit && <p className="v2-caption mt-2 text-v2-fg-3">{c.filters.limit}</p>}
 
       {editing && (
-        <CvEditorV2
+        <CvStudio
           key={editing.id}
           v={editing}
           c={c}
-          t={t}
+          s={studioCopy(p.locale)}
+          locale={p.locale}
           initial={drafts.get(editing.id) ?? null}
           onDraft={(x) => setDraft(editing.id, x)}
           onClose={() => {
             setDraft(editing.id, null);
             editor.close();
           }}
+          onCheck={(d) => checkCvDraft(editing.id, d)}
           onSave={async (x) => {
             // The editor shows the display name; an untouched name keeps the stored one (QA M3).
             const stored = props.rows.find((r) => r.id === editing.id)?.label;
@@ -350,12 +354,12 @@ export function CvList(props: CvListProps) {
             if (!r.ok) return r; // the editor stays open and says why
             setDraft(editing.id, null);
             toast.success(c.saved);
-            editor.close();
             router.refresh();
             return { ok: true };
           }}
           onDiscardRequest={(discard) => setLeaving(() => discard)}
-          contact={p.contact}
+          fallbackContact={p.contact}
+          pdfHref={`${p.exportBase}/${editing.id}/export?format=pdf`}
         />
       )}
       <AlertDialog

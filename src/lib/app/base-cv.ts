@@ -31,3 +31,26 @@ export async function buildBaseDoc(accountId: string, locale: string): Promise<C
     c.native,
   );
 }
+
+/**
+ * CV Studio (Pedro 2026-12-14): a person whose CV only lives in the profile (uploaded or pasted, or typed in the wizard)
+ * gets one editable "CV base" version, so the Studio, the downloads and "Partir de" have a CV to work with. Only when
+ * the account has no version at all and the profile has at least one role; returns the new id or null. Never throws.
+ */
+export async function ensureCvFromProfile(account: { id: string; name: string | null; email: string; locale?: string | null }, docLocale = "en"): Promise<string | null> {
+  try {
+    if ((await appDb().cvVersion.count({ where: { accountId: account.id } })) > 0) return null;
+    if ((await appDb().proExperience.count({ where: { accountId: account.id } })) === 0) return null;
+    const loc = isCvDocLocale(docLocale) ? docLocale : "en";
+    const doc = await buildBaseDoc(account.id, loc);
+    const { scoreFields } = await import("@/lib/app/cv-score-ctx");
+    const { CV_COPY } = await import("@/lib/app/copy-cv");
+    const { appLocale } = await import("@/lib/app/copy");
+    const label = `${CV_COPY[appLocale(account.locale ?? "en")].baseLabel} · ${loc.toUpperCase()}`.slice(0, 80);
+    const row = await appDb().cvVersion.create({ data: { accountId: account.id, label, source: "BASE", locale: loc, doc, ...(await scoreFields(account, doc, loc)) } });
+    return row.id;
+  } catch (e) {
+    console.error("[cv] ensureCvFromProfile failed", e instanceof Error ? e.message : e);
+    return null;
+  }
+}

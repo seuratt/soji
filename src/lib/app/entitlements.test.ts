@@ -21,7 +21,7 @@ const matrix = (a: AccountLike | null) => {
 describe("getEntitlement — spec §5 table", () => {
   it("never-paid FREE: calculator, CV check and up to 15 active applications; paid areas locked", () => {
     expect(matrix(acc())).toEqual({
-      profile: "v-", applications: "ve", alerts: "--", weeklyMatch: "--", cvVersions: "--",
+      profile: "v-", applications: "ve", alerts: "--", weeklyMatch: "--", cvVersions: "ve",
       academy: "--", finance: "--", aiTools: "--", cvCheck: "ve", calculator: "ve", cvAi: "--", reminders: "--",
     });
   });
@@ -50,7 +50,7 @@ describe("getEntitlement — spec §5 table", () => {
     const e = getEntitlement(acc({ trialUsedAt: later(-60) }), NOW);
     expect(e.readOnly).toBe(true);
     expect(matrix(acc({ trialUsedAt: later(-60) }))).toEqual({
-      profile: "v-", applications: "ve", alerts: "--", weeklyMatch: "v-", cvVersions: "v-",
+      profile: "v-", applications: "ve", alerts: "--", weeklyMatch: "v-", cvVersions: "ve",
       academy: "--", finance: "v-", aiTools: "--", cvCheck: "ve", calculator: "ve", cvAi: "--", reminders: "v-",
     });
   });

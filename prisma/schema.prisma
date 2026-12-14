@@ -917,6 +917,8 @@ model CvVersion {
   aiDeclined   Json?
   /// APP-557/558 · soft flags (names to confirm) the person confirmed on this version: [flag id]
   confirmedFlags Json?
+  /// CV Studio (2026-12-14): this CV's own contact block {name,email,phone,location} (null = account name + e-mail)
+  contact        Json?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

@@ -1,5 +1,7 @@
 import { appDb, appJobReader } from "@/lib/app/db";
+import { cleanContact, versionContact } from "@/lib/cv/render";
 import { cvDocSchema } from "@/lib/app/cv-doc";
+import { ensureCvFromProfile } from "@/lib/app/base-cv";
 import { getAppSettings } from "@/lib/app/settings";
 import { REVIEWABLE_SOURCES } from "@/lib/app/cv-ai/core";
 import { jobPrepUsage } from "@/lib/app/job-prep/service";
@@ -31,6 +33,8 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
   const now = new Date();
   // APP-558 I3: failed "Criar o meu CV" sources are removed; the internal source of a CREATE is never listed (Lead 6).
   await cleanupFailedCreateSources(account.id).catch(() => 0);
+  // CV Studio: a CV that only lives in the profile becomes one editable "CV base" version.
+  await ensureCvFromProfile(account);
   const hidden = await createSourceIds(account.id);
   const [allVersions, usage, requests, settings, pool, file] = await Promise.all([
     appDb().cvVersion.findMany({ where: { accountId: account.id }, orderBy: { updatedAt: "desc" } }),
@@ -53,7 +57,7 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
     const ctx = await loadScoreCtx(account.id);
     for (const v of unscored) {
       const d = cvDocSchema.safeParse(v.doc);
-      const score = d.success ? safeScore(d.data as CvDoc, { name: account.name || undefined, email: account.email }, v.locale, ctx) : null;
+      const score = d.success ? safeScore(d.data as CvDoc, versionContact(v.contact, account), v.locale, ctx) : null;
       if (score === null) continue;
       v.score = score;
       await appDb().cvVersion.update({ where: { id: v.id }, data: { score, scoreAt: now } });
@@ -108,6 +112,7 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
         ai,
         report: rep ? { changes: arr(rep.changes), notes: arr<string>(rep.notes), redactions: rep.redactions, flags: arr(rep.flags) } : null,
         sectionOrder: Array.isArray(v.sectionOrder) ? (v.sectionOrder as string[]) : null,
+        contact: v.contact && typeof v.contact === "object" ? cleanContact(v.contact) : null,
         review:
           changes && parent && parentDoc?.success && aiDoc.success
             ? {

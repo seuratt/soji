@@ -3,7 +3,7 @@ import { requireApp } from "@/lib/app/gate";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { buildDocx, cvDocSchema } from "@/lib/app/cv-doc";
 import { buildCvPdf, isCvTemplate } from "@/lib/cv/pdf";
-import { cvSectionLabels, docToText, type CvDoc } from "@/lib/cv/render";
+import { cvSectionLabels, docToText, versionContact, type CvDoc } from "@/lib/cv/render";
 import { normalizeOrder } from "@/lib/cv/cv-options";
 import { appLocale } from "@/lib/app/copy";
 import { CV_V2_COPY } from "@/lib/app/copy-cv-v2";
@@ -29,7 +29,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ locale: 
   if (!parsed.success) return new Response(null, { status: 422 });
   const doc = parsed.data as CvDoc;
   const p = await appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { country: true } });
-  const contact = { name: account.name || undefined, email: account.email };
+  const contact = versionContact(v.contact, account);
   const labels = cvSectionLabels(v.locale);
   const order = normalizeOrder(v.sectionOrder);
   // Weekly "Market Match · …" names come out as "Preparado com IA · …" in files and the PDF title too (APP-530 QA M2).

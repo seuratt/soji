@@ -436,11 +436,13 @@ export function CvEditorV2({
 }
 
 /** The page: same strings and order as the text export and the PDF (previewBlocks), drawn on white paper. */
-export function CvPaper({ contact, headline, blocks, template }: { contact: { name?: string; email?: string }; headline: string; blocks: PreviewBlock[]; template: CvTemplate }) {
+export function CvPaper({ contact, headline, blocks, template }: { contact: { name?: string; email?: string; phone?: string; location?: string }; headline: string; blocks: PreviewBlock[]; template: CvTemplate }) {
+  // Same line as the PDF: e-mail | phone | place (CV Studio adds phone and place, 2026-12-14).
+  const line = [contact.email, contact.phone, contact.location].filter(Boolean).join("  |  ");
   return (
     <div className="v2-cv-paper" data-template={template}>
       {contact.name && <p className="v2-cv-name">{contact.name}</p>}
-      {contact.email && <p className="v2-cv-contact">{contact.email}</p>}
+      {line && <p className="v2-cv-contact">{line}</p>}
       {headline && <p className="v2-cv-head">{headline}</p>}
       {blocks.map((b) => (
         <div key={b.key}>

@@ -1,6 +1,6 @@
 import type { FlagView } from "@/lib/app/ai/flags";
 import type { AiChange } from "@/lib/app/ai/changes";
-import type { CvDoc } from "@/lib/cv/render";
+import type { Contact, CvDoc } from "@/lib/cv/render";
 import type { CvSectionKey, CvTemplate } from "@/lib/cv/cv-options";
 
 /**
@@ -31,6 +31,8 @@ export type VersionRow = {
   report: { changes: CvChange[]; notes: string[]; redactions?: number; flags?: { text: string; reason: "unknown_name" | "unknown_org" }[] } | null;
   /** Saved section order (null = default). */
   sectionOrder: string[] | null;
+  /** CV Studio: this CV's own contact block (null = account name + e-mail). */
+  contact?: Contact | null;
   /** APP-557/558: the AI changes of this version, one per field, with the person's accept/decline (AI_REVIEW, AI_JOB). */
   review?: { changes: AiChange[]; declined: string[]; edited: string[]; mode: "field" | "whole"; useSource: boolean; sourceVersionId: string; noScore: boolean } | null;
   /** APP-558 (A6): 3–5 questions for real numbers (rules on the improved CV, or the AI's own after "Criar o meu CV"). */
@@ -74,7 +76,7 @@ export type AiState = {
 };
 
 /** What the CV editor saves (label, wording, template, section order). */
-export type CvEditorInput = { label: string; doc: CvDoc; template: CvTemplate; sectionOrder: CvSectionKey[] };
+export type CvEditorInput = { label: string; doc: CvDoc; template: CvTemplate; sectionOrder: CvSectionKey[]; contact?: Contact };
 
 export const isAiSource = (s: CvSource) => s === "AI_REVIEW" || s === "AI_LANG";
 export const MAX_CV_VERSIONS = 20;

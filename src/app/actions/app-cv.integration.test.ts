@@ -15,11 +15,12 @@ vi.mock("@/lib/app/entitlements-server", () => {
       super(reason);
     }
   }
-  return { AppAccessError, currentAccess: async () => ({ account: null }), requireFeature: async () => ({ account: { id: user.id, locale: "pt", name: "QA", email: `${user.id}@example.test` } }) };
+  return { AppAccessError, currentAccess: async () => ({ account: user.id ? { id: user.id, locale: "pt", name: "QA", email: `${user.id}@example.test` } : null, ent: { can: () => true } }), requireFeature: async () => ({ account: { id: user.id, locale: "pt", name: "QA", email: `${user.id}@example.test` } }) };
 });
 
 import { ensureTestAccounts, prisma } from "@/test-support/dual-db";
-import { deleteVersion, updateVersion } from "./app-cv";
+import { checkCvDraft, deleteVersion, updateVersion } from "./app-cv";
+import { ensureCvFromProfile } from "@/lib/app/base-cv";
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
 const doc = { name: "QA", headline: "", summary: "", experience: [], education: [], skills: [], languages: [], certifications: [], links: [] };
@@ -62,16 +63,54 @@ describe.skipIf(!run)("APP-530 delete CV version in local MySQL", () => {
     expect(await prisma.cvVersion.findUnique({ where: { id: theirs.id } })).not.toBeNull();
   });
 
-  it("refuses to save over a stored document that no longer matches the schema (APP-532 D QA M2)", async () => {
+  it("CV Studio: a valid document repairs a stored one that no longer matches the schema (was refused while facts were locked)", async () => {
     const broken = await prisma.cvVersion.create({ data: { accountId: account, label: "Broken", source: "BASE", locale: "en", doc: { experience: "not a list" } } });
     const good = { headline: "QA", summary: "", experience: [], education: [], skills: ["SQL"], languages: [], certifications: [], links: [] };
-    expect(await updateVersion(broken.id, { doc: good as never })).toEqual({ ok: false, error: "damaged" });
-    expect((await prisma.cvVersion.findUnique({ where: { id: broken.id } }))?.doc).toEqual({ experience: "not a list" });
+    expect(await updateVersion(broken.id, { doc: good as never })).toMatchObject({ ok: true });
+    expect((await prisma.cvVersion.findUnique({ where: { id: broken.id } }))?.doc).toEqual(good);
+    // an invalid document is still refused
+    expect(await updateVersion(broken.id, { doc: { experience: "x" } as never })).toEqual({ ok: false, error: "invalid" });
   });
 
-  it("still refuses changed facts on a valid stored document", async () => {
+  it("CV Studio (Pedro 14/12): saves changed facts and the CV's own contact block", async () => {
     const cv = await prisma.cvVersion.create({ data: { accountId: account, label: "Facts", source: "BASE", locale: "en", doc } });
-    const changed = { ...doc, education: [{ institution: "Invented", degree: "PhD" }] };
-    expect(await updateVersion(cv.id, { doc: changed as never })).toEqual({ ok: false, error: "invalid" });
+    const changed = { ...doc, name: undefined, experience: [{ company: "New Co", title: "Lead", start: "2020-01", end: "Present", bullets: ["Shipped it"] }], education: [{ institution: "School", degree: "BA" }] };
+    expect(await updateVersion(cv.id, { doc: changed as never, contact: { name: "QA P.", phone: "+351 900 000 000", email: "not-an-email" } })).toMatchObject({ ok: true });
+    const row = await prisma.cvVersion.findUnique({ where: { id: cv.id } });
+    expect((row?.doc as { experience: { company: string }[] }).experience[0]!.company).toBe("New Co");
+    // cleaned like the CV Review: a bad e-mail is dropped, the rest kept
+    expect(row?.contact).toEqual({ name: "QA P.", phone: "+351 900 000 000" });
+  });
+
+  it("CV Studio check: scores the unsaved draft, stores nothing, refuses another account's CV", async () => {
+    const cv = await prisma.cvVersion.create({ data: { accountId: account, label: "Draft", source: "BASE", locale: "en", doc } });
+    const draft = { headline: "Data annotator", summary: "Remote annotator.", experience: [{ company: "A", title: "Annotator", start: "2021-01", end: "Present", bullets: ["Labelled 20,000 images", "Reviewed 500 tasks a week", "Trained 4 new annotators"] }], education: [], skills: ["Python"], languages: [], certifications: [], links: [] };
+    const r = await checkCvDraft(cv.id, { doc: draft as never, contact: { name: "QA" } });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(typeof r.score).toBe("number");
+      expect(r.findings.every((f) => typeof f.section === "string")).toBe(true);
+    }
+    expect((await prisma.cvVersion.findUnique({ where: { id: cv.id } }))?.doc).toEqual(doc);
+    const theirs = await prisma.cvVersion.create({ data: { accountId: other, label: "Not mine", source: "BASE", locale: "en", doc } });
+    expect(await checkCvDraft(theirs.id, { doc: draft as never, contact: {} })).toEqual({ ok: false, error: "not_found" });
+  });
+
+  it("CV Studio: a CV that only lives in the profile becomes one 'CV base' version, once", async () => {
+    const solo = `app530-solo-${randomUUID().slice(0, 8)}`;
+    await ensureTestAccounts(solo);
+    try {
+      const a = { id: solo, name: "Solo", email: `${solo}@example.test`, locale: "pt" };
+      expect(await ensureCvFromProfile(a)).toBeNull(); // no role in the profile yet
+      await prisma.proExperience.create({ data: { accountId: solo, company: "Acme", title: "Designer", startDate: "2022-01", bullets: ["Did things"] } as never });
+      const id = await ensureCvFromProfile(a);
+      expect(id).toEqual(expect.any(String));
+      expect(await ensureCvFromProfile(a)).toBeNull(); // already has one
+      const rows = await prisma.cvVersion.findMany({ where: { accountId: solo } });
+      expect(rows.map((r) => [r.source, r.label])).toEqual([["BASE", "CV base · EN"]]);
+    } finally {
+      await prisma.cvVersion.deleteMany({ where: { accountId: solo } });
+      await prisma.proExperience.deleteMany({ where: { accountId: solo } });
+    }
   });
 });

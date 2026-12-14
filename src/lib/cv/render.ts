@@ -123,3 +123,12 @@ export function cleanContact(raw: unknown): Contact {
     location: cleanFill(c.location, 80) || undefined,
   };
 }
+
+/**
+ * The contact block a CV version prints (CV Studio, 2026-12-14): its own when it has one (an empty object = the person
+ * removed everything), else the account's name and e-mail, as before.
+ */
+export function versionContact(own: unknown, account: { name?: string | null; email?: string | null }): Contact {
+  if (own && typeof own === "object") return cleanContact(own);
+  return { name: account.name || undefined, email: account.email || undefined };
+}

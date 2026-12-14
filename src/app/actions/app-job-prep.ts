@@ -1,5 +1,6 @@
 "use server";
 
+import { ensureCvFromProfile } from "@/lib/app/base-cv";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { currentAccess } from "@/lib/app/entitlements-server";
@@ -71,6 +72,8 @@ export async function jobPrepState(jobRef: string) {
   const { account, ent: base } = await currentAccess();
   if (!account || typeof jobRef !== "string" || jobRef.length > 200) return null;
   const ent = await prepEntFor(account, base);
+  // CV Studio: a CV that only lives in the profile becomes one editable "CV base", so "Partir de" can pick it.
+  await ensureCvFromProfile(account);
   const [usage, prep, versions, settings, consent, letter, cvCount, profileGaps] = await Promise.all([
     jobPrepUsage(account.id, ent, new Date()),
     jobPrepFor(account.id, jobRef),

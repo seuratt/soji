@@ -125,8 +125,11 @@ export function getEntitlement(a: AccountLike | null, now: Date): Entitlement {
       case "applications":
         // Pedro 2026-11-25 (audit): every plan tracks applications; the free plan up to 15 active (applicationRoom).
         return true;
-      case "weeklyMatch":
       case "cvVersions":
+        // CV Studio (Pedro 14/12): every plan writes and edits its CVs, no limit but the technical cap of 20. The AI stays
+        // behind cvAi.
+        return true;
+      case "weeklyMatch":
       case "finance":
         return mode === "view" ? paid || readOnly : paid;
     }

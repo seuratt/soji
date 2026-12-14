@@ -1,5 +1,6 @@
 "use server";
 
+import { ensureCvFromProfile } from "@/lib/app/base-cv";
 import { gameProfileCheck } from "@/lib/app/gamification/service";
 
 import { MAX_CV_BYTES, putCv } from "@/lib/app/cv-storage";
@@ -232,5 +233,8 @@ export async function applyProfileDraft(draft: ProfileDraft, opts: SaveOpts = {}
   }
   const certs = await appDb().proCertificate.findMany({ where: { accountId: account.id, academyCertId: null } });
   // V9 QA M4: a CV with more than the cap keeps the first ones (the cap is the same as in the wizard and the editor).
-  return saveProfileSection("skills", { skills: draft.skills.slice(0, L.skills).map((name) => ({ name })), certificates: certs.map((c) => ({ name: c.name, issuer: c.issuer, date: c.date, url: c.url })) }, opts);
+  const done = await saveProfileSection("skills", { skills: draft.skills.slice(0, L.skills).map((name) => ({ name })), certificates: certs.map((c) => ({ name: c.name, issuer: c.issuer, date: c.date, url: c.url })) }, opts);
+  // CV Studio (Pedro 14/12): the imported CV is also an editable CV version (only when the account has none yet).
+  if (done.ok) await ensureCvFromProfile(account);
+  return done;
 }

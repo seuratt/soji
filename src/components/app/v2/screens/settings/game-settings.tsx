@@ -11,6 +11,7 @@ import { toast } from "@/components/app/v2/ui/toast";
 import { saveGamePrefs } from "@/app/actions/app-gamification";
 import { fillGame, GAME_COPY } from "@/lib/app/copy-gamification";
 import { appLocale } from "@/lib/app/copy";
+import { AviPushAsk } from "@/components/app/v2/screens/avi/push-ask";
 
 /**
  * Definições › Progresso e metas (APP-554, `id="game"`): "Mostrar progresso e metas" (off hides everything, top bar
@@ -50,6 +51,8 @@ export function GameSettingsSection({ initial, locale }: { initial: GamePrefs; l
             onValueChange={(v) => void save({ reminderHour: v === "off" ? null : Number(v) })}
           />
         </Field>
+        {/* Avi fase 5: push on this device (renders nothing while push is off on the server). */}
+        {!val.hidden && <AviPushAsk locale={locale} variant="settings" />}
       </Panel>
     </Section>
   );

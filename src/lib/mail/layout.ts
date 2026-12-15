@@ -24,7 +24,11 @@ const INVITE_FOOTER = {
   es: "Has recibido este mensaje porque SOJI envió una invitación a esta dirección.",
 };
 
-export function renderAppEmail(opts: { locale: string; heading: string; body: string; button?: { label: string; href: string }; externalSupport?: boolean; invitation?: boolean }) {
+/**
+ * `avi` (Avi fase 5, switch avi_voice): one line in Avi's voice with the mascot, above the heading. The e-mail stays signed
+ * as before; Avi only opens it. The picture is decorative (alt says who it is); the line is in the text version too.
+ */
+export function renderAppEmail(opts: { locale: string; heading: string; body: string; button?: { label: string; href: string }; externalSupport?: boolean; invitation?: boolean; avi?: { line: string; alt: string } }) {
   const l = appLocale(opts.locale);
   const f = FOOTER[l];
   const prefs = `${SITE_URL}${appPath(l, "/settings")}`;
@@ -35,7 +39,10 @@ export function renderAppEmail(opts: { locale: string; heading: string; body: st
   const heading = `<tr><td style="padding:32px 40px 4px"><h1 style="margin:0 0 18px;font-family:${FONT};font-size:32px;line-height:1.15;font-weight:700;letter-spacing:-0.6px;color:${INK}">${esc(opts.heading)}</h1></td></tr>`;
   const text_ = paras.map((x, i) => p(esc(x).replace(/\n/g, "<br>"), { mb: i === paras.length - 1 ? 0 : 18 })).join("");
   const btn = opts.button ? `<tr><td style="padding:28px 40px 8px">${pill(opts.button.href, `${esc(opts.button.label)} &rsaquo;`, { big: true })}</td></tr>` : "";
-  const html = appleShell({ lang: l, preheader: (paras[0] ?? opts.heading).slice(0, 140), rows: [heading, body(text_, "0 40px 8px"), btn, footer([footerHtml])] });
-  const text = [opts.heading, ...paras, opts.button ? `${opts.button.label}: ${opts.button.href}` : "", plainFooter ?? `${f.prefs}: ${prefs}`].filter(Boolean).join("\n\n");
+  const avi = opts.avi
+    ? `<tr><td style="padding:28px 40px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="vertical-align:middle;padding-right:14px"><img src="${esc(`${SITE_URL}/app/mascot/acenar-160.png`)}" width="56" height="56" alt="${esc(opts.avi.alt)}" style="display:block;border:0"></td><td style="vertical-align:middle;font-family:${FONT};font-size:16px;line-height:1.4;color:${INK}">${esc(opts.avi.line)}</td></tr></table></td></tr>`
+    : "";
+  const html = appleShell({ lang: l, preheader: (opts.avi?.line ?? paras[0] ?? opts.heading).slice(0, 140), rows: [avi, heading, body(text_, "0 40px 8px"), btn, footer([footerHtml])].filter(Boolean) });
+  const text = [opts.avi?.line, opts.heading, ...paras, opts.button ? `${opts.button.label}: ${opts.button.href}` : "", plainFooter ?? `${f.prefs}: ${prefs}`].filter(Boolean).join("\n\n");
   return { html, text };
 }

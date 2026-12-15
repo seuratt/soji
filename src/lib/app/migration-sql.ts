@@ -368,6 +368,8 @@ export const APP_STEPS: AppStep[] = [
   { kind: "table", table: "JobDetailView", sql: "CREATE TABLE `JobDetailView` ( `id` VARCHAR(191) NOT NULL, `accountId` VARCHAR(191) NOT NULL, `jobRef` VARCHAR(200) NOT NULL, `week` VARCHAR(10) NOT NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), UNIQUE INDEX `JobDetailView_accountId_week_jobRef_key`(`accountId`, `week`, `jobRef`), INDEX `JobDetailView_accountId_week_idx`(`accountId`, `week`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
   // Avi fase 4 (2026-12-15) · micro-lessons per day (mirror of prisma/migrations/20261215180000_avi_lessons).
   { kind: "column", table: "ProGameDaily", column: "lessons", sql: "ALTER TABLE `ProGameDaily` ADD COLUMN `lessons` INTEGER NOT NULL DEFAULT 0" },
+  // Avi fase 5 (2026-12-15) · web push subscriptions (mirror of prisma/migrations/20261215200000_avi_push).
+  { kind: "table", table: "AppPushSub", sql: "CREATE TABLE `AppPushSub` ( `id` VARCHAR(191) NOT NULL, `accountId` VARCHAR(191) NOT NULL, `endpoint` VARCHAR(1000) NOT NULL, `p256dh` VARCHAR(200) NOT NULL, `auth` VARCHAR(100) NOT NULL, `locale` VARCHAR(5) NOT NULL, `failCount` INTEGER NOT NULL DEFAULT 0, `lastOkAt` DATETIME(3) NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), UNIQUE INDEX `AppPushSub_endpoint_key`(`endpoint`), INDEX `AppPushSub_accountId_idx`(`accountId`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
 ];
 
 /** Stable name used in the migration report. */

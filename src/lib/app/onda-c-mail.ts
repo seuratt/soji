@@ -1,3 +1,4 @@
+import { AVI_VOICE_COPY } from "@/lib/app/copy-avi-voice";
 import type { Prisma } from "@prisma/client";
 import { appDb } from "./db";
 import { appLocale, appPath, type AppLocale } from "./copy";
@@ -32,7 +33,8 @@ function signed(l: AppLocale, body: string) {
 }
 
 /** Subject, HTML and text of one Onda C e-mail. Pure apart from the layout. */
-export function buildOndaCMail(locale: string, m: OndaCMail) {
+/** `voice` (Avi fase 5, avi_voice on): Avi opens the e-mail with one line; the signature stays. */
+export function buildOndaCMail(locale: string, m: OndaCMail, voice = false) {
   const l = appLocale(locale);
   const c = ONDA_C_COPY[l];
   const money = (cents: number) => eur(cents, l === "en" ? "en-IE" : l === "es" ? "es-ES" : "pt-PT");
@@ -67,7 +69,9 @@ export function buildOndaCMail(locale: string, m: OndaCMail) {
     body = signed(l, fillC(price ? r.body : r.body.replace(" {price}", ""), { date: m.date, price }));
     button = { label: r.cta, href: link(l, "/billing") };
   }
-  const { html, text } = renderAppEmail({ locale: l, heading, body, button });
+  const v = AVI_VOICE_COPY[l].mail;
+  const avi = voice ? { line: v[m.kind], alt: v.alt } : undefined;
+  const { html, text } = renderAppEmail({ locale: l, heading, body, button, avi });
   return { subject, html, text, locale: l };
 }
 
@@ -82,10 +86,10 @@ async function claim(accountId: string, kind: string, now: Date, db: Pick<Prisma
   return resumed.count ? claimedUntil : null;
 }
 
-async function deliver(acc: { id: string; email: string; locale: string }, kind: string, mail: OndaCMail, now: Date): Promise<"sent" | "failed" | "skip"> {
+async function deliver(acc: { id: string; email: string; locale: string }, kind: string, mail: OndaCMail, now: Date, voice = false): Promise<"sent" | "failed" | "skip"> {
   const until = await claim(acc.id, kind, now);
   if (!until) return "skip";
-  const m = buildOndaCMail(acc.locale, mail);
+  const m = buildOndaCMail(acc.locale, mail, voice);
   const res = await sendTransactional({ to: acc.email, subject: m.subject, html: m.html, text: m.text, tag: `onda_c_${kind.split("_")[0]}`, locale: m.locale });
   const where = { accountId: acc.id, kind, claimedUntil: until };
   if (res.ok) {
@@ -113,6 +117,8 @@ export async function sendOndaCMails(now = new Date(), limit = 40, settingsIn?: 
   const settings = settingsIn ?? (await getAppSettings());
   if (settings.ondaC === "off" && !(process.env.NODE_ENV === "development" && process.env.SOJI_DEV_ONDA === "on")) return sum;
   const on = (a: { email: string }) => ondaCOn(settings, a, { env: "production" });
+  // Avi fase 5: with avi_voice on, Avi opens each Onda C e-mail with one line.
+  const voice = settings.aviVoice;
   const budget = () => sum.act + sum.followup + sum.renew + sum.checkout + sum.failed < limit;
   const count = (r: "sent" | "failed" | "skip", key: "act" | "followup" | "renew" | "checkout") => {
     if (r === "sent") sum[key]++;
@@ -135,7 +141,7 @@ export async function sendOndaCMails(now = new Date(), limit = 40, settingsIn?: 
       appDb().proApplication.count({ where: { accountId: a.id } }),
     ]);
     const due = activationDue(a.createdAt, now, new Set(sent.map((s) => s.kind)), { cv: cvFile + cvVersion > 0, prep: prep > 0, alerts: !!alert && alert.frequency !== "OFF", applied: app > 0 });
-    if (due) count(await deliver({ ...a, locale: LOCALE_OF(a.locale) }, actKind(due.day), { kind: "act", step: due.step }, now), "act");
+    if (due) count(await deliver({ ...a, locale: LOCALE_OF(a.locale) }, actKind(due.day), { kind: "act", step: due.step }, now, voice), "act");
   }
 
   // 2. Follow-up: applications 7–14 days old with no answer recorded. At most once a week per account.
@@ -154,7 +160,7 @@ export async function sendOndaCMails(now = new Date(), limit = 40, settingsIn?: 
     const due = followupApps(list.map((x) => ({ ...x, company: x.company ?? "", updatedAt: x.lastChangeAt })), now);
     if (!due.length) continue;
     const items = due.map((x) => ({ title: x.title, company: x.company, days: Math.floor((now.getTime() - x.appliedAt!.getTime()) / DAY), date: fmtDate(x.appliedAt!, l, a.timezone) }));
-    count(await deliver({ ...a, locale: l }, kindFu, { kind: "followup", apps: items, name: (a.name ?? "").trim() }, now), "followup");
+    count(await deliver({ ...a, locale: l }, kindFu, { kind: "followup", apps: items, name: (a.name ?? "").trim() }, now, voice), "followup");
   }
 
   // 3. Renewal notice 3 days before (paying plans, not set to end, not paused). The amount is the last payment.
@@ -169,7 +175,7 @@ export async function sendOndaCMails(now = new Date(), limit = 40, settingsIn?: 
     if (!kind) continue;
     const last = await appDb().subEvent.findFirst({ where: { accountId: a.id, type: "PAID" }, orderBy: { at: "desc" }, select: { amountCents: true } });
     const l = appLocale(LOCALE_OF(a.locale));
-    count(await deliver({ ...a, locale: l }, kind, { kind: "renew", date: fmtDate(a.currentPeriodEnd!, l, a.timezone), priceCents: last?.amountCents ?? null }, now), "renew");
+    count(await deliver({ ...a, locale: l }, kind, { kind: "renew", date: fmtDate(a.currentPeriodEnd!, l, a.timezone), priceCents: last?.amountCents ?? null }, now, voice), "renew");
   }
 
   // 4. Abandoned checkout, noted by the Stripe webhook; only if the account still has nothing paid.
@@ -183,7 +189,7 @@ export async function sendOndaCMails(now = new Date(), limit = 40, settingsIn?: 
       sum.skipped++;
       continue;
     }
-    count(await deliver({ ...a, locale: LOCALE_OF(a.locale) }, CHECKOUT_KIND, { kind: "checkout", priceCents: ONDA_B_PRICE.month }, now), "checkout");
+    count(await deliver({ ...a, locale: LOCALE_OF(a.locale) }, CHECKOUT_KIND, { kind: "checkout", priceCents: ONDA_B_PRICE.month }, now, voice), "checkout");
   }
   return sum;
 }

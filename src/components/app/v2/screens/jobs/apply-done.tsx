@@ -18,6 +18,7 @@ import { intlLocale } from "@/lib/app/money";
 import { payAnswer, payRanges, whereAnswer, type DoneQuestion } from "@/lib/app/apply-done";
 import type { WorkType } from "@/lib/app/profile-wizard";
 import { useAviFlags } from "@/components/app/v2/screens/avi/avi-flags";
+import { AviPushAsk } from "@/components/app/v2/screens/avi/push-ask";
 import { AVI_LESSON_COPY } from "@/lib/app/copy-avi-lesson";
 import { applyLesson, type LessonResult } from "@/app/actions/app-avi-lesson";
 import { LessonCeremony } from "./apply-lesson";
@@ -294,6 +295,8 @@ export function ApplyDoneDialog({
               </section>
             )}
             <Switch label={k.alerts} description={k.alertsBody} checked={alertsOn} onCheckedChange={(v) => void toggleAlerts(v)} />
+            {/* Avi fase 5: pre-ask for phone notifications after the win (nothing while push is off or already decided). */}
+            <AviPushAsk locale={locale} />
             {start && !start.paid && (
               <p className="v2-meta">
                 {k.pro}{" "}

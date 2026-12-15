@@ -16,7 +16,8 @@ export const dynamic = "force-dynamic";
  * - Invites (only with `app_invites` and billing on): daily at 04:00 Lisbon, deferred invites decided again, kept months
  *   applied for inviters who now pay, voided months removed from renewals (spec ESPECIFICACAO_CONVITES_2026-12-07).
  * - Renewal-date extensions left PENDING > 1 h (billing on): daily at 04:00, re-driven or made VOID (APP-555).
- * ?task=league|peers|invites|extensions forces one step (tests, manual runs). No-op while the app is off.
+ * - Avi push (only with `avi_push` on and the VAPID keys set): every hour, the daily reminder push (docs/AVI_FASE5_VOZ.md).
+ * ?task=league|peers|invites|extensions|push forces one step (tests, manual runs). No-op while the app is off.
  */
 async function handle(req: Request) {
   if (!cronSecretOk(req.headers.get("x-cron-secret"), process.env.CRON_SECRET)) return new NextResponse(null, { status: 404 });
@@ -46,6 +47,13 @@ async function handle(req: Request) {
     await step("extensions", async () => {
       const { reconcilePendingExtensions } = await import("@/lib/app/extension-reconcile");
       return reconcilePendingExtensions(getAppStripe() as unknown as import("@/lib/app/subscription-extensions").ExtStripe | null, now);
+    });
+  }
+  // Avi fase 5 · daily reminder push (own switch + VAPID keys; 1 a day per person, never 22:00–08:00 in their zone). Hourly.
+  if (s.aviPush && (!task || task === "push")) {
+    await step("push", async () => {
+      const { runPushReminders } = await import("@/lib/app/avi/push-server");
+      return runPushReminders(now, 500, s);
     });
   }
   return NextResponse.json({ ok: true, ...out });

@@ -7,6 +7,7 @@ import { appLocale, appPath } from "@/lib/app/copy";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { sendTransactional } from "@/lib/mail/transactional";
 import { renderAppEmail } from "@/lib/mail/layout";
+import { AVI_VOICE_COPY } from "@/lib/app/copy-avi-voice";
 import { getAppSettings } from "@/lib/app/settings";
 import { matchLevel, ondaAOn } from "@/lib/app/onda-a";
 import { ondaBOn } from "@/lib/pro/onda-b";
@@ -57,7 +58,7 @@ export async function runJobAlerts(now = new Date()) {
     // Onda B "email" moment (free weekly e-mail): how many strong matches, and the plans (no % or reasons in the e-mail).
     const strong = freeWeekly && ondaBOn(settings, acc, { env: "production" }) && settings.ondaBMoments.includes("email") ? jobs.filter((j) => matchLevel((j as { score?: number | null }).score) === "strong").length : 0;
     const extra = strong > 0 ? `\n\n${ONDA_B_APP[l].moments.email.replace("{n}", String(strong))}: ${absoluteUrl(appPath(l, "/billing"))}` : "";
-    const { html, text } = renderAppEmail({ locale: l, heading: c.heading, body: c.body.replace("{list}", list) + extra, button: { label: c.button, href: absoluteUrl(href) } });
+    const { html, text } = renderAppEmail({ locale: l, heading: c.heading, body: c.body.replace("{list}", list) + extra, button: { label: c.button, href: absoluteUrl(href) }, avi: settings.aviVoice ? { line: AVI_VOICE_COPY[l].mail.alerts, alt: AVI_VOICE_COPY[l].mail.alt } : undefined });
     await sendTransactional({ to: acc.email, subject: c.subject.replace("{n}", n), html, text, tag: "job_alert", locale: l });
     sent++;
   }

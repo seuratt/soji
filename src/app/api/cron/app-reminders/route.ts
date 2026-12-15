@@ -10,6 +10,7 @@ import { REMINDER_COPY } from "@/lib/app/copy-reminders";
 import { sendTransactional } from "@/lib/mail/transactional";
 import { readEmailPrefs } from "@/lib/app/account-data";
 import { renderAppEmail } from "@/lib/mail/layout";
+import { AVI_VOICE_COPY } from "@/lib/app/copy-avi-voice";
 
 export const dynamic = "force-dynamic";
 const BATCH = 200;
@@ -23,7 +24,8 @@ const BATCH = 200;
 async function handle(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!cronSecretOk(req.headers.get("x-cron-secret"), secret)) return new NextResponse(null, { status: 404 });
-  if (!(await getAppSettings()).enabled) return NextResponse.json({ ok: true, sent: 0, note: "app off" });
+  const settings = await getAppSettings();
+  if (!settings.enabled) return NextResponse.json({ ok: true, sent: 0, note: "app off" });
 
   const now = new Date();
   const due = await appDb().proApplication.findMany({
@@ -54,7 +56,7 @@ async function handle(req: Request) {
       sent++;
       continue;
     }
-    const { html, text } = renderAppEmail({ locale: l, heading: title, body: c.mailBody.replace("{job}", app.title), button: { label: c.button, href: absoluteUrl(href) } });
+    const { html, text } = renderAppEmail({ locale: l, heading: title, body: c.mailBody.replace("{job}", app.title), button: { label: c.button, href: absoluteUrl(href) }, avi: settings.aviVoice ? { line: AVI_VOICE_COPY[l].mail.reminder7, alt: AVI_VOICE_COPY[l].mail.alt } : undefined });
     await sendTransactional({ to: acc.email, subject: title, html, text, tag: "reminder_7d", locale: l });
     sent++;
   }

@@ -4261,3 +4261,15 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-lp-verdict { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 17px; }
 .soji-app[data-ui="v2"] .v2-lp-foot[data-state="right"] .v2-lp-verdict { color: var(--v2-success); }
 .soji-app[data-ui="v2"] .v2-lp-verdict svg { width: 20px; height: 20px; }
+
+/* Avi fase 5 · pre-ask for notifications (screens/avi/push-ask.tsx) */
+.soji-app[data-ui="v2"] .v2-push-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--v2-border);
+  border-radius: 14px;
+  background: var(--v2-surface-2);
+}
+

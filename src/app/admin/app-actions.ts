@@ -27,6 +27,8 @@ export async function saveAppSettings(fd: FormData) {
     avi_onboarding: "aviOnboarding",
     avi_path: "aviPath",
     avi_lesson: "aviLesson",
+    avi_voice: "aviVoice",
+    avi_push: "aviPush",
     // Codex provider (Pedro, 2026-12-08): the new consent texts naming OpenAI, and Codex routing. Off by default.
     ai_codex_consent: "aiCodexConsent",
     gamification_chest_reward: "gamificationChestReward",

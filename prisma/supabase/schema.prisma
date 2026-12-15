@@ -144,6 +144,7 @@ model AcademyLearner {
   ownedInterviewSim InterviewSim[]
   ownedProCredit ProCredit[]
   ownedAppNotification AppNotification[]
+  ownedAppPushSub AppPushSub[]
   ownedCancelReason CancelReason[]
   ownedProWaitlist ProWaitlist?
   ownedTrialNotice TrialNotice[]
@@ -1051,6 +1052,24 @@ model AppNotification {
   createdAt DateTime @db.Timestamptz(3)  @default(now())
 
   @@index([accountId, readAt])
+
+  account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+/// Avi fase 5 · web push subscriptions (one per browser/device). Deleted with the account; endpoints that answer 404/410 are
+/// removed by the sender. Keys are the browser's public subscription keys, not secrets of ours.
+model AppPushSub {
+  id        String    @id @default(cuid())
+  accountId String
+  endpoint  String    @unique @db.VarChar(1000)
+  p256dh    String    @db.VarChar(200)
+  auth      String    @db.VarChar(100)
+  locale    String    @db.VarChar(5)
+  failCount Int       @default(0)
+  lastOkAt  DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @db.Timestamptz(3) @default(now())
+
+  @@index([accountId])
 
   account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }

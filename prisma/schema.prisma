@@ -1130,6 +1130,21 @@ model AppNotification {
   @@index([accountId, readAt])
 }
 
+/// Avi fase 5 · web push subscriptions (one per browser/device). Deleted with the account.
+model AppPushSub {
+  id        String    @id @default(cuid())
+  accountId String
+  endpoint  String    @unique @db.VarChar(1000)
+  p256dh    String    @db.VarChar(200)
+  auth      String    @db.VarChar(100)
+  locale    String    @db.VarChar(5)
+  failCount Int       @default(0)
+  lastOkAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([accountId])
+}
+
 /// APP-016 · Subscription history (kept for the legal period even after account deletion).
 /// APP-138 · What Stripe last told us about the account's SOJI Pro subscription and invoice, for support. A projection only:
 /// access still follows AcademyLearner.plan (webhook) and the App rules. sourceAt is the Stripe time of the data; an older

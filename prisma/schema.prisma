@@ -1799,6 +1799,8 @@ model ProGameDaily {
   rejections Int     @default(0)
   /// APP-554 phase 2 F2-I1 · league XP of the day (quality XP that counts in the league)
   leagueXp  Int      @default(0)
+  /// Avi fase 4 · micro-lessons done that day (keep the day active; never the weekly goal)
+  lessons   Int      @default(0)
   updatedAt DateTime @updatedAt
 
   @@unique([accountId, day])

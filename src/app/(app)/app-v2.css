@@ -4235,3 +4235,29 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 @media (prefers-reduced-motion: no-preference) {
   .soji-app[data-ui="v2"] .v2-lesson-seg { transition: background-color var(--v2-dur-base) var(--v2-ease-out); }
 }
+
+/* ── Avi fase 4 · micro-lesson player ──────────────────────────────────────────────────────────────────────────── */
+.soji-app[data-ui="v2"] .v2-lp { gap: 14px; }
+.soji-app[data-ui="v2"] .v2-lp h1:focus { outline: none; }
+.soji-app[data-ui="v2"] .v2-lp-opts { display: grid; gap: 10px; }
+.soji-app[data-ui="v2"] .v2-lp-opt {
+  width: 100%; min-height: 48px; padding: 12px 14px; text-align: start; font: inherit; font-weight: 600; color: var(--v2-fg);
+  background: var(--v2-surface); border: 2px solid var(--v2-border); border-radius: var(--v2-r-lg); cursor: pointer;
+  box-shadow: 0 2px 0 var(--v2-border);
+}
+.soji-app[data-ui="v2"] .v2-lp-opt:hover:not(:disabled) { border-color: var(--v2-brand-btn); }
+.soji-app[data-ui="v2"] .v2-lp-opt:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-lp-opt[data-state="on"] { border-color: var(--v2-brand-btn); background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-lp-opt[data-state="right"] { border-color: var(--v2-success); background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-lp-opt[data-state="wrong"] { border-color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-lp-opt:disabled { cursor: default; }
+.soji-app[data-ui="v2"] .v2-lp-order { display: grid; gap: 14px; }
+.soji-app[data-ui="v2"] .v2-lp-line { list-style: none; margin: 0; padding: 10px; display: grid; gap: 8px; min-height: 64px; border: 2px dashed var(--v2-border); border-radius: var(--v2-r-lg); }
+.soji-app[data-ui="v2"] .v2-lp-n { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-inline-end: 6px; border-radius: var(--v2-r-pill); background: var(--v2-brand-btn); color: #fff; font-size: 12px; font-weight: 800; }
+.soji-app[data-ui="v2"] .v2-lp-foot { display: grid; gap: 10px; width: 100%; }
+.soji-app[data-ui="v2"] .v2-lp-feedback { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--v2-r-lg); background: var(--v2-surface-2); border-inline-start: 4px solid var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-lp-foot[data-state="right"] .v2-lp-feedback { border-inline-start-color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-lp-feedback p { margin: 0; }
+.soji-app[data-ui="v2"] .v2-lp-verdict { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 17px; }
+.soji-app[data-ui="v2"] .v2-lp-foot[data-state="right"] .v2-lp-verdict { color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-lp-verdict svg { width: 20px; height: 20px; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPath, chestCredit, isChestKey, lisbonMonthStart, PATH_CREDITS_MONTH, weekSteps, type PathFacts } from "./path";
+import { buildPath, chestCredit, isChestKey, lisbonMonthStart, PATH_CREDITS_MONTH, PATH_LESSONS, weekSteps, type PathFacts } from "./path";
 
 const d = (s: string) => new Date(s);
 const base = (over: Partial<PathFacts> = {}): PathFacts => ({
@@ -14,6 +14,7 @@ const base = (over: Partial<PathFacts> = {}): PathFacts => ({
   week: { key: "2026-12-14", goal: 5, done: 0 },
   since: null,
   opened: new Set(),
+  lessons: new Map(),
   ...over,
 });
 const nodes = (p: ReturnType<typeof buildPath>) => p.units.flatMap((u) => u.items.flatMap((i) => (i.type === "node" ? [i.node] : [])));
@@ -88,5 +89,24 @@ describe("Avi path", () => {
     expect(lisbonMonthStart(d("2026-07-15T10:00:00Z")).toISOString()).toBe("2026-06-30T23:00:00.000Z");
     // 23:30 UTC on 30 June is already 1 July in Lisbon.
     expect(lisbonMonthStart(d("2026-06-30T23:30:00Z")).toISOString()).toBe("2026-06-30T23:00:00.000Z");
+  });
+
+  it("fase 4: the Entrevista unit comes after Seguimento, with lesson chests after the 4th and 8th lesson", () => {
+    const follow = [d("2026-12-06T00:00:00Z"), d("2026-12-07T00:00:00Z"), d("2026-12-08T00:00:00Z")];
+    const four = new Map(PATH_LESSONS.slice(0, 4).map((id) => [id, d("2026-12-09T00:00:00Z")] as const));
+    const p = buildPath(base({ profileDone: true, cvAt: d("2026-12-01T00:00:00Z"), saves: saves5, applied: saves5, followups: follow, answerAt: d("2026-12-07T00:00:00Z"), practiceOn: false, lessons: four }));
+    expect(p.units.map((u) => u.key)).toEqual(["takeoff", "first", "follow", "interview", "week"]);
+    expect(p.current?.key).toBe("lesson:your-questions");
+    expect(p.current?.lesson).toBe("your-questions");
+    expect(p.current?.dest).toBe("lesson");
+    expect(chest(p, "lessons-4")).toMatchObject({ chest: { state: "ready" } });
+    expect(chest(p, "lessons-8")).toMatchObject({ chest: { state: "locked" } });
+    expect(isChestKey("lessons-4")).toBe(true);
+    expect(isChestKey("lessons-5")).toBe(false);
+  });
+  it("fase 4: lessons done before Seguimento is finished still wait their turn", () => {
+    const all = new Map(PATH_LESSONS.map((id) => [id, d("2026-12-09T00:00:00Z")] as const));
+    const p = buildPath(base({ lessons: all }));
+    expect(nodes(p).filter((n) => n.dest === "lesson").every((n) => n.state === "todo")).toBe(true);
   });
 });

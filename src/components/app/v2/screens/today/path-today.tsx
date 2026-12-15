@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Circle, Target } from "lucide-react";
+import { Check, Circle, Target, GraduationCap } from "lucide-react";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
 import { MascotSay } from "@/components/app/v2/ui/mascot-say";
 import { PathTrail, type TrailItem, type TrailUnit } from "@/components/app/v2/ui/path-trail";
@@ -14,6 +14,9 @@ import { openPathChest } from "@/app/actions/app-avi-path";
 import { fillAvi } from "@/lib/app/copy-avi";
 import type { AviPathCopy } from "@/lib/app/copy-avi-path";
 import type { PathDest, PathNodeView, PathView } from "@/lib/app/avi/path";
+import { lessonById } from "@/lib/app/avi/lessons-content";
+import { dailyReview } from "@/lib/app/avi/lessons";
+import { appLocale } from "@/lib/app/copy";
 import type { GameData } from "@/lib/app/gamification/service";
 import { gameCopy, RejectionCard } from "../progress/game-parts";
 import { GameMilestone } from "../progress/game-milestones";
@@ -31,20 +34,24 @@ export function PathToday({
   path,
   t,
   hrefs,
-  monthCredits,
-}: {
+  monthCredits, lessonToday }: {
   data: Pick<TodayData, "locale" | "greeting" | "upNext" | "game" | "gameLinks">;
   path: PathView;
   t: AviPathCopy;
   hrefs: Record<PathDest, string>;
   monthCredits: number;
+  /** Fase 4 · a micro-lesson was done today (the daily review chip shows it as done). */
+  lessonToday?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = React.useState<string | null>(null);
   const { locale, game } = data;
 
   const week = game?.week ?? { goal: 3, done: 0 };
+  const lessonTitle = (id: string) => lessonById(id)?.t[appLocale(locale)].title ?? id;
+  const nodeHref = (n: PathNodeView) => (n.lesson ? `${hrefs.lesson}/${n.lesson}` : hrefs[n.dest]);
   const nodeLabel = (n: PathNodeView) => {
+    if (n.lesson) return fillAvi(t.nodes.lesson, { title: lessonTitle(n.lesson) });
     if (n.key.startsWith("apply")) return fillAvi(t.nodes.apply, { n: n.key.slice(5) });
     if (n.key.startsWith("week")) return fillAvi(t.nodes.week, { done: n.count?.target ?? 0, goal: week.goal });
     return t.nodes[n.key as keyof typeof t.nodes];
@@ -65,7 +72,7 @@ export function PathToday({
     state: u.state,
     items: u.items.map((it): TrailItem =>
       it.type === "node"
-        ? { type: "node", key: it.node.key, label: nodeLabel(it.node), state: it.node.state, stateLabel: t.state[it.node.state], href: hrefs[it.node.dest] }
+        ? { type: "node", key: it.node.key, label: nodeLabel(it.node), state: it.node.state, stateLabel: t.state[it.node.state], href: nodeHref(it.node) }
         : {
             type: "chest",
             key: it.chest.key,
@@ -77,7 +84,7 @@ export function PathToday({
     ),
   }));
 
-  const coach = coachFor(path, t, week);
+  const coach = coachFor(path, t, week, lessonTitle);
 
   const open = async (key: string) => {
     setBusy(key);
@@ -100,7 +107,15 @@ export function PathToday({
   return (
     <div className="mx-auto flex w-full max-w-[640px] min-w-0 flex-col">
       <PageHeader variant="greeting" title={data.greeting} />
-      {game && data.gameLinks && <Strip game={game} locale={locale} t={t} progressHref={data.gameLinks.progress} />}
+      {game && data.gameLinks && (
+        <Strip
+          game={game}
+          locale={locale}
+          t={t}
+          progressHref={data.gameLinks.progress}
+          review={path.units.find((u) => u.key === "interview")?.state === "done" ? { title: lessonTitle(dailyReview(game.today)), href: `${hrefs.lesson}/${dailyReview(game.today)}`, done: !!lessonToday } : null}
+        />
+      )}
       {game?.summary && data.gameLinks && <SummaryCard summary={game.summary} locale={locale} progressHref={data.gameLinks.progress} />}
       <MascotSay pose={coach.pose} live>
         {coach.text}
@@ -116,17 +131,18 @@ export function PathToday({
 }
 
 /** Avi's line: a ready chest first, then the next step; the whole path walked = the weekly line. */
-export function coachFor(path: PathView, t: AviPathCopy, week: { goal: number; done: number }): { text: string; pose: "bau" | "acenar" | "pensar" | "lembrar" | "celebrar" | "chama" } {
+export function coachFor(path: PathView, t: AviPathCopy, week: { goal: number; done: number }, lessonTitle: (id: string) => string = (id) => id): { text: string; pose: "bau" | "acenar" | "pensar" | "lembrar" | "celebrar" | "chama" } {
   if (path.readyChests.length) return { text: t.coach.chest, pose: "bau" };
   const n = path.current;
   if (!n) return week.done >= week.goal ? { text: t.coach.weekDone, pose: "celebrar" } : { text: t.coach.allDone, pose: "celebrar" };
   if (n.key.startsWith("apply")) return { text: fillAvi(t.coach.apply, { n: n.key.slice(5) }), pose: "chama" };
   if (n.key.startsWith("week")) return { text: fillAvi(t.coach.week, { done: week.done, goal: week.goal }), pose: "chama" };
+  if (n.lesson) return { text: fillAvi(t.coach.lesson, { title: lessonTitle(n.lesson) }), pose: "pensar" };
   const pose = n.key === "profile" ? "acenar" : n.key === "answer1" || n.key === "practice1" ? "pensar" : "lembrar";
   return { text: fillAvi(t.coach[n.key as "profile"], { done: n.count?.done ?? 0 }), pose };
 }
 
-function Strip({ game, locale, t, progressHref }: { game: GameData; locale: string; t: AviPathCopy; progressHref: string }) {
+function Strip({ game, locale, t, progressHref, review }: { game: GameData; locale: string; t: AviPathCopy; progressHref: string; review: { title: string; href: string; done: boolean } | null }) {
   const c = gameCopy(locale);
   const days = game.streak.days;
   const streakText = days === 1 ? t.strip.streakOne : fillAvi(t.strip.streak, { n: days });
@@ -139,6 +155,13 @@ function Strip({ game, locale, t, progressHref }: { game: GameData; locale: stri
         <Target aria-hidden="true" />
         {fillAvi(t.strip.week, { done: game.week.done, goal: game.week.goal })}
       </Link>
+      {/* Fase 4: once the Entrevista unit is walked, one review lesson a day (same for everyone that day). */}
+      {review && (
+        <Link href={review.href} className="v2-path-chip" data-done={review.done ? "" : undefined}>
+          {review.done ? <Check aria-hidden="true" /> : <GraduationCap aria-hidden="true" />}
+          {review.done ? t.strip.reviewDone : fillAvi(t.strip.review, { title: review.title })}
+        </Link>
+      )}
       <div className="v2-path-missions">
         <p className="v2-label">{t.strip.missions}</p>
         <ul>

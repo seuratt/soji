@@ -140,6 +140,7 @@ const toRow = (r: { day: string } & Omit<DayRow, "day">): DayRow => ({
   bonusXp: r.bonusXp,
   rejections: r.rejections,
   leagueXp: r.leagueXp,
+  lessons: r.lessons ?? 0,
 });
 
 /** Pure: the screen data from the state and the summary rows (exported for tests and the measurement script). */

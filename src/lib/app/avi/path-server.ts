@@ -38,7 +38,8 @@ export async function pathFacts(account: PathAccount, game: Pick<GameData, "toda
     settings.interviewEnabled
       ? db.interviewSim.findFirst({ where: { accountId: id, status: { in: PRACTICED } }, orderBy: { createdAt: "asc" }, select: { createdAt: true } })
       : Promise.resolve(null),
-    db.proGameEvent.findMany({ where: { accountId: id, kind: "path_chest" }, select: { ref: true } }),
+    // Opened chests and (fase 4) micro-lessons done, one read.
+    db.proGameEvent.findMany({ where: { accountId: id, kind: { in: ["path_chest", "lesson_done"] } }, orderBy: { createdAt: "asc" }, select: { kind: true, ref: true, createdAt: true }, take: 200 }),
   ]);
   const cvAt = [cvFile?.createdAt, cvVersion?.createdAt].filter((d): d is Date => !!d).sort((a, b) => +a - +b)[0] ?? null;
   const today = game?.today ?? new Date().toISOString().slice(0, 10);
@@ -53,7 +54,8 @@ export async function pathFacts(account: PathAccount, game: Pick<GameData, "toda
     practiceOn: settings.interviewEnabled,
     week: { key: weekOf(today), goal: game?.week.goal ?? 3, done: game?.week.done ?? 0 },
     since: settings.aviPathSince,
-    opened: new Set(opened.map((r) => r.ref)),
+    opened: new Set(opened.filter((r) => r.kind === "path_chest").map((r) => r.ref)),
+    lessons: new Map(opened.filter((r) => r.kind === "lesson_done").map((r) => [r.ref, r.createdAt] as const)),
   };
 }
 
@@ -72,3 +74,9 @@ export async function pathCreditsThisMonth(accountId: string, now = new Date(), 
   });
   return rows.reduce((s, r) => s + r.qty, 0);
 }
+
+/** Fase 4 · whether a micro-lesson gave its daily XP on `day` (the strip's "Lição do dia" shows it as done). */
+export async function lessonDoneOn(accountId: string, day: string, db = appDb()): Promise<boolean> {
+  return !!(await db.proGameEvent.findFirst({ where: { accountId, kind: "lesson", day }, select: { id: true } }));
+}
+

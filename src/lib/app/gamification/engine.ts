@@ -62,7 +62,9 @@ export type GameKind =
   | "save"
   | "cv"
   | "status"
-  | "chest";
+  | "chest"
+  /** Avi fase 4 · a micro-lesson done (10 XP, at most 1 a day, never league, never the weekly goal; keeps the day active). */
+  | "lesson";
 
 export type Tier = "quality" | "low" | "bonus" | "none";
 export const XP_RULES: Record<GameKind, { xp: number; tier: Tier }> = {
@@ -79,7 +81,10 @@ export const XP_RULES: Record<GameKind, { xp: number; tier: Tier }> = {
   cv: { xp: 5, tier: "low" },
   status: { xp: 2, tier: "low" },
   chest: { xp: 15, tier: "bonus" },
+  lesson: { xp: 10, tier: "bonus" },
 };
+/** Avi fase 4 · micro-lessons that give XP per day. */
+export const LESSONS_PER_DAY = 1;
 /** Most low-value XP per day (seeing, saving, CV edits, status changes). */
 export const LOW_XP_DAILY_CAP = 20;
 /** F2-I1: applications with no listing opened and no job link ("manual") give XP for at most 3 per day. */
@@ -109,8 +114,10 @@ export type DayRow = {
   rejections: number;
   /** Phase 2 F2-I1 · quality XP that counts in the league (manual applications never do). */
   leagueXp: number;
+  /** Avi fase 4 · micro-lessons done that day (they keep the day active). */
+  lessons: number;
 };
-export const emptyDay = (day: Day): DayRow => ({ day, views: 0, saves: 0, cv: 0, statusLogs: 0, followups: 0, applyCv: 0, quality: 0, qualityXp: 0, lowXp: 0, bonusXp: 0, rejections: 0, leagueXp: 0 });
+export const emptyDay = (day: Day): DayRow => ({ day, views: 0, saves: 0, cv: 0, statusLogs: 0, followups: 0, applyCv: 0, quality: 0, qualityXp: 0, lowXp: 0, bonusXp: 0, rejections: 0, leagueXp: 0, lessons: 0 });
 
 /** What one ledger row adds to its day (the undo subtracts the same). `cvAtConfirm` = a CV was linked at that moment. */
 export function dayDelta(kind: GameKind, xp: number, quality: number, cvAtConfirm = false, leagueXp = 0): Partial<Omit<DayRow, "day">> {
@@ -128,6 +135,7 @@ export function dayDelta(kind: GameKind, xp: number, quality: number, cvAtConfir
   if (kind === "status" || kind === "apply_bulk") d.statusLogs = 1;
   if (kind === "followup") d.followups = 1;
   if (kind === "rejection") d.rejections = 1;
+  if (kind === "lesson") d.lessons = 1;
   if ((kind === "apply_cv" || kind === "apply_confirmed") && cvAtConfirm) d.applyCv = 1;
   // An application or a stage move is also a status logged (the streak's "registar estado").
   if (kind === "apply_cv" || kind === "apply_confirmed" || kind === "interview" || kind === "offer" || kind === "rejection") d.statusLogs = 1;
@@ -143,7 +151,7 @@ export function xpOfDays(rows: readonly DayRow[]): number {
 
 /** The small daily task: 3 roles seen, or any save, CV edit, status, follow-up or quality action. */
 export const DAILY_VIEWS = 3;
-export const isActiveDay = (r: DayRow | undefined) => !!r && (r.views >= DAILY_VIEWS || r.saves > 0 || r.cv > 0 || r.statusLogs > 0 || r.followups > 0 || r.quality > 0);
+export const isActiveDay = (r: DayRow | undefined) => !!r && (r.views >= DAILY_VIEWS || r.saves > 0 || r.cv > 0 || r.statusLogs > 0 || r.followups > 0 || r.quality > 0 || (r.lessons ?? 0) > 0);
 
 /**
  * I1: an interview, offer or rejection only gives XP (and its milestone) on an application with real signals: opened

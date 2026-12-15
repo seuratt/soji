@@ -6,6 +6,7 @@
  *
  * - Units 1–3 are fixed: "Pronto para descolar" (profile, CV, 5 saved jobs), "Primeiras candidaturas" (5 applications),
  *   "Seguimento" (a follow-up, a recorded answer, an interview practice when that tool is on, 3 follow-ups).
+ * - Fase 4 (poll 15/12): unit 4 "Entrevista" holds the 8 micro-lessons (lessons-content.ts), chests after the 4th and 8th.
  * - Then a weekly unit repeats ("Semana"): the weekly goal split into up to 5 nodes, a chest at the end.
  * - Chests give 1 AI credit each (poll), at most 5 a month (`PATH_CREDITS_MONTH`), and only once the person has a real
  *   application. A chest reached before the switch went on (`since`) opens without credit ("old", poll: only from now on).
@@ -14,6 +15,8 @@
 export const PATH_CREDITS_MONTH = 5;
 export const PATH_CREDIT_PER_CHEST = 1;
 export const PATH_WEEK_NODES_MAX = 5;
+/** Fase 4: lesson ids in path order (same order as MICRO_LESSONS; kept here so the engine stays free of content). */
+export const PATH_LESSONS = ["star-basics", "star-practice", "about-you", "hard-questions", "your-questions", "interview-english", "remote-interview", "selection-tests"] as const;
 
 export type PathNodeKey =
   | "profile"
@@ -28,13 +31,14 @@ export type PathNodeKey =
   | "answer1"
   | "practice1"
   | "followup3"
-  | `week${number}`;
-export type PathUnitKey = "takeoff" | "first" | "follow" | "week";
+  | `week${number}`
+  | `lesson:${string}`;
+export type PathUnitKey = "takeoff" | "first" | "follow" | "interview" | "week";
 export type NodeState = "done" | "current" | "todo";
 export type ChestState = "locked" | "ready" | "opened" | "old";
 
 /** Where each step is done (the screen turns these into App links). */
-export type PathDest = "profile" | "cv" | "jobs" | "applications" | "interview";
+export type PathDest = "profile" | "cv" | "jobs" | "applications" | "interview" | "lesson";
 
 export type PathFacts = {
   /** Profile wizard finished (no reliable time: never used to date a chest). */
@@ -58,15 +62,24 @@ export type PathFacts = {
   since: Date | null;
   /** Chest keys already opened (ProGameEvent kind "path_chest"). */
   opened: ReadonlySet<string>;
+  /** Fase 4 · micro-lessons done: lesson id → first time done (ProGameEvent kind "lesson_done"). */
+  lessons: ReadonlyMap<string, Date>;
 };
 
-export type PathNodeView = { key: PathNodeKey; state: NodeState; dest: PathDest; /** progress words, e.g. 3 of 5 */ count?: { done: number; target: number } };
+export type PathNodeView = {
+  key: PathNodeKey;
+  state: NodeState;
+  dest: PathDest;
+  /** progress words, e.g. 3 of 5 */ count?: { done: number; target: number };
+  /** Fase 4 · the micro-lesson id of a lesson node. */
+  lesson?: string;
+};
 export type PathChestView = { key: string; state: ChestState };
 export type PathItem = { type: "node"; node: PathNodeView } | { type: "chest"; chest: PathChestView };
 export type PathUnitView = { key: PathUnitKey; index: number; state: "done" | "current" | "todo"; items: PathItem[] };
 export type PathView = { units: PathUnitView[]; current: PathNodeView | null; readyChests: string[]; hasApplied: boolean };
 
-type NodeDef = { key: PathNodeKey; dest: PathDest; done: boolean; at: Date | null; count?: { done: number; target: number } };
+type NodeDef = { key: PathNodeKey; dest: PathDest; done: boolean; at: Date | null; count?: { done: number; target: number }; lesson?: string };
 type ChestDef = { key: string; after: number };
 type UnitDef = { key: PathUnitKey; nodes: NodeDef[]; chests: ChestDef[] };
 
@@ -116,6 +129,11 @@ function unitDefs(f: PathFacts): UnitDef[] {
     },
     { key: "first", nodes: [1, 2, 3, 4, 5].map(apply), chests: [{ key: "first-3", after: 3 }, { key: "first-5", after: 5 }] },
     { key: "follow", nodes: follow, chests: [{ key: "follow", after: follow.length }] },
+    {
+      key: "interview",
+      nodes: PATH_LESSONS.map((id) => ({ key: `lesson:${id}` as PathNodeKey, dest: "lesson" as const, done: f.lessons.has(id), at: f.lessons.get(id) ?? null, lesson: id })),
+      chests: [{ key: "lessons-4", after: 4 }, { key: "lessons-8", after: PATH_LESSONS.length }],
+    },
     { key: "week", nodes: week, chests: [{ key: `week:${f.week.key}`, after: week.length }] },
   ];
 }
@@ -144,7 +162,7 @@ export function buildPath(f: PathFacts): PathView {
         blocked = true;
       } else state = "todo";
       if (state !== "done") unitDone = false;
-      const view: PathNodeView = { key: n.key, state, dest: n.dest, ...(n.count ? { count: n.count } : {}) };
+      const view: PathNodeView = { key: n.key, state, dest: n.dest, ...(n.count ? { count: n.count } : {}), ...(n.lesson ? { lesson: n.lesson } : {}) };
       if (state === "current") current = view;
       items.push({ type: "node", node: view });
       for (const c of u.chests.filter((c) => c.after === i + 1)) {
@@ -182,4 +200,4 @@ export const chestCredit = (usedThisMonth: number) => (usedThisMonth + PATH_CRED
 
 /** The ProCredit ref of a chest's credit (AI_CREDIT, qty 1). */
 export const chestCreditRef = (key: string) => `path:${key}`;
-export const isChestKey = (v: unknown): v is string => typeof v === "string" && /^(takeoff|first-3|first-5|follow|week:\d{4}-\d{2}-\d{2})$/.test(v);
+export const isChestKey = (v: unknown): v is string => typeof v === "string" && /^(takeoff|first-3|first-5|follow|lessons-4|lessons-8|week:\d{4}-\d{2}-\d{2})$/.test(v);

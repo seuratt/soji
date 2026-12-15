@@ -8,7 +8,7 @@ import { ondaCFor } from "@/lib/app/onda-c-server";
 import { gameView } from "@/lib/app/gamification/service";
 import { invitesModeNow } from "@/lib/app/invites/service";
 import { inviteCardVisible } from "@/lib/app/invites/card";
-import { pathCreditsThisMonth, pathView } from "@/lib/app/avi/path-server";
+import { pathCreditsThisMonth, lessonDoneOn, pathView } from "@/lib/app/avi/path-server";
 import { setupDone } from "@/lib/app/profile-wizard";
 import { AVI_PATH_COPY } from "@/lib/app/copy-avi-path";
 import { PathToday } from "@/components/app/v2/screens/today/path-today";
@@ -50,9 +50,10 @@ export default async function AppHome({
       jobs: appPath(l, "/jobs"),
       applications: appPath(l, "/applications"),
       interview: appPath(l, "/interview"),
+      lesson: appPath(l, "/licao"),
     };
-    const monthCredits = await pathCreditsThisMonth(account.id).catch(() => 0);
-    return <PathToday data={withGame} path={path} t={AVI_PATH_COPY[l]} hrefs={hrefs} monthCredits={monthCredits} />;
+    const [monthCredits, lessonToday] = await Promise.all([pathCreditsThisMonth(account.id).catch(() => 0), game ? lessonDoneOn(account.id, game.today).catch(() => false) : false]);
+    return <PathToday data={withGame} path={path} t={AVI_PATH_COPY[l]} hrefs={hrefs} monthCredits={monthCredits} lessonToday={lessonToday} />;
   }
   return <TodayScreen data={invite ? { ...withGame, invite } : withGame} jobsCopy={JOBS_COPY[l]} />;
 }

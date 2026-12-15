@@ -25,6 +25,7 @@ export async function saveAppSettings(fd: FormData) {
     job_prep_enabled: "jobPrepEnabled",
     cv_studio_public: "cvStudioPublic",
     avi_onboarding: "aviOnboarding",
+    avi_path: "aviPath",
     // Codex provider (Pedro, 2026-12-08): the new consent texts naming OpenAI, and Codex routing. Off by default.
     ai_codex_consent: "aiCodexConsent",
     gamification_chest_reward: "gamificationChestReward",
@@ -77,6 +78,11 @@ export async function saveAppSettings(fd: FormData) {
       // The cut-off for "new accounts" is the first time Onda B leaves "off"; it is never moved after that (only by hand).
       const since = await tx.appSetting.findUnique({ where: { key: "onda_b_since" } });
       if (mode !== "off" && !parseSince(since?.value)) await setAppSetting("onda_b_since", new Date().toISOString(), tx);
+    }
+    // Avi fase 2: the chests' cut-off is the first time the path goes on; it is never moved after that (only in the database).
+    if (fd.get("aviPath") === "on") {
+      const since = await tx.appSetting.findUnique({ where: { key: "avi_path_since" } });
+      if (!parseSince(since?.value)) await setAppSetting("avi_path_since", new Date().toISOString(), tx);
     }
     if (fd.has("ondaBPreview")) await setAppSetting("onda_b_preview", parseUiV2Preview(String(fd.get("ondaBPreview"))).join(","), tx);
     if (fd.has("ondaBSince")) {

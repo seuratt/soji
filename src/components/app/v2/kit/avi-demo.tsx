@@ -5,8 +5,31 @@ import { Section } from "../ui/section";
 import { MascotSay } from "../ui/mascot-say";
 import { Ignite } from "../ui/ignite";
 import { Button } from "../ui/button";
+import { PathTrail, type TrailUnit } from "../ui/path-trail";
+import { toast } from "../ui/toast";
 
-/** Avi fase 1 · MascotSay and Ignite for the v2 kit (/app/kit#avi). Example texts only. */
+const TRAIL: TrailUnit[] = [
+  { key: "u1", eyebrow: "Unidade 1", name: "Pronto para descolar", body: "Perfil, CV e as primeiras vagas.", state: "done", items: [], collapsed: true, summary: "Unidade feita" },
+  {
+    key: "u2",
+    eyebrow: "Unidade 2",
+    name: "Primeiras candidaturas",
+    body: "Cinco candidaturas, uma de cada vez.",
+    state: "current",
+    items: [
+      { type: "node", key: "a1", label: "Candidatura 1", state: "done", stateLabel: "feito", href: "#avi" },
+      { type: "node", key: "a2", label: "Candidatura 2", state: "done", stateLabel: "feito", href: "#avi" },
+      { type: "node", key: "a3", label: "Candidatura 3", state: "done", stateLabel: "feito", href: "#avi" },
+      { type: "chest", key: "c1", label: "Abrir baú", state: "ready", stateLabel: "Baú pronto a abrir" },
+      { type: "node", key: "a4", label: "Candidatura 4", state: "current", stateLabel: "próximo passo", href: "#avi" },
+      { type: "node", key: "a5", label: "Candidatura 5", state: "todo", stateLabel: "por fazer" },
+      { type: "chest", key: "c2", label: "Abrir baú", state: "locked", stateLabel: "Baú fechado", hint: "Abre-se depois da tua primeira candidatura." },
+    ],
+  },
+  { key: "u3", eyebrow: "Unidade 3", name: "Seguimento", body: "Seguimentos, respostas e treino de entrevista.", state: "todo", items: [], collapsed: true, summary: "4 passos" },
+];
+
+/** Avi fase 1 + 2 · MascotSay, Ignite and PathTrail for the v2 kit (/app/kit#avi). Example texts only. */
 export function AviDemo() {
   const [done, setDone] = React.useState(false);
   return (
@@ -16,6 +39,9 @@ export function AviDemo() {
       </Section>
       <Section title="Avi fala (empilhado)" meta="MascotSay layout=stack size=xl">
         <MascotSay pose="acenar" layout="stack" size="xl">Olá! Eu sou o Avi.</MascotSay>
+      </Section>
+      <Section title="O Caminho" meta="PathTrail">
+        <PathTrail units={TRAIL} startLabel="Começar" label="O teu caminho" onOpenChest={() => toast.success("+1 crédito de IA.")} />
       </Section>
       <Section title="Descolar" meta="Ignite">
         <Ignite label="Arrasta para descolar" doneLabel="Dia 1!" done={done} onIgnite={() => setDone(true)} />

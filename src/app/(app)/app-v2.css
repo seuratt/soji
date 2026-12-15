@@ -4164,3 +4164,55 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   .soji-app[data-ui="v2"] .v2-avi-job, .soji-app[data-ui="v2"] .v2-avi-good, .soji-app[data-ui="v2"] .v2-avi-reaction { animation: v2-avi-in var(--v2-dur-base) var(--v2-ease-out); }
   @keyframes v2-avi-in { from { opacity: 0; transform: translateY(8px); } }
 }
+
+/* ── Avi fase 2 · O Caminho (PathTrail) ───────────────────────────────────────────────────────────────────────────── */
+.soji-app[data-ui="v2"] .v2-trail { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
+.soji-app[data-ui="v2"] .v2-trail-unit { list-style: none; }
+.soji-app[data-ui="v2"] .v2-trail-head { padding: 16px 18px; border-radius: var(--v2-r-xl); background: var(--v2-brand-btn); color: #fff; }
+.soji-app[data-ui="v2"] .v2-trail-unit[data-state="done"] .v2-trail-head { background: var(--v2-success-soft); color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-trail-unit[data-state="todo"] .v2-trail-head { background: var(--v2-surface-2); color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-trail-eyebrow { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.85; }
+.soji-app[data-ui="v2"] .v2-trail-name { margin: 2px 0 0; font-size: 19px; line-height: 1.25; font-weight: 800; }
+.soji-app[data-ui="v2"] .v2-trail-body { margin: 2px 0 0; font-size: 14px; line-height: 1.4; opacity: 0.9; }
+.soji-app[data-ui="v2"] .v2-trail-steps { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 14px; }
+.soji-app[data-ui="v2"] .v2-trail-item { --v2-trail-x: 0; --v2-trail-node: 64px; position: relative; height: calc(var(--v2-trail-node) + 8px); }
+.soji-app[data-ui="v2"] .v2-trail-hit { position: absolute; top: 4px; left: calc(50% - var(--v2-trail-node) / 2 + var(--v2-trail-x) * 44px); display: flex; align-items: center; gap: 12px; border: 0; padding: 0; background: none; color: var(--v2-fg); text-decoration: none; font: inherit; text-align: start; }
+.soji-app[data-ui="v2"] .v2-trail-item[data-side="left"] .v2-trail-hit { flex-direction: row-reverse; left: auto; right: calc(50% - var(--v2-trail-node) / 2 - var(--v2-trail-x) * 44px); text-align: end; }
+.soji-app[data-ui="v2"] .v2-trail-node { flex: none; width: var(--v2-trail-node); height: var(--v2-trail-node); border-radius: 50%; display: grid; place-items: center; background: var(--v2-surface-2); border: 2px solid var(--v2-border-strong); color: var(--v2-fg-3); box-shadow: 0 5px 0 var(--v2-border-strong); }
+.soji-app[data-ui="v2"] .v2-trail-node svg { width: 28px; height: 28px; }
+.soji-app[data-ui="v2"] .v2-trail-node[data-state="done"] { background: var(--v2-brand-btn); border-color: var(--v2-brand-btn-press); color: #fff; box-shadow: 0 5px 0 var(--v2-brand-btn-press); }
+.soji-app[data-ui="v2"] .v2-trail-node[data-state="current"] { background: var(--v2-warn); border-color: var(--v2-warn); color: #241a05; box-shadow: 0 5px 0 color-mix(in srgb, var(--v2-warn) 60%, #000), 0 0 0 6px var(--v2-warn-soft); }
+.soji-app[data-ui="v2"] .v2-trail-dot { width: 14px; height: 14px; border-radius: 50%; background: currentColor; opacity: 0.6; }
+.soji-app[data-ui="v2"] .v2-trail-chest[data-state="ready"] { background: var(--v2-warn-soft); border-color: var(--v2-warn); color: var(--v2-fg); box-shadow: 0 5px 0 var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-trail-chest[data-state="opened"], .soji-app[data-ui="v2"] .v2-trail-chest[data-state="old"] { background: var(--v2-surface); color: var(--v2-fg-2); box-shadow: none; }
+.soji-app[data-ui="v2"] .v2-trail-label { display: grid; gap: 2px; max-width: min(200px, calc(50vw - 60px)); font-size: 15px; line-height: 1.3; font-weight: 700; }
+.soji-app[data-ui="v2"] .v2-trail-hit[data-state="todo"] .v2-trail-label { color: var(--v2-fg-2); font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-trail-hint { font-size: 13px; font-weight: 500; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-trail-bubble { position: absolute; bottom: calc(100% + 6px); left: calc(var(--v2-trail-node) / 2); transform: translateX(-50%); padding: 5px 12px; border-radius: var(--v2-r-md); background: var(--v2-surface-raised); border: 2px solid var(--v2-border); color: var(--v2-brand-text); font-size: 13px; font-weight: 800; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.04em; }
+.soji-app[data-ui="v2"] .v2-trail-item[data-side="left"] .v2-trail-bubble { left: auto; right: calc(var(--v2-trail-node) / 2); transform: translateX(50%); }
+.soji-app[data-ui="v2"] .v2-trail-item[aria-current="step"] { margin-top: 30px; }
+.soji-app[data-ui="v2"] a.v2-trail-hit:focus-visible .v2-trail-node, .soji-app[data-ui="v2"] button.v2-trail-hit:focus-visible .v2-trail-node { outline: 3px solid var(--v2-brand); outline-offset: 3px; }
+.soji-app[data-ui="v2"] a.v2-trail-hit:active .v2-trail-node, .soji-app[data-ui="v2"] button.v2-trail-hit:active .v2-trail-node { transform: translateY(4px); box-shadow: 0 1px 0 var(--v2-border-strong); }
+.soji-app[data-ui="v2"] button.v2-trail-hit { cursor: pointer; }
+.soji-app[data-ui="v2"] button.v2-trail-hit:disabled { cursor: progress; opacity: 0.7; }
+@media (prefers-reduced-motion: no-preference) {
+  .soji-app[data-ui="v2"] .v2-trail-node[data-state="current"], .soji-app[data-ui="v2"] .v2-trail-chest[data-state="ready"] { animation: v2-trail-bob 2.4s var(--v2-ease-out) infinite; }
+  @keyframes v2-trail-bob { 50% { transform: translateY(-4px); } }
+}
+
+/* Path screen: Avi coach + compact missions strip. */
+.soji-app[data-ui="v2"] .v2-path-strip { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; align-items: stretch; margin-bottom: 16px; }
+.soji-app[data-ui="v2"] .v2-path-chip { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: var(--v2-r-lg); background: var(--v2-surface); border: 1px solid var(--v2-border); color: var(--v2-fg); font-weight: 700; font-size: 14px; text-decoration: none; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-path-chip svg { width: 18px; height: 18px; }
+.soji-app[data-ui="v2"] .v2-path-missions { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: var(--v2-r-lg); background: var(--v2-surface); border: 1px solid var(--v2-border); min-width: 0; }
+.soji-app[data-ui="v2"] .v2-path-missions ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.soji-app[data-ui="v2"] .v2-path-missions a { display: inline-flex; gap: 4px; align-items: center; color: var(--v2-fg); font-size: 13px; text-decoration: none; }
+.soji-app[data-ui="v2"] .v2-path-missions a[data-done] { color: var(--v2-fg-2); text-decoration: line-through; }
+.soji-app[data-ui="v2"] .v2-path-missions svg { width: 14px; height: 14px; flex: none; }
+.soji-app[data-ui="v2"] .v2-path-month { margin: 12px 0 0; text-align: center; color: var(--v2-fg-2); font-size: 13px; }
+@media (max-width: 560px) {
+  .soji-app[data-ui="v2"] .v2-path-strip { grid-template-columns: 1fr 1fr; }
+  .soji-app[data-ui="v2"] .v2-path-missions { grid-column: 1 / -1; }
+}
+.soji-app[data-ui="v2"] .v2-trail-summary { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 14px; font-weight: 700; }
+.soji-app[data-ui="v2"] .v2-trail-summary svg { width: 16px; height: 16px; color: var(--v2-success); }

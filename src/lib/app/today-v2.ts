@@ -57,7 +57,7 @@ const shortDay = (d: Date, l: AppLocale, timeZone: string) => {
  * and their history, finance this month and the goal, works, profile completeness, reminders, AI preparations, the
  * weekly picks and the jobs feed. Every text is built here, in the account's locale and time zone.
  */
-export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now = new Date(), opts: { game?: GameData | null; /** Onda A: the 3-step wizard (the set-up counts 3 steps). */ quick?: boolean; /** Onda C: "3 jobs today". */ ondaC?: boolean } = {}): Promise<TodayData> {
+export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now = new Date(), opts: { game?: GameData | null; /** Onda A: the 3-step wizard (the set-up counts 3 steps). */ quick?: boolean; /** Onda C: "3 jobs today". */ ondaC?: boolean; /** Avi path (fase 2): skip the job lists (matching) the path screen does not show. */ lean?: boolean } = {}): Promise<TodayData> {
   const c = HOME_COPY[l].v2;
   const tz = account.timezone;
   const today = todayIn(tz, now);
@@ -238,11 +238,11 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   const [week, forYou, academy] = await Promise.all([
     loadWeek(account, ent, l, now, today).catch(() => null),
     // Not scored (free, read-only or expired): recent real jobs, never the Monday promise (APP-523 QA I2).
-    (ent.can("alerts", "view") ? loadForYou(account, ent, l, now) : loadRecentFree(account, l, now)).catch(() => null),
+    opts.lean ? Promise.resolve(null) : (ent.can("alerts", "view") ? loadForYou(account, ent, l, now) : loadRecentFree(account, l, now)).catch(() => null),
     loadAcademy(account, ent, l).catch(() => null),
   ]);
 
-  const today3 = opts.ondaC ? await loadTodayThree(account, ent, l, now).catch(() => null) : null;
+  const today3 = opts.ondaC && !opts.lean ? await loadTodayThree(account, ent, l, now).catch(() => null) : null;
 
   // "A seguir": only dated, real things (interviews, tests, reminders, payments, work ends); never the Monday promise,
   // never an empty agenda, never the step already in the block above.

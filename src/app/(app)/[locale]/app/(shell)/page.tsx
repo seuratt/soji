@@ -8,6 +8,10 @@ import { ondaCFor } from "@/lib/app/onda-c-server";
 import { gameView } from "@/lib/app/gamification/service";
 import { invitesModeNow } from "@/lib/app/invites/service";
 import { inviteCardVisible } from "@/lib/app/invites/card";
+import { pathCreditsThisMonth, pathView } from "@/lib/app/avi/path-server";
+import { setupDone } from "@/lib/app/profile-wizard";
+import { AVI_PATH_COPY } from "@/lib/app/copy-avi-path";
+import { PathToday } from "@/components/app/v2/screens/today/path-today";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +24,7 @@ export async function generateMetadata({
 }
 
 /**
- * Hoje (APP-100, v2 APP-521/522/523) for every plan. The free plan gets the set-up banner, its own tasks and recent real
+ * Hoje (APP-100, v2 APP-521/522/523) for every plan; with `avi_path` on, the Avi path (fase 2). The free plan gets the set-up banner, its own tasks and recent real
  * jobs with the value hidden (R4.4).
  */
 export default async function AppHome({
@@ -33,9 +37,22 @@ export default async function AppHome({
   if (!account) return null;
   // APP-554: missions + weekly ring, from the same cached result as the shell's top bar (once per request, no writes).
   const game = await gameView(account.id, account.email, account.timezone, appPath(l)).catch(() => null);
-  const data = await loadTodayV2(account, ent, l, undefined, { game, quick: await ondaAFor(account), ondaC: await ondaCFor(account) });
+  // Avi fase 2 (docs/AVI_FASE2_CAMINHO.md): with `avi_path` on, Hoje is the path (and skips the job lists it does not show).
+  const path = await pathView(account, game).catch(() => null);
+  const data = await loadTodayV2(account, ent, l, undefined, { game, quick: await ondaAFor(account), ondaC: await ondaCFor(account), lean: !!path });
   // Invites (spec 2026-12-07): the closable card while invites are live; nothing at all with the switch off.
   const invite = inviteCardVisible(await invitesModeNow().catch(() => "off" as const), account.uiTips) ? { href: appPath(l, "/referrals") } : null;
   const withGame = game ? { ...data, gameLinks: { progress: appPath(l, "/progress"), applications: appPath(l, "/applications"), base: appPath(l) } } : data;
+  if (path) {
+    const hrefs = {
+      profile: appPath(l, setupDone(account) ? "/profile" : "/onboarding"),
+      cv: appPath(l, "/cv"),
+      jobs: appPath(l, "/jobs"),
+      applications: appPath(l, "/applications"),
+      interview: appPath(l, "/interview"),
+    };
+    const monthCredits = await pathCreditsThisMonth(account.id).catch(() => 0);
+    return <PathToday data={withGame} path={path} t={AVI_PATH_COPY[l]} hrefs={hrefs} monthCredits={monthCredits} />;
+  }
   return <TodayScreen data={invite ? { ...withGame, invite } : withGame} jobsCopy={JOBS_COPY[l]} />;
 }

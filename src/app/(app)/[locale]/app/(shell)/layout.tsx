@@ -28,6 +28,8 @@ import { BILLING_V2_COPY } from "@/lib/app/copy-billing-v2";
 import { invitesModeNow } from "@/lib/app/invites/service";
 import { appV3For } from "@/lib/app/ui-v3";
 import { CvDraftImport } from "@/components/app/v2/screens/profile/cv-editor/cv-draft-import";
+import { AviDraftImport } from "@/components/app/v2/screens/avi/avi-draft-import";
+import { AVI_COPY } from "@/lib/app/copy-avi";
 import { PUBLIC_STUDIO_COPY } from "@/lib/app/copy-cv-studio-public";
 
 /** Whole days left until `end` (request time; a server component renders once per request). */
@@ -122,6 +124,8 @@ export default async function ShellLayout({ children, params }: { children: Reac
       {banner}
       {/* Public CV Studio (2026-12-14): a CV written before signing up comes in once. */}
       <CvDraftImport locale={lc} imported={PUBLIC_STUDIO_COPY[lc].imported} failed={PUBLIC_STUDIO_COPY[lc].importFailed} />
+      {/* Avi fase 1 (2026-12-15): the public first flight comes in once after sign-up. */}
+      {settings.aviOnboarding || process.env.NODE_ENV === "development" ? <AviDraftImport locale={lc} failed={AVI_COPY[lc].import.failed} /> : null}
       {children}
     </AppShellV2>
   );

@@ -4105,3 +4105,62 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-studio-start-logo:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 3px; }
 .soji-app[data-ui="v2"] .v2-studio-start-logo .v2-logo { display: block; width: 36px; height: 36px; border-radius: 10px; }
 .soji-app[data-ui="v2"] .v2-studio-ai { margin-left: auto; }
+
+/* ── Avi fase 1 · Primeiro voo (2026-12-15) ─────────────────────────────────────────────────────────────────────── */
+/* MascotSay: Avi + speech bubble. */
+.soji-app[data-ui="v2"] .v2-mascot--xl { width: 160px; height: 160px; }
+.soji-app[data-ui="v2"] .v2-say { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; }
+.soji-app[data-ui="v2"] .v2-say--stack { flex-direction: column; text-align: center; gap: 18px; margin-top: 24px; }
+.soji-app[data-ui="v2"] .v2-say-bubble { position: relative; margin: 0; padding: 12px 16px; border: 2px solid var(--v2-border); border-radius: var(--v2-r-lg); background: var(--v2-surface); color: var(--v2-fg); font-size: 17px; line-height: 1.4; font-weight: 600; max-width: 420px; }
+.soji-app[data-ui="v2"] .v2-say--side .v2-say-bubble::before { content: ""; position: absolute; left: -9px; top: 50%; width: 14px; height: 14px; background: var(--v2-surface); border-left: 2px solid var(--v2-border); border-bottom: 2px solid var(--v2-border); transform: translateY(-50%) rotate(45deg); }
+.soji-app[data-ui="v2"] .v2-say--stack .v2-say-bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 14px; height: 14px; background: var(--v2-surface); border-right: 2px solid var(--v2-border); border-bottom: 2px solid var(--v2-border); transform: translateX(-50%) rotate(45deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .soji-app[data-ui="v2"] .v2-say--stack .v2-say-mascot { animation: v2-avi-bob 3.2s var(--v2-ease-out) infinite; }
+  @keyframes v2-avi-bob { 50% { transform: translateY(-6px); } }
+}
+
+/* Ignite: "Arrasta para descolar". */
+.soji-app[data-ui="v2"] .v2-ignite { --v2-ignite-h: 56px; --v2-ignite-share: 0; position: relative; height: var(--v2-ignite-h); border-radius: var(--v2-r-pill); background: var(--v2-surface-2); border: 2px solid var(--v2-border); overflow: hidden; user-select: none; touch-action: pan-y; margin-top: 24px; }
+.soji-app[data-ui="v2"] .v2-ignite-fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--v2-ignite-h) + (100% - var(--v2-ignite-h)) * var(--v2-ignite-share)); background: var(--v2-warn-soft); }
+.soji-app[data-ui="v2"] .v2-ignite-text { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; color: var(--v2-fg-2); padding-left: var(--v2-ignite-h); }
+.soji-app[data-ui="v2"] .v2-ignite-handle { position: absolute; top: 2px; left: calc(2px + (100% - var(--v2-ignite-h)) * var(--v2-ignite-share)); width: calc(var(--v2-ignite-h) - 8px); height: calc(var(--v2-ignite-h) - 8px); border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--v2-brand-btn); color: #fff; cursor: grab; touch-action: none; }
+.soji-app[data-ui="v2"] .v2-ignite-handle svg { width: 22px; height: 22px; }
+.soji-app[data-ui="v2"] .v2-ignite-handle:focus-visible { outline: 3px solid var(--v2-warn); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-ignite[data-done] .v2-ignite-fill { background: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-ignite[data-done] .v2-ignite-text { color: #241a05; padding: 0 var(--v2-ignite-h) 0 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .soji-app[data-ui="v2"] .v2-ignite:not(:active) .v2-ignite-handle { transition: left var(--v2-dur-base) var(--v2-ease-out); }
+  .soji-app[data-ui="v2"] .v2-ignite:not(:active) .v2-ignite-fill { transition: width var(--v2-dur-base) var(--v2-ease-out); }
+}
+
+/* First-flight screen. */
+.soji-app[data-ui="v2"] .v2-avi { display: flex; flex-direction: column; }
+.soji-app[data-ui="v2"] .v2-avi-reaction { margin: 0 0 12px; padding: 8px 12px; border-radius: var(--v2-r-md); background: var(--v2-success-soft); color: var(--v2-fg); font-weight: 600; align-self: flex-start; }
+.soji-app[data-ui="v2"] .v2-avi-big { margin: 8px 0 0; text-align: center; font-size: 56px; line-height: 1; font-weight: 800; color: var(--v2-brand-text); font-variant-numeric: tabular-nums; }
+.soji-app[data-ui="v2"] .v2-avi-big span { display: block; margin-top: 6px; font-size: 15px; font-weight: 600; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-avi-note { text-align: center; margin-top: 12px; }
+.soji-app[data-ui="v2"] .v2-avi-note svg { display: inline; width: 16px; height: 16px; vertical-align: -3px; color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-avi-loading { text-align: center; color: var(--v2-fg-2); margin: 24px 0; }
+.soji-app[data-ui="v2"] .v2-avi-offer { margin-top: 24px; padding: 20px; border-radius: var(--v2-r-xl); border: 2px solid var(--v2-brand); background: var(--v2-brand-soft); display: flex; flex-direction: column; gap: 10px; }
+.soji-app[data-ui="v2"] .v2-avi-offer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-avi-offer li { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-avi-offer li svg { width: 18px; height: 18px; color: var(--v2-success); flex: none; }
+.soji-app[data-ui="v2"] .v2-avi-tag { display: inline-flex; gap: 6px; align-items: center; align-self: flex-start; padding: 4px 10px; border-radius: var(--v2-r-pill); background: var(--v2-brand-btn); color: #fff; font-size: 13px; font-weight: 700; }
+.soji-app[data-ui="v2"] .v2-avi-tag svg { width: 14px; height: 14px; }
+.soji-app[data-ui="v2"] .v2-avi-mission { display: flex; flex-direction: column; gap: 14px; }
+.soji-app[data-ui="v2"] .v2-avi-mission-top { display: flex; justify-content: space-between; align-items: center; }
+.soji-app[data-ui="v2"] .v2-avi-combo { padding: 3px 10px; border-radius: var(--v2-r-pill); background: var(--v2-warn-soft); color: var(--v2-fg); font-weight: 800; font-size: 13px; }
+.soji-app[data-ui="v2"] .v2-avi-job { padding: 20px; border-radius: var(--v2-r-xl); border: 2px solid var(--v2-border); background: var(--v2-surface); display: grid; gap: 4px; }
+.soji-app[data-ui="v2"] .v2-avi-job p { margin: 0; }
+.soji-app[data-ui="v2"] .v2-avi-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.soji-app[data-ui="v2"] .v2-avi-good { margin: 0; padding: 14px; border-radius: var(--v2-r-lg); background: var(--v2-success-soft); font-weight: 800; display: flex; gap: 8px; align-items: center; }
+.soji-app[data-ui="v2"] .v2-avi-good svg { width: 20px; height: 20px; color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-avi-day { display: grid; justify-items: center; gap: 8px; text-align: center; margin-top: 24px; }
+.soji-app[data-ui="v2"] .v2-avi-day p { margin: 0; }
+.soji-app[data-ui="v2"] .v2-avi-foot { display: flex; gap: 10px; align-items: center; width: 100%; }
+.soji-app[data-ui="v2"] .v2-avi-foot-main { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-avi-bar2 { display: grid; gap: 8px; width: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .soji-app[data-ui="v2"] .v2-avi-job, .soji-app[data-ui="v2"] .v2-avi-good, .soji-app[data-ui="v2"] .v2-avi-reaction { animation: v2-avi-in var(--v2-dur-base) var(--v2-ease-out); }
+  @keyframes v2-avi-in { from { opacity: 0; transform: translateY(8px); } }
+}

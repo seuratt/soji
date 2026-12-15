@@ -9,6 +9,7 @@ import { LayersDemo } from "./layers-demo";
 import { ListsDemo } from "./lists-demo";
 import { GameDemo } from "./game-demo";
 import { Game2Demo } from "./game2-demo";
+import { AviDemo } from "./avi-demo";
 import { AiDemo } from "./ai-demo";
 import { AuraDemo } from "./aura-demo";
 import { MotionDemo } from "./motion-demo";
@@ -23,6 +24,7 @@ const PARTS = [
   { id: "vazios", label: "Vazios e carregamento", doc: "vazios", node: <EmptyDemo /> },
   { id: "progresso", label: "Progresso", doc: "progresso", node: <GameDemo /> },
   { id: "liga", label: "Liga e convites", doc: "progresso", node: <Game2Demo /> },
+  { id: "avi", label: "Avi", doc: "progresso", node: <AviDemo /> },
   { id: "ia", label: "IA no CV", doc: "ia-no-cv", node: <AiDemo /> },
   { id: "aura", label: "Aura Pro", doc: "aura-pro", node: <AuraDemo /> },
   { id: "motion", label: "Motion", doc: "motion", node: <MotionDemo /> },

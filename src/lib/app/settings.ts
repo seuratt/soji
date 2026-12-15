@@ -19,8 +19,8 @@ export const APP_ADMISSIONS_KEY = "app_admissions_open";
  */
 export const APP_PUBLIC_LAUNCH_KEY = "app_public_launch";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview" | "onda_b" | "onda_b_preview" | "onda_b_since" | "onda_b_anchor" | "onda_b_moments" | "free_job_details_week" | "onda_c" | "onda_c_preview" | "app_v3" | "app_v3_preview" | "cv_studio_public" | "avi_onboarding" | "avi_path" | "avi_path_since";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview", "onda_b", "onda_b_preview", "onda_b_since", "onda_b_anchor", "onda_b_moments", "free_job_details_week", "onda_c", "onda_c_preview", "app_v3", "app_v3_preview", "cv_studio_public", "avi_onboarding", "avi_path", "avi_path_since"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview" | "onda_b" | "onda_b_preview" | "onda_b_since" | "onda_b_anchor" | "onda_b_moments" | "free_job_details_week" | "onda_c" | "onda_c_preview" | "app_v3" | "app_v3_preview" | "cv_studio_public" | "avi_onboarding" | "avi_path" | "avi_path_since" | "avi_lesson";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview", "onda_b", "onda_b_preview", "onda_b_since", "onda_b_anchor", "onda_b_moments", "free_job_details_week", "onda_c", "onda_c_preview", "app_v3", "app_v3_preview", "cv_studio_public", "avi_onboarding", "avi_path", "avi_path_since", "avi_lesson"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -71,6 +71,8 @@ export type AppSettings = {
   aviPath: boolean;
   /** When `avi_path` first went on (set by itself): chests reached before it open without credit (poll 15/12). */
   aviPathSince: Date | null;
+  /** Avi fase 3 (docs/AVI_FASE3_LICAO.md): the apply flow as a lesson (step bar, Avi lines, ceremony with the quality combo). */
+  aviLesson: boolean;
   /**
    * IGNORED since APP-539 (v2 is the only App UI; the keys stay readable, nothing deletes them, admin shows them read-only).
    * Was: UX/UI redesign v2 switch (PLANO_REDESIGN_UX_UI.md §3, APP-500). off: everyone sees v1; preview: only the e-mails in `uiV2Preview`;
@@ -234,6 +236,7 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     aviOnboarding: get("avi_onboarding") === "true",
     aviPath: get("avi_path") === "true",
     aviPathSince: parseSince(get("avi_path_since")),
+    aviLesson: get("avi_lesson") === "true",
     uiV2: parseUiV2Mode(get("app_v2")),
     uiV2Preview: parseUiV2Preview(get("app_v2_preview")),
     gamification: parseUiV2Mode(get("gamification")),

@@ -6,6 +6,7 @@ import { MascotSay } from "../ui/mascot-say";
 import { Ignite } from "../ui/ignite";
 import { Button } from "../ui/button";
 import { PathTrail, type TrailUnit } from "../ui/path-trail";
+import { LessonBar } from "../ui/lesson-bar";
 import { toast } from "../ui/toast";
 
 const TRAIL: TrailUnit[] = [
@@ -29,7 +30,7 @@ const TRAIL: TrailUnit[] = [
   { key: "u3", eyebrow: "Unidade 3", name: "Seguimento", body: "Seguimentos, respostas e treino de entrevista.", state: "todo", items: [], collapsed: true, summary: "4 passos" },
 ];
 
-/** Avi fase 1 + 2 · MascotSay, Ignite and PathTrail for the v2 kit (/app/kit#avi). Example texts only. */
+/** Avi fases 1–3 · MascotSay, Ignite, PathTrail and LessonBar for the v2 kit (/app/kit#avi). Example texts only. */
 export function AviDemo() {
   const [done, setDone] = React.useState(false);
   return (
@@ -42,6 +43,9 @@ export function AviDemo() {
       </Section>
       <Section title="O Caminho" meta="PathTrail">
         <PathTrail units={TRAIL} startLabel="Começar" label="O teu caminho" onOpenChest={() => toast.success("+1 crédito de IA.")} />
+      </Section>
+      <Section title="Candidatura-lição" meta="LessonBar">
+        <LessonBar label="Progresso da candidatura" stepText="Passo 2 de 5 · Preparar" index={2} total={5} say="Estou a adaptar o teu CV a esta vaga. Demora uns minutos." pose="pensar" />
       </Section>
       <Section title="Descolar" meta="Ignite">
         <Ignite label="Arrasta para descolar" doneLabel="Dia 1!" done={done} onIgnite={() => setDone(true)} />

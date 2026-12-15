@@ -29,6 +29,11 @@ import { CV_DOC_LOCALES } from "@/lib/cv/cv-options";
 import { intlLocale } from "@/lib/app/money";
 import { LetterBlock, MessageEditor, PrepCvReview, useFlags } from "./apply-review-ai";
 import { FlagNote, FlagNotice, NotVerifiedLine } from "@/components/app/v2/ui/flag-note";
+import { LessonBar } from "@/components/app/v2/ui/lesson-bar";
+import { useAviFlags } from "@/components/app/v2/screens/avi/avi-flags";
+import { AVI_LESSON_COPY } from "@/lib/app/copy-avi-lesson";
+import { fillAvi } from "@/lib/app/copy-avi";
+import { lessonIndex, lessonStepOf } from "@/lib/app/avi/lesson";
 
 type T = (typeof APPLY_V2_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
@@ -118,6 +123,8 @@ export function ApplyDialog(props: ApplyDialogProps) {
   const shown: ApplyStep = applyShownStep(step, status, holding);
   const usingPrep = shown === "review" && prepRow?.status === "READY" && (source === "prep" || step === "progress");
   const picked = props.cvs.find((c) => c.key === cvKey) ?? null;
+  // Avi fase 3: the lesson bar (switch avi_lesson, via the shell's AviFlagsProvider). Off = the dialog exactly as before.
+  const { lesson } = useAviFlags();
 
   // QA M10: each new step puts the focus on its title, so a screen reader hears it (the opening is the Dialog's own rule).
   const titleRef = React.useRef<HTMLHeadingElement>(null);
@@ -137,6 +144,7 @@ export function ApplyDialog(props: ApplyDialogProps) {
             {props.job.title} · {props.job.company}
           </DialogDescription>
         </DialogHeader>
+        {lesson && <ApplyLessonBar shown={shown} locale={props.locale} />}
         {shown === "choose" && (
           <ChooseStep
             {...props}
@@ -726,3 +734,21 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
     </div>
   );
 }
+
+/** Avi fase 3 · "Passo 2 de 5 · Preparar" + Avi's line for the dialog's step (choose/progress/review = steps 1–3 of 5). */
+function ApplyLessonBar({ shown, locale }: { shown: ApplyStep; locale: string }) {
+  const c = AVI_LESSON_COPY[appLocale(locale)].bar;
+  const step = lessonStepOf(shown);
+  const n = lessonIndex(step);
+  return (
+    <LessonBar
+      label={c.label}
+      stepText={fillAvi(c.step, { n, name: c.names[step] })}
+      index={n}
+      total={5}
+      say={c.say[shown === "choose" ? "cv" : shown === "progress" ? "prepare" : "review"]}
+      pose={shown === "progress" ? "pensar" : "lembrar"}
+    />
+  );
+}
+

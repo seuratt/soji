@@ -17,6 +17,10 @@ import { appLocale } from "@/lib/app/copy";
 import { intlLocale } from "@/lib/app/money";
 import { payAnswer, payRanges, whereAnswer, type DoneQuestion } from "@/lib/app/apply-done";
 import type { WorkType } from "@/lib/app/profile-wizard";
+import { useAviFlags } from "@/components/app/v2/screens/avi/avi-flags";
+import { AVI_LESSON_COPY } from "@/lib/app/copy-avi-lesson";
+import { applyLesson, type LessonResult } from "@/app/actions/app-avi-lesson";
+import { LessonCeremony } from "./apply-lesson";
 
 /**
  * "Candidatura registada" (Pedro 2026-12-13, end-to-end test). Opens right after "Sim, candidatei-me", never before:
@@ -38,7 +42,8 @@ export function ApplyDoneDialog({
   open: boolean;
   onOpenChange: (o: boolean) => void;
   locale: string;
-  job: { title: string; company: string };
+  /** `slug` lets the Avi lesson ceremony (fase 3) read this application's combo; without it the ceremony is skipped. */
+  job: { title: string; company: string; slug?: string };
   jobsHref: string;
   appsHref: string;
   profileHref: string;
@@ -53,6 +58,31 @@ export function ApplyDoneDialog({
   const [alertsOn, setAlertsOn] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const titleRef = React.useRef<HTMLHeadingElement>(null);
+  // Avi fase 3 (switch avi_lesson): the ceremony comes first, then the questions. Reset on each opening.
+  const { lesson: lessonOn } = useAviFlags();
+  const withLesson = lessonOn && !!job.slug;
+  const [phase, setPhase] = React.useState<"ceremony" | "questions">(withLesson ? "ceremony" : "questions");
+  const [lessonRes, setLessonRes] = React.useState<LessonResult | null | undefined>(undefined);
+  const [wasOpen, setWasOpen] = React.useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setPhase(withLesson ? "ceremony" : "questions");
+      setLessonRes(undefined);
+    }
+  }
+  React.useEffect(() => {
+    if (!open || !withLesson || !job.slug) return;
+    let live = true;
+    void applyLesson(job.slug)
+      .catch(() => null)
+      .then((r) => live && setLessonRes(r));
+    return () => {
+      live = false;
+    };
+  }, [open, withLesson, job.slug]);
+  const ceremony = withLesson && phase === "ceremony";
+  const lc = AVI_LESSON_COPY[appLocale(locale)].ceremony;
 
   React.useEffect(() => {
     if (!open || start) return;
@@ -134,10 +164,10 @@ export function ApplyDoneDialog({
         <div className="v2-grain v2-done-hero" aria-hidden />
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <Mascot pose="celebrar" size="sm" />
+            {!ceremony && <Mascot pose="celebrar" size="sm" />}
             <div className="min-w-0">
               <DialogTitle ref={titleRef} tabIndex={-1}>
-                {finished && result ? k.doneTitle : k.title}
+                {ceremony ? lc.title : finished && result ? k.doneTitle : k.title}
               </DialogTitle>
               <DialogDescription className="truncate">
                 {job.title} · {job.company}
@@ -146,7 +176,16 @@ export function ApplyDoneDialog({
           </div>
         </DialogHeader>
 
-        {queue === null ? (
+        {ceremony ? (
+          <LessonCeremony
+            t={lc}
+            result={lessonRes}
+            onNext={() => {
+              setPhase("questions");
+              requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
+            }}
+          />
+        ) : queue === null ? (
           <div className="v2-done-body" aria-busy="true">
             <Skeleton width="100%" height={40} radius={10} />
           </div>

@@ -4216,3 +4216,22 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 }
 .soji-app[data-ui="v2"] .v2-trail-summary { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 14px; font-weight: 700; }
 .soji-app[data-ui="v2"] .v2-trail-summary svg { width: 16px; height: 16px; color: var(--v2-success); }
+
+/* ── Avi fase 3 · candidatura-lição (LessonBar + ceremony) ───────────────────────────────────────────────────────── */
+.soji-app[data-ui="v2"] .v2-lesson { --v2-lesson-share: 0; display: grid; gap: 8px; margin: 4px 0 12px; }
+.soji-app[data-ui="v2"] .v2-lesson-track { display: flex; gap: 4px; }
+.soji-app[data-ui="v2"] .v2-lesson-seg { flex: 1; height: 8px; border-radius: var(--v2-r-pill); background: var(--v2-surface-2); border: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-lesson-seg[data-state="done"] { background: var(--v2-success); border-color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-lesson-seg[data-state="now"] { background: var(--v2-brand-btn); border-color: var(--v2-brand-btn); }
+.soji-app[data-ui="v2"] .v2-lesson-step { margin: 0; font-size: 13px; font-weight: 700; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-lesson-say { margin-bottom: 0; }
+.soji-app[data-ui="v2"] .v2-lesson-say .v2-say-bubble { font-size: 15px; font-weight: 600; padding: 8px 12px; }
+.soji-app[data-ui="v2"] .v2-lesson-end { display: grid; gap: 14px; }
+.soji-app[data-ui="v2"] .v2-lesson-combo { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.soji-app[data-ui="v2"] .v2-lesson-combo li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-lesson-combo li:not([data-done]) { color: var(--v2-fg-2); font-weight: 500; }
+.soji-app[data-ui="v2"] .v2-lesson-combo svg { width: 18px; height: 18px; }
+.soji-app[data-ui="v2"] .v2-lesson-combo li[data-done] svg { color: var(--v2-success); }
+@media (prefers-reduced-motion: no-preference) {
+  .soji-app[data-ui="v2"] .v2-lesson-seg { transition: background-color var(--v2-dur-base) var(--v2-ease-out); }
+}

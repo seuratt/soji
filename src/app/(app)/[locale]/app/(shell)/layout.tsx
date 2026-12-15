@@ -29,6 +29,7 @@ import { invitesModeNow } from "@/lib/app/invites/service";
 import { appV3For } from "@/lib/app/ui-v3";
 import { CvDraftImport } from "@/components/app/v2/screens/profile/cv-editor/cv-draft-import";
 import { AviDraftImport } from "@/components/app/v2/screens/avi/avi-draft-import";
+import { AviFlagsProvider } from "@/components/app/v2/screens/avi/avi-flags";
 import { AVI_COPY } from "@/lib/app/copy-avi";
 import { PUBLIC_STUDIO_COPY } from "@/lib/app/copy-cv-studio-public";
 
@@ -126,7 +127,8 @@ export default async function ShellLayout({ children, params }: { children: Reac
       <CvDraftImport locale={lc} imported={PUBLIC_STUDIO_COPY[lc].imported} failed={PUBLIC_STUDIO_COPY[lc].importFailed} />
       {/* Avi fase 1 (2026-12-15): the public first flight comes in once after sign-up. */}
       {settings.aviOnboarding || process.env.NODE_ENV === "development" ? <AviDraftImport locale={lc} failed={AVI_COPY[lc].import.failed} /> : null}
-      {children}
+      {/* Avi fase 3: flags for client screens deep in the App (apply dialog, ceremony). */}
+      <AviFlagsProvider flags={{ lesson: settings.aviLesson || process.env.NODE_ENV === "development" }}>{children}</AviFlagsProvider>
     </AppShellV2>
   );
 }

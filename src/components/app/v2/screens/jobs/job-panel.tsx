@@ -486,7 +486,8 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
 
   const listingHref = detail?.applyHref ?? null;
   const usage = prep?.usage;
-  const quotaText = usage ? (usage.trial ? prepCopy.leftTrial : prepCopy.left).replace("{n}", String(usage.left)).replace("{limit}", String(usage.limit)) : "";
+  // Extra credits (packs, Avi path chests) add to `left` but not to the plan's `limit`: never show "41 de 40".
+  const quotaText = usage ? (usage.trial ? prepCopy.leftTrial : prepCopy.left).replace("{n}", String(usage.left)).replace("{limit}", String(Math.max(usage.limit, usage.left))) : "";
 
   if (data.state === "limited") {
     // Onda B: the free plan opened its weekly jobs. Says so, when it starts again, that applying stays free, and Pro.
@@ -944,7 +945,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
           }
         }}
         locale={locale}
-        job={{ title: job.title, company: job.company }}
+        job={{ title: job.title, company: job.company, slug: job.slug }}
         jobsHref={appPath(l, "/jobs")}
         appsHref={appsHref}
         profileHref={appPath(l, "/profile")}

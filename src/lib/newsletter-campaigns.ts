@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Newsletter } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl } from "@/lib/site";
-import { DAILY_LIMIT, getNewsletterMode, manageUrl, sendViaBrevo, unsubscribeUrl } from "@/lib/newsletter";
+import { DAILY_LIMIT, getNewsletterMode, manageUrl, sendNewsletterMail, unsubscribeUrl } from "@/lib/newsletter";
 import { cachedBrevoEvents } from "@/lib/newsletter-stats";
 import { appSegmentEmails, parseAppSegment } from "@/lib/app-segments";
 import {
@@ -73,7 +73,7 @@ export async function sendCampaignTest(c: Newsletter, to: string, locale: Campai
   const content = pickContent(c, locale);
   const l = links(content.locale, "test", c.id);
   const html = renderCampaignHtml(content.html, { locale: content.locale, ...l, utmCampaign: c.utmCampaign });
-  await sendViaBrevo({ to, subject: `[TEST ${content.locale.toUpperCase()}] ${content.subject}`, html, text: htmlToText(html), unsubscribe: l.unsubscribeUrl, tags: ["campaign-test"] });
+  await sendNewsletterMail({ to, subject: `[TEST ${content.locale.toUpperCase()}] ${content.subject}`, html, text: htmlToText(html), unsubscribe: l.unsubscribeUrl, tags: ["campaign-test"] });
   return content.locale;
 }
 
@@ -136,7 +136,7 @@ export async function runCampaigns(now = new Date()): Promise<CampaignRunSummary
       const l = links(sub.locale || "en", token, c.id);
       const html = renderCampaignHtml(content.html, { locale: content.locale, ...l, utmCampaign: c.utmCampaign });
       try {
-        const { messageId } = await sendViaBrevo({
+        const { messageId } = await sendNewsletterMail({
           to: sub.email,
           subject: content.subject,
           html,

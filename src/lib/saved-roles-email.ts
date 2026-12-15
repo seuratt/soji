@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl } from "@/lib/site";
 import { localizedPath } from "@/lib/seo";
-import { sendViaBrevo, unsubscribeUrl, manageUrl } from "@/lib/newsletter";
+import { sendNewsletterMail, unsubscribeUrl, manageUrl } from "@/lib/newsletter";
 import { TEXTS, cvBlock, esc, utm } from "@/lib/newsletter-templates";
 import { body, footer, p, pill } from "@/lib/mail/apple-layout";
 import { appleDoc, footLink, jobCard } from "@/lib/mail/apple-extra";
@@ -70,7 +70,7 @@ export async function saveRolesAndEmail(opts: { subscriberId: string; email: str
   }));
   const unsub = unsubscribeUrl(loc, opts.token);
   const { subject, html, text } = renderSavedRolesEmail({ locale: loc, items, unsubscribeUrl: unsub, manageUrl: manageUrl(loc, opts.token) });
-  await sendViaBrevo({ to: opts.email, subject, html, text, unsubscribe: unsub, tags: ["saved-roles"] });
+  await sendNewsletterMail({ to: opts.email, subject, html, text, unsubscribe: unsub, tags: ["saved-roles"] });
   await prisma.emailLog
     .create({ data: { to: opts.email, kind: "SAVEDROLES", locale: loc, subject, applicationIds: JSON.stringify({ roles: items.length }), status: "SENT" } })
     .catch((e) => console.error("saved roles: could not write the email log:", e));

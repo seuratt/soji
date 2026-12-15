@@ -12,13 +12,25 @@ import { NO_PREFS, alertSummary, hasPrefs, matchesPrefs, orderByReach, prefsFrom
 
 type Mode = "off" | "dry-run" | "on";
 
-/** NEWSLETTER_MODE env: off (default) | dry-run (counts only) | on (sends via Brevo). */
+/** NEWSLETTER_MODE env: off (default) | dry-run (counts only) | on (sends, see newsletterProvider). */
 export function getNewsletterMode(): Mode {
   const m = (process.env.NEWSLETTER_MODE ?? "off").toLowerCase();
   return m === "on" || m === "dry-run" ? m : "off";
 }
 
-export const DAILY_LIMIT = Number(process.env.NEWSLETTER_DAILY_LIMIT ?? 280); // Brevo free plan: 300/day
+/**
+ * Where newsletter e-mail goes (digest, welcome/day-3, campaigns, lead magnet). Owner decision 2026-12-15: the Hostinger
+ * mailboxes, so Brevo's free 300 a day stays for the Supabase sign-in codes. NEWSLETTER_PROVIDER=brevo brings Brevo back.
+ */
+export function newsletterProvider(env: NodeJS.ProcessEnv = process.env): "smtp" | "brevo" {
+  const p = (env.NEWSLETTER_PROVIDER ?? "").toLowerCase();
+  if (p === "brevo") return "brevo";
+  if (p === "smtp" || env.MAIL_TRANSPORT === "json") return "smtp";
+  return env.SMTP_HOST && env.SMTP_USER ? "smtp" : "brevo";
+}
+
+/** Newsletter e-mails per day (digest + welcome/day-3 + campaigns). Brevo free plan: 300/day; Hostinger: 1,000 per main mailbox. */
+export const DAILY_LIMIT = Number(process.env.NEWSLETTER_DAILY_LIMIT ?? (newsletterProvider() === "smtp" ? 600 : 280));
 const MAX_JOBS = 10;
 const NEW_DAYS = 7;
 
@@ -125,12 +137,44 @@ export async function sendViaBrevo(opts: { to: string; subject: string; html: st
   return { messageId: data?.messageId ?? null };
 }
 
+type NewsletterMail = { to: string; subject: string; html: string; text: string; unsubscribe: string; edition?: string; tags?: string[] };
+
+/**
+ * Sends one newsletter e-mail through the chosen provider. Errors carry `status` like Brevo's (429 when the mailboxes are at
+ * their limit or refuse the login), so the send loops stop on the same condition whichever provider is used.
+ */
+export async function sendNewsletterMail(opts: NewsletterMail): Promise<{ messageId: string | null }> {
+  if (newsletterProvider() === "brevo") return sendViaBrevo(opts);
+  const { sendMailStrict, isMailBlocked } = await import("@/lib/mailer");
+  const tags = opts.tags ?? (opts.edition ? ["weekly-digest", `digest-${opts.edition}`] : ["weekly-digest"]);
+  try {
+    const info = await sendMailStrict({
+      to: opts.to,
+      subject: opts.subject,
+      html: opts.html,
+      text: opts.text,
+      fromName: process.env.NEWSLETTER_FROM_NAME ?? "SOJI",
+      headers: {
+        "Reply-To": "SOJI <info@sojistudio.com>",
+        "List-Unsubscribe": `<${opts.unsubscribe}>, <mailto:info@sojistudio.com?subject=unsubscribe>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        "X-SOJI-Tag": tags.join(","),
+      },
+    });
+    return { messageId: (info as { messageId?: string } | undefined)?.messageId ?? null };
+  } catch (err) {
+    const e = (err instanceof Error ? err : new Error(String(err))) as Error & { status?: number };
+    if (isMailBlocked(err)) e.status = 429;
+    throw e;
+  }
+}
+
 /** Admin test: send the current digest to one address (no DB state touched). */
 export async function sendTestDigest(to: string, locale = "en") {
   const jobs = await digestJobs(locale);
   const unsub = unsubscribeUrl(locale, "test");
   const mail = renderDigest({ locale, jobs, unsubscribeUrl: unsub, manageUrl: manageUrl(locale, "test"), byReach: true, askPrefs: true, ...editionContent(locale) });
-  await sendViaBrevo({ to, subject: `[TEST] ${mail.subject}`, html: mail.html, text: mail.text, unsubscribe: unsub });
+  await sendNewsletterMail({ to, subject: `[TEST] ${mail.subject}`, html: mail.html, text: mail.text, unsubscribe: unsub });
 }
 
 export type NewsletterSummary = {
@@ -214,7 +258,7 @@ export async function runNewsletter(now = new Date()): Promise<NewsletterSummary
       edition: weekStart,
     });
     try {
-      const { messageId } = await sendViaBrevo({ to: sub.email, subject: mail.subject, html: mail.html, text: mail.text, unsubscribe: unsub, edition });
+      const { messageId } = await sendNewsletterMail({ to: sub.email, subject: mail.subject, html: mail.html, text: mail.text, unsubscribe: unsub, edition });
       // The email is out. Mark the subscriber first (this is what prevents a repeat), then write the log without letting a
       // bookkeeping error turn a delivered digest into a "failed" one.
       await prisma.newsletterSubscriber.update({ where: { id: sub.id }, data: { lastDigestAt: now } });

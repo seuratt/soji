@@ -106,3 +106,14 @@ describe("mailbox order", () => {
     expect(attempts[4]).toBe("pedro.serra@sojistudio.com"); // not skipped afterwards
   });
 });
+
+describe("daily capacity (owner 2026-12-15: pedro.serra@ and info@ send 1,000 a day)", () => {
+  it("gives the two main mailboxes the bigger limit and the rest the old one", async () => {
+    const { dailyLimitFor } = await import("./mailer");
+    const env = {} as NodeJS.ProcessEnv;
+    expect(dailyLimitFor("pedro.serra@sojistudio.com", env)).toBe(950);
+    expect(dailyLimitFor("INFO@sojistudio.com", env)).toBe(950);
+    expect(dailyLimitFor("jobs@sojistudio.com", env)).toBe(95);
+    expect(dailyLimitFor("info@sojistudio.com", { SMTP_DAILY_PRIORITY_MAILBOX: "500" } as unknown as NodeJS.ProcessEnv)).toBe(500);
+  });
+});

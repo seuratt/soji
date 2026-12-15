@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl, SITE_URL } from "@/lib/site";
 import { localizedPath } from "@/lib/seo";
-import { sendViaBrevo, unsubscribeUrl, manageUrl } from "@/lib/newsletter";
+import { sendNewsletterMail, unsubscribeUrl, manageUrl } from "@/lib/newsletter";
 import { TEXTS, esc } from "@/lib/newsletter-templates";
 import { makePdfToken } from "@/lib/pdf-token";
 import { body, footer, p, pill } from "@/lib/mail/apple-layout";
@@ -47,7 +47,7 @@ export async function sendPayIndexPdfEmail(opts: { email: string; locale: string
   const link = `${SITE_URL}/api/pdf/${encodeURIComponent(makePdfToken())}`;
   const unsub = unsubscribeUrl(loc, opts.subscriberToken);
   const { subject, html, text } = renderPayIndexPdfEmail({ locale: loc, link, unsubscribeUrl: unsub, manageUrl: manageUrl(loc, opts.subscriberToken) });
-  await sendViaBrevo({ to: opts.email, subject, html, text, unsubscribe: unsub, tags: ["lead-magnet-payindex"] });
+  await sendNewsletterMail({ to: opts.email, subject, html, text, unsubscribe: unsub, tags: ["lead-magnet-payindex"] });
   await prisma.emailLog
     .create({ data: { to: opts.email, kind: "LEADMAGNET", locale: loc, subject, applicationIds: "{}", status: "SENT" } })
     .catch((e) => console.error("leadmagnet: could not write the email log:", e));

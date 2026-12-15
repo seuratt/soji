@@ -23,7 +23,7 @@ async function runStartTrial(): Promise<{ ok: true; endsAt: Date } | { ok: false
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
   // Audit S8: a verified e-mail before the free week, as soon as verification e-mails can actually be sent.
-  const canVerify = ["brevo", "resend", "dev"].includes(providerFromEnv());
+  const canVerify = ["brevo", "resend", "smtp", "dev"].includes(providerFromEnv());
   if (canVerify && !account.emailVerifiedAt) return { ok: false, error: "verify_email" };
   // Offered PRO (APP-136) does not consume the free week, but the two never run at the same time.
   if (ent.plan !== "FREE" || ent.granted) return { ok: false, error: "not_free" };

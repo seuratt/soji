@@ -8,7 +8,7 @@ import { describeLocation } from "@/lib/location";
 import { getPayIndex, usd } from "@/lib/pay-index";
 import { pickShowcase } from "@/lib/showcase";
 import { NO_PREFS, alertSummary, hasPrefs, matchesPrefs, prefsFromRow, type AlertPrefs } from "@/lib/alerts";
-import { getNewsletterMode, manageUrl, sendViaBrevo, unsubscribeUrl, DAILY_LIMIT } from "@/lib/newsletter";
+import { getNewsletterMode, manageUrl, sendNewsletterMail, unsubscribeUrl, DAILY_LIMIT } from "@/lib/newsletter";
 import { TEXTS, cvBlock, esc, utm, type DigestJob } from "@/lib/newsletter-templates";
 import { body, footer, p, pill } from "@/lib/mail/apple-layout";
 import { GREY, INK, appleDoc, footLink, jobCard, link } from "@/lib/mail/apple-extra";
@@ -320,7 +320,7 @@ export async function runLifecycle(now = new Date()): Promise<LifecycleSummary> 
         askPrefs: !hasPrefs(prefs),
       });
       try {
-        const { messageId } = await sendViaBrevo({ to: sub.email, subject: mail.subject, html: mail.html, text: mail.text, unsubscribe: unsub, tags: [`lifecycle-${kind}`] });
+        const { messageId } = await sendNewsletterMail({ to: sub.email, subject: mail.subject, html: mail.html, text: mail.text, unsubscribe: unsub, tags: [`lifecycle-${kind}`] });
         await prisma.newsletterSubscriber.update({ where: { id: sub.id }, data: kind === "welcome" ? { welcomeSentAt: now } : { day3SentAt: now } });
         await prisma.emailLog
           .create({ data: { to: sub.email, kind: kind === "welcome" ? "WELCOME" : "DAY3", locale, subject: mail.subject, applicationIds: JSON.stringify({ messageId }), status: "SENT" } })
@@ -346,5 +346,5 @@ export async function runLifecycle(now = new Date()): Promise<LifecycleSummary> 
 export async function sendTestLifecycle(to: string, kind: LifecycleKind, locale = "en") {
   const mail = await previewLifecycle(kind, locale);
   const unsub = unsubscribeUrl(locale, "test");
-  await sendViaBrevo({ to, subject: `[TEST] ${mail.subject}`, html: mail.html, text: mail.text, unsubscribe: unsub, tags: [`lifecycle-${kind}-test`] });
+  await sendNewsletterMail({ to, subject: `[TEST] ${mail.subject}`, html: mail.html, text: mail.text, unsubscribe: unsub, tags: [`lifecycle-${kind}-test`] });
 }

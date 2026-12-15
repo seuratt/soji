@@ -134,6 +134,23 @@ export function mailboxCount() {
 }
 
 /**
+ * Hostinger's daily sending limit per mailbox. Owner 2026-12-15: the e-mail plan was upgraded so pedro.serra@ and info@ can
+ * send 1,000 a day each; the other mailboxes keep the old ~100. We stop a little below each limit.
+ */
+export function dailyLimitFor(user: string, env: NodeJS.ProcessEnv = process.env) {
+  return MAILBOX_PRIORITY.includes(user.toLowerCase())
+    ? Number(env.SMTP_DAILY_PRIORITY_MAILBOX ?? 950)
+    : Number(env.SMTP_DAILY_PER_MAILBOX ?? 95);
+}
+
+/** Everything the configured mailboxes may send together in 24 hours (newsletter, app e-mail, applications, follow-ups). */
+export function smtpDailyCapacity(env: NodeJS.ProcessEnv = process.env) {
+  const boxes = getMailboxes();
+  if (boxes.length === 0) return 0;
+  return boxes.reduce((sum, b) => sum + dailyLimitFor(b.user, env), 0);
+}
+
+/**
  * Like sendMail but never silent: throws when SMTP is not configured or sending fails, so callers
  * (follow-up automation) can record the failure. Set MAIL_TRANSPORT=json to capture mail locally.
  * When the primary mailbox hits the provider's rate limit, the send moves to the fallback mailbox
@@ -145,13 +162,16 @@ export async function sendMailStrict(opts: {
   html: string;
   text: string;
   headers?: Record<string, string>;
+  /** Display name for the From header; defaults to SMTP_FROM_NAME. The address is always the mailbox that sends. */
+  fromName?: string;
 }) {
-  const fromName = process.env.SMTP_FROM_NAME || "SOJI";
+  const fromName = opts.fromName || process.env.SMTP_FROM_NAME || "SOJI";
 
   if (process.env.MAIL_TRANSPORT === "json") {
     const fromAddress = process.env.SMTP_USER || "noreply@localhost";
     const t = nodemailer.createTransport({ jsonTransport: true });
-    const info = await t.sendMail({ from: `"${fromName}" <${fromAddress}>`, ...opts });
+    const { fromName: _ignored, ...mail } = opts;
+    const info = await t.sendMail({ from: `"${fromName}" <${fromAddress}>`, ...mail });
     console.log("[mail:json]", opts.to, "|", opts.subject);
     return info;
   }

@@ -18,24 +18,21 @@ export type MailResult = { ok: boolean; provider: string; id?: string; error?: s
 type Provider = "brevo" | "resend" | "smtp" | "dev" | "none";
 
 /**
- * Owner decision 2026-12-09 (replaces 2026-11-12): app e-mail goes through Brevo whenever BREVO_API_KEY is set, so it
- * never spends the Hostinger mailboxes' quota. Those mailboxes also send the Supabase Auth sign-up e-mails (info@), and
- * running them dry blocked sign-ups. TRANSACTIONAL_PROVIDER=smtp brings back the SMTP rotation; resend stays available.
+ * Owner decision 2026-12-15 (replaces 2026-12-09): app e-mail goes through the Hostinger mailboxes. Brevo's free plan
+ * (300 a day) is kept for the Supabase Auth sign-in codes only, after the weekly digest used it up and blocked every
+ * sign-in on 2026-12-15. TRANSACTIONAL_PROVIDER=brevo (or resend) still picks an API provider explicitly; without SMTP
+ * configured, production falls back to Brevo when its key is set.
  */
 export function providerFromEnv(env: NodeJS.ProcessEnv = process.env): Provider {
   const p = (env.TRANSACTIONAL_PROVIDER ?? "").toLowerCase();
   if (p === "brevo" && env.BREVO_API_KEY) return "brevo";
   if (p === "resend" && env.RESEND_API_KEY) return "resend";
-  if (p !== "smtp" && p !== "brevo" && env.BREVO_API_KEY && env.NODE_ENV === "production") return "brevo";
   if (env.MAIL_TRANSPORT === "json") return "smtp";
-  if (env.SMTP_HOST && env.SMTP_USER && (p === "smtp" || env.NODE_ENV === "production")) return "smtp";
+  if (env.SMTP_HOST && env.SMTP_USER && (p === "smtp" || (p !== "brevo" && p !== "resend" && env.NODE_ENV === "production"))) return "smtp";
+  if (p !== "brevo" && p !== "resend" && env.BREVO_API_KEY && env.NODE_ENV === "production") return "brevo";
   return env.NODE_ENV === "production" ? "none" : "dev";
 }
 
-/** Daily ceiling per mailbox for everything that goes through SMTP (applications, follow-ups, app e-mail). */
-export const SMTP_DAILY_PER_MAILBOX = Number(process.env.SMTP_DAILY_PER_MAILBOX ?? 95);
-/** E-mail kinds sent through Brevo (newsletter, lifecycle): they do not use the SMTP mailboxes' quota. */
-const BREVO_KINDS = ["NEWSLETTER", "WELCOME", "DAY3"];
 
 function parseFrom(raw: string | undefined): { name: string; email: string } | null {
   if (!raw) return null;
@@ -56,10 +53,11 @@ async function deliver(provider: Provider, msg: MailMessage, env: NodeJS.Process
     return { ok: true, provider, id: path.basename(file) };
   }
   if (provider === "smtp") {
-    const [{ sendMailStrict, mailboxCount }] = await Promise.all([import("@/lib/mailer")]);
-    // Same budget as the application e-mails: stop before the mailboxes' combined daily limit, never hammer them.
-    const sent24h = await prisma.emailLog.count({ where: { status: "SENT", kind: { notIn: BREVO_KINDS }, createdAt: { gte: new Date(Date.now() - 86_400_000) } } }).catch(() => 0);
-    if (sent24h >= SMTP_DAILY_PER_MAILBOX * mailboxCount()) return { ok: false, provider, error: "daily mailbox limit reached" };
+    const [{ sendMailStrict, smtpDailyCapacity }] = await Promise.all([import("@/lib/mailer")]);
+    // Everything now leaves through the same mailboxes (newsletter included since 2026-12-15): stop before their combined
+    // daily limit, never hammer them.
+    const sent24h = await prisma.emailLog.count({ where: { status: "SENT", createdAt: { gte: new Date(Date.now() - 86_400_000) } } }).catch(() => 0);
+    if (env.MAIL_TRANSPORT !== "json" && sent24h >= smtpDailyCapacity(env)) return { ok: false, provider, error: "daily mailbox limit reached" };
     const info = await sendMailStrict({ to: msg.to, subject: msg.subject, html: msg.html, text: msg.text, headers: { "Reply-To": "SOJI <info@sojistudio.com>", "X-SOJI-Tag": msg.tag } });
     return { ok: true, provider, id: (info as { messageId?: string } | undefined)?.messageId };
   }

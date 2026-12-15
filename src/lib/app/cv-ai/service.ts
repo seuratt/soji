@@ -1,6 +1,7 @@
 import { appDb, usingAppPostgres } from "@/lib/app/db";
 import { Prisma } from "@prisma/client";
 import { getEntitlement, type Entitlement } from "@/lib/app/entitlements";
+import { prepEntFor } from "@/lib/pro/onda-b-server";
 import { getAppSettings } from "@/lib/app/settings";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { CV_COPY } from "@/lib/app/copy-cv";
@@ -204,7 +205,9 @@ export async function claim(limit: number, now: Date, offer: ClaimOffer = LEGACY
       if (!got.count) continue; // another runner took it
       // CREATE uses the AI pool like a job preparation (the free week may use its 1); review and translation need cvAi.
       // Lead decision 7: every kind uses the one pool, the free week included.
-      const allowed = acc && !acc.deletedAt && getEntitlement(acc, now).paid && !getEntitlement(acc, now).readOnly;
+      // Same entitlement as the request (Onda B free preparation included), so a request the App accepted is not failed here.
+      const claimEnt = acc && !acc.deletedAt ? await prepEntFor(acc, getEntitlement(acc, now)) : null;
+      const allowed = !!claimEnt && claimEnt.paid && !claimEnt.readOnly;
       if (!acc || !allowed) {
         await fail(r.id, "plan_changed");
         continue;

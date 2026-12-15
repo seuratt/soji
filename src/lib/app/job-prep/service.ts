@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { appDb, usingAppPostgres } from "@/lib/app/db";
 import { getAppSettings } from "@/lib/app/settings";
 import { getEntitlement, type Entitlement } from "@/lib/app/entitlements";
+import { prepEntFor } from "@/lib/pro/onda-b-server";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import { cvDocSchema } from "@/lib/app/cv-doc";
@@ -279,7 +280,9 @@ type PrepRow = NonNullable<Awaited<ReturnType<ReturnType<typeof appDb>["jobPrep"
 async function itemFor(row: PrepRow, now: Date, codexOn = false): Promise<{ item: JobPrepItem; source: CvDoc; jobText: string } | null> {
   const fail = (error: string) => appDb().jobPrep.update({ where: { id: row.id }, data: { status: "FAILED", error, leaseUntil: null, finishedAt: new Date() } }).then(() => noticeAiFailed("JOB_PREP", row.id));
   const acc = await appDb().academyLearner.findUnique({ where: { id: row.accountId } });
-  if (!acc || acc.deletedAt || !getEntitlement(acc, now).paid) return void (await fail("plan_changed")), null;
+  // Same entitlement as the request (Onda B: a free account's one free preparation reads as paid). The plain getEntitlement
+  // here failed every free-plan preparation with plan_changed (2026-12-14).
+  if (!acc || acc.deletedAt || !(await prepEntFor(acc, getEntitlement(acc, now))).paid) return void (await fail("plan_changed")), null;
   // APP-552: nothing goes to the AI provider without the account's stored consent (withdrawn or unknown text → stops here).
   // Codex provider: the older Anthropic-only text still allows the Claude API (consentProviders; the claim narrows it).
   if (!consentProviders(acc, codexOn).length) return void (await fail("no_consent")), null;

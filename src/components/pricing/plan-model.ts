@@ -1,4 +1,4 @@
-import { ONDA_B_PRICE, eur, savedPct, wasPrice, type OndaBPlan } from "@/lib/pro/onda-b";
+import { ONDA_B_PRICE, PRO_CREDITS, eur, savedPct, wasPrice, type OndaBPlan } from "@/lib/pro/onda-b";
 import { fillB, ondaBSiteCopy } from "@/lib/pro/onda-b-copy";
 import type { PickerCopy } from "./picker-copy";
 
@@ -71,7 +71,7 @@ export function pickerModel(i: { locale: string; intl: string; anchor: boolean; 
       save: old && pct ? fillB(site.save, { pct }) : null,
       lines,
       total: { value: money(cents), unit: plan.unit },
-      includes: pass ? c.includes.pass : c.includes.pro,
+      includes: pass ? c.includes.pass : proIncludes(c, id),
     };
   };
   const passRow = list.includes("pass") ? paidRow("pass") : null;
@@ -90,6 +90,12 @@ export function rowFor(p: PickerPeriod, tier: Tier): PickerRow {
 
 /** Which summary a choice shows: one free summary, one per plan period, one for the pass. */
 export const summaryKey = (period: Period, tier: Tier): string => (tier === "free" ? "free" : tier === "pass" || period === "pass" ? "pass" : period);
+
+/** The Pro lines of a period with its monthly AI credits (monthly 40, 3 months 50, yearly 60; Pedro 2026-12-15). */
+export function proIncludes(c: PickerCopy, id: Exclude<Period, "pass">): string[] {
+  const credits = String(PRO_CREDITS[id]);
+  return c.includes.pro.map((x) => x.replace("{credits}", credits));
+}
 
 function perMonthText(id: Period, intl: string): string {
   if (id === "quarter") return eur(Math.round(ONDA_B_PRICE.quarter / 3), intl);

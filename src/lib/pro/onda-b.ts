@@ -20,6 +20,13 @@ export const ONDA_B_PLANS: readonly OndaBPlan[] = ["pass", "month", "quarter", "
 export const ONDA_B_PRICE: Record<OndaBPlan, number> = { pass: 690, month: 1900, quarter: 4500, year: 19000 };
 /** The old price each plan is compared with (null: no honest old price). */
 export const ONDA_B_WAS: Record<OndaBPlan, number | null> = { pass: null, month: 2900, quarter: 8700, year: 29000 };
+/** A Pro subscription's billing period (the pass is not a subscription). */
+export type ProPeriod = "month" | "quarter" | "year";
+/**
+ * Pro AI credits a MONTH by billing period (Pedro, 2026-12-15): monthly 40, every 3 months 50 a month, yearly 60 a month.
+ * Offered Pro without a subscription counts as monthly (40). The 7-day pass keeps its own 10 (PLAN_CREDITS.pass).
+ */
+export const PRO_CREDITS: Record<ProPeriod, number> = { month: 40, quarter: 50, year: 60 };
 /** Days of Pro a pass gives. */
 export const PASS_DAYS = 7;
 export const PASS_MS = PASS_DAYS * 86_400_000;

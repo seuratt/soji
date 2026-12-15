@@ -135,7 +135,7 @@
    "titleSerif": "für jede Stelle, die du wählst.",
    "body": "Wähle eine Stelle, und SOJI bereitet den Lebenslauf und eine kurze Nachricht vor, auf Wunsch auch ein vollständiges Anschreiben. Lebenslauf und Nachricht kosten 3 Credits, das Anschreiben 1 mehr. Es darf umformulieren und umsortieren; es darf keine Arbeitgeber, Jobtitel oder Daten ändern und keine Fähigkeiten hinzufügen, die du nicht hast. Du prüfst alles, bevor du dich bewirbst.",
    "points": [
-    "Lebenslauf, Nachricht und optionales Anschreiben für die Stellen deiner Wahl, mit 40 KI-Credits pro Monat.",
+    "Lebenslauf, Nachricht und optionales Anschreiben für die Stellen deiner Wahl, mit 40–60 KI-Credits pro Monat.",
     "KI-Prüfung des Lebenslaufs, Versionen in 6 Sprachen",
     "Gesperrte Fakten: Arbeitgeber, Titel, Daten, Ausbildung"
    ]
@@ -195,7 +195,7 @@
    {
     "label": "Lebenslauf, Nachricht und optionales Anschreiben für jede Stelle",
     "free": false,
-    "pro": "40 KI-Credits pro Monat (Lebenslauf und Nachricht für eine Stelle kosten 3, ein Anschreiben 1). Nur, was in deinem Lebenslauf steht."
+    "pro": "40–60 KI-Credits pro Monat (Lebenslauf und Nachricht für eine Stelle kosten 3, ein Anschreiben 1). Nur, was in deinem Lebenslauf steht."
    },
    {
     "label": "Lebenslauf-Versionen, 5 Vorlagen, 6 Sprachen",
@@ -205,7 +205,7 @@
    {
     "label": "KI-Prüfung des Lebenslaufs",
     "free": false,
-    "pro": "Aus deinen 40 KI-Credits pro Monat"
+    "pro": "Aus deinen 40–60 KI-Credits pro Monat"
    },
    {
     "label": "Vollständiges Berufsprofil",
@@ -298,7 +298,7 @@
   "proPoints": [
    "Alles aus Kostenlos",
    "Bewerbungs-Board mit Erinnerungen",
-   "Lebenslauf, Nachricht und optionales Anschreiben, mit KI für die Stellen deiner Wahl vorbereitet · 40 KI-Credits pro Monat, erneuert an deinem Verlängerungsdatum",
+   "Lebenslauf, Nachricht und optionales Anschreiben, mit KI für die Stellen deiner Wahl vorbereitet · 40–60 KI-Credits pro Monat, erneuert an deinem Verlängerungsdatum",
    "KI-Prüfung des Lebenslaufs, mit denselben Credits",
    "Finanz- und Projektverwaltung",
    "Erinnerungen und Kalender",
@@ -358,7 +358,7 @@
    },
    {
     "q": "Erfindet die KI etwas in meinem Lebenslauf?",
-    "a": "Nein. Lebenslauf, Nachricht und Anschreiben entstehen nur aus dem, was schon in deinem Profil und Lebenslauf steht. Arbeitgeber, Titel, Daten, Ausbildung und Zertifikate kann die KI nicht ändern, und du prüfst alles, bevor du es verwendest. Bei der Lebenslaufprüfung wird dir jede Änderung vor dem Speichern gezeigt. Lebenslauf und Nachricht für eine Stelle kosten 3 deiner 40 KI-Credits pro Monat, ein Anschreiben 1 mehr; die Lebenslaufprüfung kostet 2 aus denselben Credits."
+    "a": "Nein. Lebenslauf, Nachricht und Anschreiben entstehen nur aus dem, was schon in deinem Profil und Lebenslauf steht. Arbeitgeber, Titel, Daten, Ausbildung und Zertifikate kann die KI nicht ändern, und du prüfst alles, bevor du es verwendest. Bei der Lebenslaufprüfung wird dir jede Änderung vor dem Speichern gezeigt. Lebenslauf und Nachricht für eine Stelle kosten 3 deiner 40–60 KI-Credits pro Monat, ein Anschreiben 1 mehr; die Lebenslaufprüfung kostet 2 aus denselben Credits."
    },
    {
     "q": "Bekomme ich eine Quittung?",
@@ -388,7 +388,7 @@
   "eyebrow": "Neu · SOJI Pro",
   "title": "Ihre Jobsuche,",
   "titleSerif": "für Sie organisiert.",
-  "body": "Verfolge Bewerbungen, erhalte jeden Montag bis zu 10 passende Stellen und vergleiche deine Einnahmen pro Projekt. Im bezahlten Plan sind 40 KI-Credits pro Monat enthalten, in einem gemeinsamen Kontingent: Lebenslauf und Nachricht für eine Stelle (3), Anschreiben (1), Lebenslaufprüfung oder Übersetzung (2). Der kostenlose Plan enthält einmalig 3.",
+  "body": "Verfolge Bewerbungen, erhalte jeden Montag bis zu 10 passende Stellen und vergleiche deine Einnahmen pro Projekt. Im bezahlten Plan sind 40–60 KI-Credits pro Monat enthalten, in einem gemeinsamen Kontingent: Lebenslauf und Nachricht für eine Stelle (3), Anschreiben (1), Lebenslaufprüfung oder Übersetzung (2). Der kostenlose Plan enthält einmalig 3.",
   "points": [
    "Bewerbungen mit Erinnerungen",
    "Bis zu 10 passende Stellen jeden Montag",
@@ -417,7 +417,7 @@
   },
   "cv": {
    "title": "Eine vorbereitete Bewerbung für jede Stelle",
-   "body": "Wähle die Stelle und SOJI bereitet deinen Lebenslauf und deine Vorstellungsnachricht vor, nur mit dem, was in deinem Lebenslauf steht. 40 KI-Credits pro Monat."
+   "body": "Wähle die Stelle und SOJI bereitet deinen Lebenslauf und deine Vorstellungsnachricht vor, nur mit dem, was in deinem Lebenslauf steht. 40–60 KI-Credits pro Monat."
   },
   "seats": "Noch {left} Gründerplätze für {price}/Monat",
   "seatsFew": "{total} Gründerplätze für {price}/Monat"
@@ -536,7 +536,7 @@
   "title": "Soll SOJI diese Bewerbung vorbereiten?",
   "body": "Für „{job}“ passt SOJI deinen Lebenslauf an und schreibt das Anschreiben, nur mit dem, was in deinem Lebenslauf steht. Du prüfst es und schickst es ab.",
   "points": [
-   "Pro: Lebenslauf und Nachricht für die Stellen deiner Wahl, 40 KI-Credits pro Monat",
+   "Pro: Lebenslauf und Nachricht für die Stellen deiner Wahl, 40–60 KI-Credits pro Monat",
    "Jeden Montag die 10 Stellen, die am besten zu dir passen",
    "Bewerbungen, Erinnerungen und Einnahmen an einem Ort"
   ],

@@ -1,5 +1,7 @@
 {
   "nav": {
+    "home": "Inicio",
+    "pro": "SOJI Pro",
     "jobs": "Empleos",
     "aiJobs": "Empleos IA",
     "guides": "Blog",
@@ -29,7 +31,9 @@
     "privacy": "Política de privacidad",
     "terms": "Términos de uso",
     "disclosure": "SOJI es un portal de empleo independiente. Algunas ofertas incluyen enlaces de referido, lo que significa que podemos recibir una comisión si eres contratado a través de ciertos enlaces. Esto nunca afecta qué empleos publicamos ni cómo los clasificamos.",
-    "rights": "Todos los derechos reservados."
+    "rights": "Todos los derechos reservados.",
+    "madeBy": "Hecho por Pedro Serra, en Portugal.",
+    "aboutSoji": "Sobre SOJI"
   },
   "cookies": {
     "title": "Consentimiento de cookies",
@@ -318,7 +322,7 @@
       "Semana gratis: puedes probar SOJI Pro una vez por cuenta, durante 7 días, sin tarjeta. Al terminar, la cuenta vuelve al plan gratis y no se cobra nada, salvo que te suscribas.",
       "Precio y pago: SOJI Pro es mensual o anual y se paga al inicio de cada periodo a través de Stripe. El precio aparece antes de pagar e incluye el IVA donde corresponda. La suscripción se renueva automáticamente al final de cada periodo, al mismo precio, hasta que la canceles. Si el precio cambia, te avisamos por email antes de la siguiente renovación, a tiempo para cancelar. Quien tiene un precio de fundador lo mantiene mientras la suscripción siga activa.",
       "Cancelación: cancelas cuando quieras en la página Plan de la App. La cancelación impide la siguiente renovación; mantienes SOJI Pro hasta el final del periodo ya pagado y después la cuenta pasa al plan gratis.",
-      "Reembolso (derecho de desistimiento): tienes 14 días desde el primer pago de la suscripción para pedir el reembolso total, sin indicar el motivo, escribiendo a info@sojistudio.com desde el email de la cuenta. Devolvemos el importe por el mismo medio de pago en un plazo de 14 días, y la cuenta pasa al plan gratis.",
+      "Reembolso (derecho de desistimiento): tienes 14 días desde el primer pago de la suscripción para pedir el reembolso total, sin indicar el motivo, escribiendo a info@sojistudio.com desde el email de la cuenta. Devolvemos el importe por el mismo medio de pago en un plazo de 14 días, y la cuenta pasa al plan gratis. También puedes pedirlo desde Ayuda en la App. Sin preguntas; una vez por persona.",
       "Uso de la cuenta: la cuenta es personal y no se debe compartir. Las funciones de IA tienen el límite semanal indicado en la App. Los materiales preparados con IA (CV, mensajes y cartas) parten solo de lo que dice tu CV: léelos antes de enviarlos. No prometemos entrevistas ni la decisión de ninguna empresa. Puedes exportar tus datos y borrar la cuenta cuando quieras; el tratamiento de los datos se describe en la Política de privacidad.",
       "Las guías y artículos de SOJI reflejan nuestro entendimiento al momento de escribirlos y no son asesoría profesional legal, financiera o de carrera.",
       "Podemos actualizar estos términos periódicamente. El uso continuado del sitio tras los cambios implica que aceptas los términos actualizados.",

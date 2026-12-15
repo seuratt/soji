@@ -1,5 +1,7 @@
 {
   "nav": {
+    "home": "Start",
+    "pro": "SOJI Pro",
     "jobs": "Jobs",
     "aiJobs": "KI-Jobs",
     "guides": "Blog",
@@ -29,7 +31,9 @@
     "privacy": "Datenschutzerklärung",
     "terms": "Nutzungsbedingungen",
     "disclosure": "SOJI ist eine unabhängige Jobbörse. Einige Stellenangebote verlinken auf Empfehlungsprogramme. Das bedeutet, dass wir eine Provision erhalten können, wenn Sie über bestimmte Links eingestellt werden. Dies hat nie Einfluss darauf, welche Jobs wir aufnehmen oder wie wir sie einstufen.",
-    "rights": "Alle Rechte vorbehalten."
+    "rights": "Alle Rechte vorbehalten.",
+    "madeBy": "Entwickelt von Pedro Serra in Portugal.",
+    "aboutSoji": "Über SOJI"
   },
   "cookies": {
     "title": "Cookie-Einwilligung",
@@ -318,7 +322,7 @@
       "Gratiswoche: Sie können SOJI Pro einmal pro Konto 7 Tage lang ohne Karte testen. Danach wird das Konto wieder kostenlos und es wird nichts berechnet, außer Sie schließen ein Abo ab.",
       "Preis und Zahlung: SOJI Pro gibt es monatlich oder jährlich; bezahlt wird zu Beginn jedes Zeitraums über Stripe. Der Preis wird vor der Zahlung angezeigt und enthält die MwSt., soweit anwendbar. Das Abonnement verlängert sich am Ende jedes Zeitraums automatisch zum selben Preis, bis Sie kündigen. Ändert sich der Preis, informieren wir Sie vor der nächsten Verlängerung per E-Mail, rechtzeitig zum Kündigen. Gründerpreise gelten, solange das Abonnement aktiv bleibt.",
       "Kündigung: Sie können jederzeit auf der Seite Plan in der App kündigen. Die Kündigung verhindert die nächste Verlängerung; SOJI Pro bleibt bis zum Ende des bereits bezahlten Zeitraums aktiv, danach wechselt das Konto in den kostenlosen Tarif.",
-      "Erstattung (Widerrufsrecht): Sie haben ab der ersten Zahlung des Abonnements 14 Tage Zeit, ohne Angabe von Gründen eine volle Erstattung zu verlangen, per E-Mail an info@sojistudio.com von der E-Mail-Adresse des Kontos. Wir erstatten über dasselbe Zahlungsmittel innerhalb von 14 Tagen, und das Konto wechselt in den kostenlosen Tarif.",
+      "Erstattung (Widerrufsrecht): Sie haben ab der ersten Zahlung des Abonnements 14 Tage Zeit, ohne Angabe von Gründen eine volle Erstattung zu verlangen, per E-Mail an info@sojistudio.com von der E-Mail-Adresse des Kontos. Wir erstatten über dasselbe Zahlungsmittel innerhalb von 14 Tagen, und das Konto wechselt in den kostenlosen Tarif. Sie können sie auch über die Hilfe in der App anfordern. Ohne Begründung; einmal pro Person.",
       "Nutzung des Kontos: Das Konto ist persönlich und darf nicht geteilt werden. Die KI-Funktionen haben das in der App angezeigte Wochenlimit. Mit KI erstellte Unterlagen (Lebenslauf, Nachrichten und Anschreiben) beruhen nur auf den Angaben in Ihrem Lebenslauf: Lesen Sie sie, bevor Sie sie versenden. Wir versprechen weder Vorstellungsgespräche noch die Entscheidung eines Unternehmens. Sie können Ihre Daten jederzeit exportieren und das Konto löschen; die Datenverarbeitung ist in der Datenschutzerklärung beschrieben.",
       "Ratgeber und Artikel auf SOJI geben unseren Kenntnisstand zum Zeitpunkt der Erstellung wieder und stellen keine professionelle Rechts-, Finanz- oder Karriereberatung dar.",
       "Wir können diese Bedingungen von Zeit zu Zeit aktualisieren. Die weitere Nutzung der Website nach Änderungen gilt als Zustimmung zu den aktualisierten Bedingungen.",

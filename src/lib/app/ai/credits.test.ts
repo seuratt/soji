@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addMonths, billingMonth, chargeCredits, creditCost, creditPlanOf, creditsAllowance, creditWindow, inWindow, lisbonMidnight, lisbonMonth, PLAN_CREDITS, rowCredits, SPEND_KIND,
+  addMonths, billingMonth, billingPeriodOf, chargeCredits, creditCost, creditPlanOf, creditsAllowance, creditWindow, inWindow, lisbonMidnight, lisbonMonth, PLAN_CREDITS, PRO_CREDITS, proCredits, rowCredits, SPEND_KIND,
 } from "./credits";
 
 const base = { spent: 0, extraGranted: 0, extraSpentBefore: 0, extraSpentInWindow: 0 };
@@ -128,5 +128,49 @@ describe("billing-date month (Pedro 2026-12-14)", () => {
     const a = creditsAllowance({ plan: "pro", spent: 3, extraGranted: 0, extraSpentBefore: 0, extraSpentInWindow: 0, bonus: 7 });
     expect(a.limit).toBe(47);
     expect(a.left).toBe(44);
+  });
+  it("a pass leftover adds on top of the yearly 60 too", () => {
+    const a = creditsAllowance({ ...base, plan: "pro", spent: 3, bonus: 7, proPeriod: "year" });
+    expect(a.limit).toBe(67);
+  });
+});
+
+describe("AI credits · Pro by billing period (Pedro 2026-12-15)", () => {
+  it("monthly 40, every 3 months 50 a month, yearly 60 a month; unknown or offered Pro → 40", () => {
+    expect(PRO_CREDITS).toEqual({ month: 40, quarter: 50, year: 60 });
+    expect(proCredits("month")).toBe(40);
+    expect(proCredits("quarter")).toBe(50);
+    expect(proCredits("year")).toBe(60);
+    expect(proCredits(null)).toBe(40);
+    expect(proCredits(undefined)).toBe(40);
+    expect(PLAN_CREDITS.pro).toBe(40);
+  });
+  it("the allowance follows the period; the pass and the free plan never change", () => {
+    expect(creditsAllowance({ ...base, plan: "pro", spent: 12, proPeriod: "month" })).toMatchObject({ limit: 40, left: 28 });
+    expect(creditsAllowance({ ...base, plan: "pro", spent: 12, proPeriod: "quarter" })).toMatchObject({ limit: 50, left: 38 });
+    expect(creditsAllowance({ ...base, plan: "pro", spent: 12, proPeriod: "year", extraGranted: 3 })).toMatchObject({ limit: 60, left: 51, planLeft: 48, extra: 3 });
+    expect(creditsAllowance({ ...base, plan: "pass", spent: 4, proPeriod: "year" }).limit).toBe(10);
+    expect(creditsAllowance({ ...base, plan: "free", proPeriod: "year" }).limit).toBe(3);
+    expect(creditsAllowance({ ...base, plan: "none", proPeriod: "year" }).limit).toBe(0);
+  });
+  it("over the yearly 60, extras pay only for what is past 60", () => {
+    const a = creditsAllowance({ ...base, plan: "pro", spent: 63, extraGranted: 9, extraSpentInWindow: 3, proPeriod: "year" });
+    expect(a).toEqual({ limit: 60, used: 60, left: 6, planLeft: 0, extra: 6 });
+    expect(chargeCredits(creditsAllowance({ ...base, plan: "pro", spent: 41, proPeriod: "quarter" }), 3)).toEqual({ ok: true, fromPlan: 3, fromExtra: 0 });
+    expect(chargeCredits(creditsAllowance({ ...base, plan: "pro", spent: 41, proPeriod: "month" }), 3).ok).toBe(false);
+  });
+  it("period of the stored subscription: cadence first, else the length of the current period", () => {
+    const d = (s: string) => new Date(s);
+    expect(billingPeriodOf({ cadence: "MONTHLY", periodStart: d("2026-12-01T00:00:00Z"), periodEnd: d("2027-01-01T00:00:00Z") })).toBe("month");
+    expect(billingPeriodOf({ cadence: "YEARLY", periodStart: d("2026-12-01T00:00:00Z"), periodEnd: d("2027-12-01T00:00:00Z") })).toBe("year");
+    // Onda B quarter: Stripe month × 3 is projected as cadence "OTHER"; told apart by its ~90-day period.
+    expect(billingPeriodOf({ cadence: "OTHER", periodStart: d("2026-11-30T00:00:00Z"), periodEnd: d("2027-02-28T00:00:00Z") })).toBe("quarter");
+    expect(billingPeriodOf({ cadence: "OTHER", periodStart: d("2026-12-15T10:00:00Z"), periodEnd: d("2027-03-15T10:00:00Z") })).toBe("quarter");
+    expect(billingPeriodOf({ cadence: "OTHER", periodStart: d("2026-12-15T10:00:00Z"), periodEnd: d("2027-12-15T10:00:00Z") })).toBe("year");
+    expect(billingPeriodOf({ cadence: "OTHER", periodStart: d("2027-02-01T00:00:00Z"), periodEnd: d("2027-03-01T00:00:00Z") })).toBe("month");
+    expect(billingPeriodOf({ cadence: null, periodStart: d("2026-12-15T10:00:00Z"), periodEnd: d("2027-03-15T10:00:00Z") })).toBe("quarter");
+    // Unknown → monthly 40 (never more than what was paid for).
+    expect(billingPeriodOf({ cadence: "OTHER", periodStart: null, periodEnd: null })).toBe("month");
+    expect(billingPeriodOf(null)).toBe("month");
   });
 });

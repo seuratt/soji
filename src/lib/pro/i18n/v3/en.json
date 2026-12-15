@@ -1,7 +1,7 @@
 {
- "hero.by": "by SOJI Studio",
- "hero.h1": "Fewer applications.<br>The right ones.",
- "hero.sub": "SOJI Pro is a job search app that finds the roles you can apply to from your country, in AI, Tech & Startups and worldwide, and tailors your CV to each one using only what is already in it.",
+ "hero.by": "",
+ "hero.h1": "Fewer applications<br>More opportunities",
+ "hero.sub": "SOJI Pro is a job search app that finds the roles you can apply to, not just in your country but all over the world! Including AI and Tech & Startups roles.<br><br>It also gives you a tool to improve your CV, built on your original.",
  "hero.cta1": "Start 7 free days",
  "hero.cta2": "See how it works",
  "hero.micro": "No card · Free plan forever · Cancel anytime",
@@ -35,7 +35,7 @@
   ],
   [
    "Rewriting headline and order",
-   "facts locked"
+   "data locked"
   ],
   [
    "Writing the message",
@@ -71,7 +71,7 @@
  "pr.co": "companies and platforms hiring",
  "pr.pt": "open roles today",
  "q.h": "Three roles for you, right now.",
- "q.sub": "Pick your country and field. Real roles open today, the kind Pro ranks for you each morning.",
+ "q.sub": "Choose your country and field. Discover the roles open to you today. The SOJI Pro plan sorts the new ones every morning.",
  "q.country": "You live in",
  "q.field": "Your field",
  "q.fields": [
@@ -83,14 +83,14 @@
  "q.open": "Open to {c}",
  "q.tailor": "See the role",
  "q.note": "Real roles open today that accept your country, newest first. Nothing you pick here is saved.",
- "pb.h": "Tabs, a sheet and ChatGPT.",
- "pb.sub": "It works for the first ten applications. Then the sheet falls behind and every CV reads the same.",
- "pb.today": "Today",
+ "pb.h": "A thousand open tabs, a spreadsheet and ChatGPT?",
+ "pb.sub": "It may work for your first ten applications, but then everything falls behind, every CV looks the same and the job you dream of never comes.",
+ "pb.today": "Tabs, a spreadsheet and ChatGPT",
  "pb.rows": [
   [
    "Finding roles",
    "A tab for every site",
-   "Remote, hybrid and on-site roles from all over the world, from AI to Tech & Startups, in one list ranked for you"
+   "Remote, hybrid, on-site and freelance roles all over the world. From AI to Tech & Startups, in one list ranked for you"
   ],
   [
    "Can I apply from here?",
@@ -100,7 +100,7 @@
   [
    "A CV for each role",
    "Paste, prompt, check nothing was invented",
-   "CV, message and optional letter, with your facts locked"
+   "CV, message and optional letter, with your data locked"
   ],
   [
    "Follow-ups",
@@ -112,7 +112,7 @@
  "st.tabs": [
   [
    "Roles you can apply to",
-   "Every role shows the location its ad accepts, checked against your country, and how well it fits you. Compare up to three side by side.",
+   "Every role shows the location its ad accepts, checked against your country, and how well it matches you. Compare up to three side by side.",
    "How the match is calculated"
   ],
   [
@@ -135,7 +135,7 @@
  "v.done": "Review it, then send it yourself",
  "v.tag": "Real ad, invented person",
  "bn.h": "Also in Pro.",
- "bn.a": "What you really earn per hour",
+ "bn.a": "The exact hourly rate",
  "bn.ad": "Log hours and payouts from each platform and see your real €/hour, side by side.",
  "bn.ex": "Sample data",
  "bn.b": "Know your rate",
@@ -146,11 +146,11 @@
  "bn.tax": "Set aside for tax",
  "bn.res": "Your minimum hourly rate",
  "bn.c": "One CV, six languages",
- "bn.cd": "Keep versions per language and template, from the same facts.",
+ "bn.cd": "Keep versions per language and template, from the same data.",
  "bn.d": "New roles, every morning",
- "bn.dd": "Matching roles reach your phone and inbox at 8:00, already checked against your country.",
+ "bn.dd": "Roles that match you reach your phone and inbox at 8:00, already checked against your country.",
  "bn.today": "Today",
- "bn.mailh": "3 new roles that fit you",
+ "bn.mailh": "3 new roles that match you",
  "ph.date": "Friday, 11 December",
  "ph.nt": "3 new roles for you",
  "ph.nb": "Spreadsheet QA · Mercor · open to {c}",
@@ -177,7 +177,7 @@
  "pc.pl": [
   "Everything in Free",
   "Roles ranked for you, with daily alerts",
-  "40 AI credits a month: tailored CV, message, letter or review",
+  "40–60 AI credits a month, depending on plan: tailored CV, message, letter or review",
   "Board, reminders and calendar",
   "CV versions in 6 languages",
   "€/hour per platform and finances"
@@ -215,7 +215,7 @@
   [
    "Tailored CV, message and letter",
    "—",
-   "40 AI credits a month"
+   "40–60 AI credits a month, depending on plan"
   ],
   [
    "AI CV review",
@@ -263,6 +263,10 @@
    "Everything in Pro, with 1 tailored CV included: the CV, the message and, if you want, a letter. No card. On day 8 you go back to the free plan unless you subscribe."
   ],
   [
+   "How do refunds work?",
+   "If you ask within 14 days of your first payment, we refund the full amount, no questions asked and for any reason. Ask by e-mail at info@sojistudio.com or in the Help section of the App. It applies once per person. After 14 days, you can cancel anytime and Pro stays active until the end of the paid period."
+  ],
+  [
    "How is the match calculated?",
    "Without AI: from your CV, field, country, level and work mode, from 0 to 100. The full method is on <a href=\"{method}\">How SOJI Pro works</a>."
   ],
@@ -304,7 +308,7 @@
   ]
  ],
  "lb.cap": [
-  "Roles open to your country, ranked by fit. Open one to see why it fits.",
+  "Roles open to your country, ranked by fit. Open one to see why it matches you.",
   "SOJI reads the ad, compares it with your CV and shows every change with its sources. You accept or decline each one.",
   "Track it on the board. SOJI reminds you to follow up 7 days after you apply."
  ],
@@ -314,7 +318,7 @@
  "app.rate": "Your rate",
  "app.hello": "Good morning, Ana",
  "app.t1": "New roles",
- "app.t1s": "that fit you",
+ "app.t1s": "that match you",
  "app.t2": "Follow-ups",
  "app.t2s": "due today",
  "app.t3": "AI credits",
@@ -347,7 +351,7 @@
  "app.alf": "Only roles that",
  "app.alfs": [
   "accept {c}",
-  "fit 75% or more",
+  "match 75% or more",
   "Tech & Startups, Data",
   "Remote or hybrid"
  ],
@@ -368,7 +372,7 @@
  "app.del": "Delete account",
  "cap.nav": "App sections",
  "cap.see": "You are seeing",
- "cap.paused": "Paused · resumes in 8 s",
+ "cap.paused": "Paused",
  "cap": {
   "today": [
    "Today",
@@ -376,10 +380,10 @@
   ],
   "jobs": [
    "Jobs",
-   "Remote, hybrid and on-site roles open to {c}, ranked by how well they fit your CV."
+   "Remote, hybrid, on-site and freelance roles that accept you, filtered by how well they match your CV."
   ],
   "panel": [
-   "Why it fits",
+   "Why it’s a match",
    "Open a role and see which requirements you meet, then prepare the application."
   ],
   "prep": [
@@ -400,15 +404,15 @@
   ],
   "alerts": [
    "Alerts",
-   "New roles that fit you, on Telegram, e-mail or phone at 8:00."
+   "New roles that match you."
   ],
   "money": [
    "€/hour",
-   "What each platform really pays per hour, from your logged hours."
+   "See what each platform pays per hour, based on the hours you worked and logged."
   ],
   "rate": [
    "Your rate",
-   "Set a monthly goal and hours; SOJI adds tax and gives your hourly rate."
+   "Set a monthly goal and the hours you will work. SOJI adds tax and gives your hourly rate."
   ],
   "me": [
    "Profile",
@@ -416,7 +420,7 @@
   ]
  },
  "mp.h": "Roles from all over the world.<br>You only see the ones open to your country.",
- "mp.sub": "Remote, hybrid and on-site, from AI to Tech & Startups. Each lit point is a country with roles open today; the lines link you to the countries hiring the most.",
+ "mp.sub": "Remote, hybrid, on-site, freelance. From AI to Tech & Startups.",
  "mp.types": [
   "Remote",
   "Hybrid",
@@ -427,22 +431,22 @@
  "mp.s1": "open roles today",
  "mp.s2": "countries hiring",
  "mp.s3": "remote roles open to your region",
- "mp.note": "Updated {date}. Points: where Worldwide roles are based. Remote roles count for every country in the region they accept.",
+ "mp.note": "Updated {date}.",
  "mp.you": "You",
  "mp.hint": "← Drag the map · tap a point →",
  "mp.roles": "roles",
  "mp.open": "open to you",
  "hw.h": "How it works",
- "hw.sub": "Four steps from “what am I looking for?” to an application you can follow.",
+ "hw.sub": "Four steps. Start with what you are looking for and finish once your application is sent.",
  "hw.k0": "Your profile",
  "hw.t0": "Tell it what you want",
- "hw.d0": "Country, field, level and how you want to work: remote, hybrid or on-site. Upload your CV once and SOJI reads it.",
+ "hw.d0": "Country, field, level and how you want to work: remote, hybrid, on-site or freelance. Upload your CV once and SOJI reads it.",
  "hw.k1": "Matching",
  "hw.t1": "See only the right roles",
- "hw.d1": "Every role shows the location its ad accepts, checked against your country, and how well it fits you.",
+ "hw.d1": "Every role shows the location its ad accepts, checked against your country, and how well it matches you.",
  "hw.k2": "CV with AI",
  "hw.t2": "A CV for each role",
- "hw.d2": "SOJI rewrites the wording and order for the ad. You see every change and its sources; your facts stay locked.",
+ "hw.d2": "SOJI rewrites the wording and order for the ad. You see every change and its sources; your data stays locked.",
  "hw.k3": "Follow-up",
  "hw.t3": "Nothing goes quiet",
  "hw.d3": "One board for every application, from SOJI or anywhere else, with reminders and interviews in your calendar.",
@@ -461,7 +465,7 @@
   ],
   [
    "Work mode",
-   "Remote or hybrid"
+   "Remote, hybrid, on-site or freelance"
   ],
   [
    "CV",
@@ -483,7 +487,7 @@
  "pc.dy": "≈ {day} a day · {month} a month",
  "pc.m2": "first 7 days free, no card",
  "pc.lc": [
-  "Everything in Pro",
+  "Ranked roles, AI CV and daily alerts",
   "Cancel anytime",
   "14 days to ask for a refund"
  ],
@@ -492,5 +496,8 @@
  "meta.title": "SOJI Pro: the job search app that tailors your CV to each role",
  "meta.desc": "SOJI Pro is a job search app: it finds remote, hybrid and on-site roles open to your country and tailors your CV to each one. 7 days free, no card.",
  "fq.by": "Made by Pedro Serra, in Portugal. <a href=\"{about}\">About SOJI</a>",
- "pr.src": "Source: SOJI’s daily count of open roles, updated {date}. <a href=\"{jobs}\">See the roles</a>"
+ "pr.src": "Source: SOJI’s daily count of open roles, updated {date}. <a href=\"{jobs}\">See the roles</a>",
+ "cap.play": "Resume",
+ "cap.hint": "Click a tab to explore",
+ "mp.legend": "Note: each lit dot is a country with open roles today. If a line connects it to your country, you can apply!"
 }

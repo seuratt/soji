@@ -1,5 +1,7 @@
 {
   "nav": {
+    "home": "Início",
+    "pro": "SOJI Pro",
     "jobs": "Vagas",
     "aiJobs": "Vagas IA",
     "guides": "Blog",
@@ -29,7 +31,9 @@
     "privacy": "Política de privacidade",
     "terms": "Termos de uso",
     "disclosure": "A SOJI é um job board independente. Algumas vagas têm links de referral, o que significa que podemos receber uma comissão se fores contratado através de certos links. Isto nunca afeta quais vagas publicamos ou como as classificamos.",
-    "rights": "Todos os direitos reservados."
+    "rights": "Todos os direitos reservados.",
+    "madeBy": "Feito pelo Pedro Serra, em Portugal.",
+    "aboutSoji": "Sobre a SOJI"
   },
   "cookies": {
     "title": "Consentimento de cookies",
@@ -263,7 +267,7 @@
     "metaDescription": "Pedro Serra fundou a SOJI, o portal independente de vagas remotas de treino de IA e trabalho especializado. Revê as vagas, o Índice de pagamentos e os guias.",
     "role": "Fundador, SOJI",
     "bio1": "Pedro Serra fundou a SOJI, um portal de emprego independente para trabalho remoto de treino de IA e trabalho especializado pago à hora.",
-    "bio2": "Decide que plataformas a SOJI lista, revê os dados de pagamento por trás do Índice de pagamentos e edita cada guia do blog antes de ser publicado. Quando um facto não pode ser confirmado num anúncio ou numa fonte pública, fica de fora.",
+    "bio2": "Decide que plataformas a SOJI lista, revê os dados de pagamento por trás do Índice de pagamentos e edita cada guia do blog antes de ser publicado. Quando um dado não pode ser confirmado num anúncio ou numa fonte pública, fica de fora.",
     "methodLink": "Como a SOJI verifica as vagas",
     "articlesTitle": "Guias do Pedro",
     "articlesNone": "Ainda não há guias nesta língua.",
@@ -312,13 +316,13 @@
       "As vagas são fornecidas para fins informativos. Fazemos esforços razoáveis para manter as vagas precisas e atualizadas, mas não podemos garantir que uma vaga continua aberta, que os valores salariais são exatos, ou que uma plataforma responderá à tua candidatura.",
       "Alguns links neste site são links de referral; consulta a página Sobre e a Política de Privacidade para mais detalhes. Isto não cria nenhuma obrigação ou custo adicional para ti.",
       "A verificação gratuita de CV é uma lista de boas práticas de CV. Não simula o sistema de nenhum empregador ou plataforma, não influencia nenhuma decisão de contratação e não pode prometer nenhum resultado. Não carregues CVs que não sejam teus ou que contenham dados de outras pessoas.",
-      "O CV Rebuild é um serviço digital pago: um CV reescrito em inglês, em PDF, a partir dos factos do teu CV, com o relatório completo e as vagas SOJI abertas que combinam contigo. O preço final aparece antes de pagares. Entregamos em até 24 horas depois do pagamento, numa página privada e por email. Ao pedires a entrega imediata, aceitas que o trabalho comece logo; podes, ainda assim, pedir o reembolso em 14 dias, segundo a política de reembolso. Nunca inventamos números, empregadores nem datas: deves ler o CV uma vez antes de o enviar, porque só tu sabes se está correto. Não prometemos entrevistas nem a decisão de nenhuma empresa.",
+      "O CV Rebuild é um serviço digital pago: um CV reescrito em inglês, em PDF, a partir dos dados do teu CV, com o relatório completo e as vagas SOJI abertas que combinam contigo. O preço final aparece antes de pagares. Entregamos em até 24 horas depois do pagamento, numa página privada e por email. Ao pedires a entrega imediata, aceitas que o trabalho comece logo; podes, ainda assim, pedir o reembolso em 14 dias, segundo a política de reembolso. Nunca inventamos números, empregadores nem datas: deves ler o CV uma vez antes de o enviar, porque só tu sabes se está correto. Não prometemos entrevistas nem a decisão de nenhuma empresa.",
       "## Subscrição da SOJI App (SOJI Pro)",
       "A SOJI App é a área com conta deste site, em hiring.sojistudio.com/app. Funciona no browser, no computador e no telemóvel, sem instalação. A conta é grátis; o SOJI Pro é a subscrição paga que desbloqueia as funções descritas na página /pro.",
       "Semana grátis: podes experimentar o SOJI Pro uma vez por conta, durante 7 dias, sem cartão. No fim, a conta volta ao plano grátis e nada é cobrado, a menos que subscrevas.",
       "Preço e pagamento: o SOJI Pro é mensal ou anual e paga-se no início de cada período, através do Stripe. O preço aparece antes de pagares e inclui o IVA onde for aplicável. A subscrição renova-se automaticamente no fim de cada período, ao mesmo preço, até a cancelares. Se o preço mudar, avisamos-te por email antes da renovação seguinte, a tempo de cancelares. Quem tem um preço de fundador mantém-no enquanto a subscrição estiver ativa.",
       "Cancelamento: cancelas quando quiseres, na página Plano da App. O cancelamento impede a renovação seguinte; manténs o SOJI Pro até ao fim do período já pago e depois a conta passa ao plano grátis.",
-      "Reembolso (direito de livre resolução): tens 14 dias a contar do primeiro pagamento da subscrição para pedir o reembolso total, sem teres de indicar o motivo, escrevendo para info@sojistudio.com a partir do email da conta. Devolvemos o valor pelo mesmo meio de pagamento em até 14 dias, e a conta passa ao plano grátis.",
+      "Reembolso (direito de livre resolução): tens 14 dias a contar do primeiro pagamento da subscrição para pedir o reembolso total, sem teres de indicar o motivo, escrevendo para info@sojistudio.com a partir do email da conta. Devolvemos o valor pelo mesmo meio de pagamento em até 14 dias, e a conta passa ao plano grátis. Também podes pedir pela Ajuda da App. Sem perguntas; vale uma vez por pessoa.",
       "Uso da conta: a conta é pessoal e não deve ser partilhada. As funções de IA têm o limite semanal indicado na App. Os materiais preparados com IA (CV, mensagens e cartas) partem só do que o teu CV diz: lê-os antes de os enviar. Não prometemos entrevistas nem a decisão de nenhuma empresa. Podes exportar os teus dados e apagar a conta quando quiseres; o tratamento dos dados está descrito na Política de Privacidade.",
       "Os guias e artigos da SOJI refletem o nosso entendimento no momento da escrita e não são aconselhamento profissional legal, financeiro ou de carreira.",
       "Podemos atualizar estes termos periodicamente. O uso contínuo do site após alterações significa que aceitas os termos atualizados.",
@@ -891,7 +895,7 @@
   "platformPage": {
     "title": "{name}: vagas, quanto paga e como é a entrevista",
     "answerRoles": "A {date}, a SOJI lista {count, plural, one {# vaga aberta da {name}} other {# vagas abertas da {name}}}; {worldwide, plural, =0 {nenhuma aceita} one {# aceita} other {# aceitam}} candidatos de qualquer país.",
-    "answerNoRoles": "A {date}, a SOJI não lista vagas abertas da {name}; os factos abaixo vêm das páginas de ajuda da própria {name}.",
+    "answerNoRoles": "A {date}, a SOJI não lista vagas abertas da {name}; os dados abaixo vêm das páginas de ajuda da própria {name}.",
     "answerPay": "O pagamento mediano anunciado é {median}/h (metade central {low}–{high}, n={n}).",
     "answerMethods": "A {name} paga por {methods}.",
     "answerCadence": "Frequência de pagamento: {cadence}.",
@@ -906,7 +910,7 @@
     "payLink": "Comparar no Índice de pagamentos",
     "processTitle": "Como a {name} paga e seleciona candidatos",
     "processNone": "Ainda não encontrámos páginas da própria {name} sobre pagamentos e seleção.",
-    "sourcesNote": "Cada facto liga à página da própria {name}, com a data em que o verificámos.",
+    "sourcesNote": "Cada dado liga à página da própria {name}, com a data em que o verificámos.",
     "countriesTitle": "Quem se pode candidatar",
     "countriesBody": "{worldwide} das {count} vagas abertas aceitam candidatos de qualquer país. Países mais mencionados: {countries}.",
     "countriesWorldwideOnly": "{worldwide} das {count} vagas abertas aceitam candidatos de qualquer país.",
@@ -928,7 +932,7 @@
     "metaMethods": "A {name} paga por {methods}.",
     "metaCadence": "Frequência de pagamento: {cadence}.",
     "metaInterview": "Seleção: {interview}.",
-    "metaSources": "Cada facto liga às páginas de ajuda da própria {name}.",
+    "metaSources": "Cada dado liga às páginas de ajuda da própria {name}.",
     "metaFree": "Candidatar-te pela SOJI é gratuito.",
     "metaDaily": "Todos os anúncios são verificados diariamente.",
     "aInterviewProject": "As páginas de ajuda da própria {name} dizem que alguns projetos podem exigir avaliações, exercícios de formação ou revisão de portefólio; não mencionam entrevista."
@@ -964,7 +968,7 @@
     "unsourced": "{name}: ainda não encontrado nas suas próprias páginas.",
     "qScreen": "A {a} e a {b} têm entrevista?",
     "screenLine": "{name}: {interview}.",
-    "sourcesNote": "Os factos sobre pagamentos e seleção vêm das páginas de cada plataforma; as páginas de dados ligam-nos com a data de verificação."
+    "sourcesNote": "Os dados sobre pagamentos e seleção vêm das páginas de cada plataforma; as páginas de dados ligam-nos com a data de verificação."
   },
   "compareTool": {
     "title": "Comparar plataformas de treino de IA",
@@ -974,7 +978,7 @@
     "submit": "Comparar",
     "tooFew": "Escolhe pelo menos 2 plataformas.",
     "tooMany": "Podes comparar até 3 plataformas; mostramos as 3 primeiras.",
-    "note": "Pagamento e vagas vêm dos anúncios da SOJI; os factos sobre pagamentos e seleção vêm das páginas de cada plataforma, ligadas na sua página de dados.",
+    "note": "Pagamento e vagas vêm dos anúncios da SOJI; os dados sobre pagamentos e seleção vêm das páginas de cada plataforma, ligadas na sua página de dados.",
     "toolLink": "Comparar 2–3 plataformas lado a lado"
   },
   "saved": {
@@ -1005,7 +1009,7 @@
     "note": "Grátis · 1 email por semana · Cancela quando quiseres"
   },
   "jobFacts": {
-    "title": "Factos principais",
+    "title": "Dados principais",
     "pay": "Pagamento",
     "who": "Quem pode candidatar-se",
     "checked": "Verificada",
@@ -1126,13 +1130,13 @@
     "metaDescription": "Dados gratuitos e só de leitura sobre vagas remotas e de treino de IA: feeds JSON e CSV, índice de pagamentos e ficheiros para assistentes de IA. CC BY 4.0, cita a SOJI.",
     "eyebrow": "Dados abertos",
     "title": "Dados abertos sobre vagas remotas e de treino de IA",
-    "intro": "A SOJI publica factos sobre as vagas abertas que lista como dados gratuitos e só de leitura. Sem chave e sem registo. Atualizados diariamente.",
+    "intro": "A SOJI publica dados sobre as vagas abertas que lista como dados gratuitos e só de leitura. Sem chave e sem registo. Atualizados diariamente.",
     "footerLink": "Dados abertos",
     "filesTitle": "Ficheiros",
     "colFile": "Ficheiro",
     "colWhat": "O que contém",
     "fJobsJson": "Todas as vagas abertas em JSON Feed, com pagamento, elegibilidade e os campos abaixo. Acrescenta ?lang=pt, es, fr, de, it ou hi para outro idioma.",
-    "fJobsCsv": "As mesmas vagas numa tabela CSV (UTF-8, separada por vírgulas), uma linha por vaga. Só factos, sem descrições.",
+    "fJobsCsv": "As mesmas vagas numa tabela CSV (UTF-8, separada por vírgulas), uma linha por vaga. Só dados, sem descrições.",
     "fJobsXml": "Feed RSS das vagas novas.",
     "fPayIndex": "Pagamento horário mediano e típico por área e plataforma, com tamanhos de amostra e método.",
     "fPayChart": "O gráfico do índice de pagamentos como imagem SVG.",
@@ -1143,7 +1147,7 @@
     "colName": "Coluna",
     "colMeaning": "Significado",
     "licenseTitle": "Licença e atribuição",
-    "licenseBody": "A nossa compilação destes dados é partilhada sob a Creative Commons Atribuição 4.0 (CC BY 4.0). Podes copiá-la, redistribuí-la e criar a partir dela, também para fins comerciais, desde que cites a SOJI e ligues a hiring.sojistudio.com. Os títulos e os factos das vagas vêm das páginas públicas das plataformas que as publicam; as vagas continuam sujeitas aos direitos e aos termos dessas plataformas.",
+    "licenseBody": "A nossa compilação destes dados é partilhada sob a Creative Commons Atribuição 4.0 (CC BY 4.0). Podes copiá-la, redistribuí-la e criar a partir dela, também para fins comerciais, desde que cites a SOJI e ligues a hiring.sojistudio.com. Os títulos e os dados das vagas vêm das páginas públicas das plataformas que as publicam; as vagas continuam sujeitas aos direitos e aos termos dessas plataformas.",
     "citeTitle": "Como citar",
     "citeAs": "Citar como",
     "limitsTitle": "Limites",

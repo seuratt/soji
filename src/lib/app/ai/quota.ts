@@ -4,8 +4,8 @@ import { JOB_PREP_COUNTED } from "@/lib/app/job-prep/core";
 import { COUNTED as CV_AI_COUNTED } from "@/lib/app/cv-ai/core";
 import { getAppSettings } from "@/lib/app/settings";
 import {
-  CREDIT_COSTS_FOR_UI, CREDIT_KINDS, PLAN_CREDITS, creditCost, creditPlanOf, creditsAllowance, creditWindow, inWindow, rowCredits,
-  type CreditAllowance, type CreditCosts, type CreditPeriod, type CreditPlan,
+  CREDIT_COSTS_FOR_UI, CREDIT_KINDS, PLAN_CREDITS, billingPeriodOf, creditCost, creditPlanOf, creditsAllowance, creditWindow, inWindow, rowCredits,
+  type CreditAllowance, type CreditCosts, type CreditPeriod, type CreditPlan, type ProPeriod,
 } from "@/lib/app/ai/credits";
 
 /**
@@ -24,8 +24,10 @@ export type CreditEnt = { paid: boolean; trialLimited: boolean; freePrep?: boole
 export type AiCreditState = CreditAllowance & {
   plan: CreditPlan;
   period: CreditPeriod;
-  /** Lisbon "YYYY-MM-DD": month → when the 40 come back; pass → the day the pass (and its credits) ends; free → null. */
+  /** Lisbon "YYYY-MM-DD": month → when the 40/50/60 come back; pass → the day the pass (and its credits) ends; free → null. */
   resetsOn: string | null;
+  /** Pro: the billing period the allowance follows (month 40, quarter 50, year 60); null on other plans. */
+  proPeriod: ProPeriod | null;
 };
 
 /** The pass grant running now (Onda B 7-day pass: ProGrant origin PASS, not revoked), if any. */
@@ -38,9 +40,9 @@ async function activePass(accountId: string, now: Date, db: CreditDb) {
 
 const LIVE_SUB = ["active", "trialing", "past_due"];
 
-/** The Stripe subscription that is live now (support projection), with the start of its current period. */
+/** The Stripe subscription that is live now (support projection), with its current period and cadence. */
 async function liveSubscription(accountId: string, db: CreditDb) {
-  const s = await db.billingState.findUnique({ where: { accountId }, select: { status: true, periodStart: true } });
+  const s = await db.billingState.findUnique({ where: { accountId }, select: { status: true, cadence: true, periodStart: true, periodEnd: true } });
   return s && s.status && LIVE_SUB.includes(s.status) ? s : null;
 }
 
@@ -61,7 +63,7 @@ async function passLeftover(accountId: string, pass: { startsAt: Date; endsAt: D
  * (with the account row locked) to enforce, or outside to show. `rewardOn` defaults to the `gamification_chest_reward` switch.
  */
 export async function aiCreditState(accountId: string, ent: CreditEnt, now: Date, db: CreditDb = appDb(), opts: { rewardOn?: boolean } = {}): Promise<AiCreditState> {
-  // Pro counts 40 a month from the billing date (Pedro, 2026-12-14): a live Stripe subscription wins over a pass, and the pass's
+  // Pro counts 40/50/60 a month (monthly/quarter/year plan, Pedro 2026-12-15) from the billing date (Pedro, 2026-12-14): a live Stripe subscription wins over a pass, and the pass's
   // leftover stays on top until the pass ends. Offered access without a subscription: pass if one runs, else calendar month.
   const eligible = ent.paid && !ent.trialLimited && !ent.freePrep;
   const [passRow, sub] = eligible
@@ -105,8 +107,9 @@ export async function aiCreditState(accountId: string, ent: CreditEnt, now: Date
     if (inWindow(w, at)) extraSpentInWindow += c;
     else extraSpentBefore += c;
   }
-  const a = creditsAllowance({ plan, spent, extraGranted, extraSpentBefore, extraSpentInWindow, bonus });
-  return { ...a, plan, period: w.period, resetsOn: w.resetsOn };
+  const proPeriod = plan === "pro" ? (subscribed ? billingPeriodOf(sub) : "month") : null;
+  const a = creditsAllowance({ plan, spent, extraGranted, extraSpentBefore, extraSpentInWindow, bonus, proPeriod });
+  return { ...a, plan, period: w.period, resetsOn: w.resetsOn, proPeriod };
 }
 
 /** The short shape the UI reads (credits counter, menu, "esta preparação usa 3"). */

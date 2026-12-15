@@ -3,8 +3,9 @@
  * Shared by /pro (7 site languages) and the App's Faturação screen (en/pt/es). Prices, old prices and plan units come
  * from `onda-b-copy.ts`; this file only holds the picker's own words. European Portuguese.
  *
- * Allowances (Pedro): Grátis 3 AI credits, 15 jobs + 10 applications a week; Pass 10 AI credits; Pro 40 AI credits a
- * month, every job and applications without limit.
+ * Allowances (Pedro): Grátis 3 AI credits, 15 jobs + 10 applications a week; Pass 10 AI credits; Pro {credits} AI credits a
+ * month (2026-12-15: monthly 40, 3 months 50, yearly 60 — `PRO_CREDITS`, filled in per period by `plan-model.ts`), every job
+ * and applications without limit.
  */
 export type PickerCopy = {
   /** Accessible name of the period switch. */
@@ -20,6 +21,7 @@ export type PickerCopy = {
   discount: string;
   total: string;
   included: string;
+  /** `pro` lines may hold "{credits}": the period's monthly AI credits (40/50/60), filled in by the model. */
   includes: { free: string[]; pro: string[]; pass: string[] };
   /** "Aceito os {terms} e a {privacy}" — the two links are filled in by the caller. */
   accept: string;
@@ -50,7 +52,7 @@ const en: PickerCopy = {
   included: "What's included",
   includes: {
     free: ["15 jobs a week in the App", "10 applications a week", "3 AI credits"],
-    pro: ["Every job, no weekly limit", "Applications without limit", "40 AI credits a month"],
+    pro: ["Every job, no weekly limit", "Applications without limit", "{credits} AI credits a month"],
     pass: ["Every job for 7 days", "Applications without limit", "10 AI credits"],
   },
   accept: "I accept the {terms} and the {privacy}",
@@ -78,7 +80,7 @@ const pt: PickerCopy = {
   included: "O que inclui",
   includes: {
     free: ["15 vagas por semana na App", "10 candidaturas por semana", "3 créditos IA"],
-    pro: ["Todas as vagas, sem limite semanal", "Candidaturas sem limite", "40 créditos IA por mês"],
+    pro: ["Todas as vagas, sem limite semanal", "Candidaturas sem limite", "{credits} créditos IA por mês"],
     pass: ["Todas as vagas durante 7 dias", "Candidaturas sem limite", "10 créditos IA"],
   },
   accept: "Aceito os {terms} e a {privacy}",
@@ -106,7 +108,7 @@ const es: PickerCopy = {
   included: "Qué incluye",
   includes: {
     free: ["15 vacantes por semana en la App", "10 postulaciones por semana", "3 créditos IA"],
-    pro: ["Todas las vacantes, sin límite semanal", "Postulaciones sin límite", "40 créditos IA al mes"],
+    pro: ["Todas las vacantes, sin límite semanal", "Postulaciones sin límite", "{credits} créditos IA al mes"],
     pass: ["Todas las vacantes durante 7 días", "Postulaciones sin límite", "10 créditos IA"],
   },
   accept: "Acepto los {terms} y la {privacy}",
@@ -134,7 +136,7 @@ const fr: PickerCopy = {
   included: "Ce qui est inclus",
   includes: {
     free: ["15 offres par semaine dans l'App", "10 candidatures par semaine", "3 crédits IA"],
-    pro: ["Toutes les offres, sans limite hebdomadaire", "Candidatures illimitées", "40 crédits IA par mois"],
+    pro: ["Toutes les offres, sans limite hebdomadaire", "Candidatures illimitées", "{credits} crédits IA par mois"],
     pass: ["Toutes les offres pendant 7 jours", "Candidatures illimitées", "10 crédits IA"],
   },
   accept: "J'accepte les {terms} et la {privacy}",
@@ -159,7 +161,7 @@ const de: PickerCopy = {
   included: "Enthalten",
   includes: {
     free: ["15 Jobs pro Woche in der App", "10 Bewerbungen pro Woche", "3 KI-Credits"],
-    pro: ["Alle Jobs, kein Wochenlimit", "Unbegrenzte Bewerbungen", "40 KI-Credits pro Monat"],
+    pro: ["Alle Jobs, kein Wochenlimit", "Unbegrenzte Bewerbungen", "{credits} KI-Credits pro Monat"],
     pass: ["Alle Jobs für 7 Tage", "Unbegrenzte Bewerbungen", "10 KI-Credits"],
   },
   accept: "Ich akzeptiere die {terms} und die {privacy}",
@@ -184,7 +186,7 @@ const it: PickerCopy = {
   included: "Cosa include",
   includes: {
     free: ["15 offerte a settimana nell'App", "10 candidature a settimana", "3 crediti IA"],
-    pro: ["Tutte le offerte, senza limite settimanale", "Candidature illimitate", "40 crediti IA al mese"],
+    pro: ["Tutte le offerte, senza limite settimanale", "Candidature illimitate", "{credits} crediti IA al mese"],
     pass: ["Tutte le offerte per 7 giorni", "Candidature illimitate", "10 crediti IA"],
   },
   accept: "Accetto i {terms} e l'{privacy}",

@@ -14,7 +14,7 @@ import { creditCost } from "@/lib/app/ai/credits";
  * checks. The model only rewrites text (headline, summary, skills, bullets) and writes the message; employers, titles, dates,
  * education and links come from the source version, so they cannot change. Everything then goes through the CV AI checks.
  */
-/** @deprecated 2026-12-13: Pro has 40 AI credits a month (PLAN_CREDITS.pro in src/lib/app/ai/credits.ts). */
+/** @deprecated 2026-12-13: Pro has 40/50/60 AI credits a month by billing period (PRO_CREDITS / creditsAllowance in src/lib/app/ai/credits.ts). */
 export const JOB_PREPS_PER_WEEK = 10;
 /** @deprecated 2026-12-13: the free week has 3 credits in total (PLAN_CREDITS.free). APP-559 (Pedro A8, 02/12): the free week gets 1 AI preparation in total, shared by every kind (was 2). */
 export const TRIAL_JOB_PREPS = 1;

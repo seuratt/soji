@@ -280,7 +280,7 @@
         "invalid": "Precisamos de um número e, num volume, do que ele conta. Confirma os campos.",
         "truth": "Usa uma frase só se for verdadeira e a puderes sustentar. Nunca acrescentamos números nossos, e esta prévia não altera a tua nota.",
         "more": "Mais {n} pontos podem ser melhorados.",
-        "cta": "O CV Rebuild reescreve-os todos com os teus factos e entrega o PDF.",
+        "cta": "O CV Rebuild reescreve-os todos com os teus dados e entrega o PDF.",
         "error": "Algo correu mal. Tenta outra vez."
       },
       "exampleLabel": "Exemplo genérico — não é o teu CV",
@@ -338,7 +338,7 @@
         "title": "O que esta análise avalia",
         "version": "Checklist versão {version}. As notas de versões diferentes não são diretamente comparáveis.",
         "legacy": "Esta nota foi guardada com uma checklist anterior. A análise dos bullets abaixo usa as regras atuais e não recalcula a nota guardada.",
-        "basic": "Apenas verificações básicas do texto. Não foram avaliadas a gramática completa, a veracidade dos factos nem a adequação a uma descrição de vaga específica.",
+        "basic": "Apenas verificações básicas do texto. Não foram avaliadas a gramática completa, a veracidade dos dados nem a adequação a uma descrição de vaga específica.",
         "limited": "Análise parcial: não foi possível ler todo o texto. Confirma a extração antes de te baseares nesta nota.",
         "textOnly": "Texto colado: não foram avaliados o layout original, as imagens, os cabeçalhos nem o número real de páginas.",
         "estimated": "O número de páginas do DOCX é estimado; o layout visual e a posição das imagens não foram avaliados.",
@@ -376,7 +376,7 @@
         "title": "O que o CV Rebuild acrescenta",
         "intro": "A verificação grátis encontra problemas. O CV Rebuild pago reescreve o teu CV e vai mais longe. Incluído, cada parte revista por uma pessoa:",
         "items": [
-          "O teu CV reescrito em inglês a partir dos teus factos, com cada alteração ao lado da frase original",
+          "O teu CV reescrito em inglês a partir dos teus dados, com cada alteração ao lado da frase original",
           "Perguntas que um entrevistador pode fazer sobre o que afirmas, com um esboço de resposta tirado do teu CV",
           "Âmbito e contribuição por função: o que fizeste, com outros e a liderar",
           "Cada competência frente à prova que o teu CV dá dela",
@@ -570,7 +570,7 @@
             },
             "interview": {
               "t": "Riscos de entrevista",
-              "ok": "Três a cinco perguntas que um entrevistador pode fazer sobre o teu CV, com um esboço de resposta tirado dos teus factos."
+              "ok": "Três a cinco perguntas que um entrevistador pode fazer sobre o teu CV, com um esboço de resposta tirado dos teus dados."
             },
             "ownership": {
               "t": "Âmbito e responsabilidade",
@@ -590,7 +590,7 @@
             },
             "title": {
               "t": "Título adaptado",
-              "ok": "Um título e um resumo escritos para a vaga que queres, só com factos teus."
+              "ok": "Um título e um resumo escritos para a vaga que queres, só com dados teus."
             }
           }
         }
@@ -657,7 +657,7 @@
     "lead2": "Queres o CV pronto? Recebe-o reconstruído em inglês.",
     "rebuild": {
       "title": "O resultado final: CV Rebuild",
-      "lead": "Um PDF de uma coluna, em inglês, reconstruído a partir dos factos do teu CV.",
+      "lead": "Um PDF de uma coluna, em inglês, reconstruído a partir dos dados do teu CV.",
       "example": "Exemplo — CV fictício",
       "illustrative": "Ilustrativo",
       "beforeEx": "Responsible for reviewing clinical notes and helping with quality checks.",
@@ -668,7 +668,7 @@
       "title": "CV Rebuild",
       "titleHigh": "Ajusta o teu CV à plataforma que queres",
       "lead": "O teu CV, reconstruído em inglês e pronto a enviar.",
-      "b1": "PDF de uma coluna construído com os factos do teu CV",
+      "b1": "PDF de uma coluna construído com os dados do teu CV",
       "b2": "Bullets reescritos — lacunas marcadas [ADD: …], nunca números inventados",
       "b3": "Relatório detalhado: veredicto honesto, revisão para ATS, todos os bullets reescritos, tom e skills",
       "b4": "Nova verificação grátis do CV corrigido durante 14 dias",
@@ -717,7 +717,7 @@
     "rebuildFaq": [
       [
         "O que recebo exatamente com o CV Rebuild?",
-        "Um PDF de uma coluna em inglês reconstruído a partir dos factos do teu CV, com lacunas marcadas [ADD: …] para preencheres, mais o relatório completo e uma nova verificação grátis durante 14 dias. Ainda não está à venda."
+        "Um PDF de uma coluna em inglês reconstruído a partir dos dados do teu CV, com lacunas marcadas [ADD: …] para preencheres, mais o relatório completo e uma nova verificação grátis durante 14 dias. Ainda não está à venda."
       ],
       [
         "Isto vai fazer-me ser contratado?",
@@ -853,7 +853,7 @@
         "atsSections": "Secções e títulos",
         "toneTitle": "Tom da indústria e resumo",
         "summaryNew": "Resumo sugerido (inglês)",
-        "summaryNote": "Confirma cada facto antes de o usares.",
+        "summaryNote": "Confirma cada dado antes de o usares.",
         "toneNotes": "Notas de tom",
         "skillsTitle": "Skills",
         "skillsAdd": "Acrescentar, só se for verdade",
@@ -910,7 +910,7 @@
         "faq": [
           [
             "O que recebo exatamente com o CV Rebuild?",
-            "Um PDF de uma coluna em inglês, reconstruído a partir dos factos do teu CV, com as lacunas marcadas [ADD: …] para preencheres, mais o relatório completo e uma nova verificação grátis durante 14 dias. Primeiro fazes a verificação grátis, depois compras a partir do resultado."
+            "Um PDF de uma coluna em inglês, reconstruído a partir dos dados do teu CV, com as lacunas marcadas [ADD: …] para preencheres, mais o relatório completo e uma nova verificação grátis durante 14 dias. Primeiro fazes a verificação grátis, depois compras a partir do resultado."
           ],
           [
             "Vai fazer-me ser contratado?",
@@ -962,7 +962,7 @@
       },
       "modules": {
         "interviewTitle": "Perguntas que um recrutador pode fazer sobre o teu CV",
-        "interviewIntro": "Cada pergunta liga-se a algo que o teu CV afirma. Prepara-te para explicar com os teus factos.",
+        "interviewIntro": "Cada pergunta liga-se a algo que o teu CV afirma. Prepara-te para explicar com os teus dados.",
         "why": "Porque perguntam",
         "outline": "Esboço de resposta com base no teu CV",
         "scopeTitle": "Âmbito e contribuição",
@@ -996,7 +996,7 @@
       },
       "details": {
         "title": "Melhora o CV com mais detalhes",
-        "intro": "Opcional. Responde ao que souberes: só usamos factos que acrescentes se forem verdadeiros e os puderes sustentar. Depois fazemos uma nova análise e enviamos a versão atualizada.",
+        "intro": "Opcional. Responde ao que souberes: só usamos dados que acrescentes se forem verdadeiros e os puderes sustentar. Depois fazemos uma nova análise e enviamos a versão atualizada.",
         "unknown": "Não sei",
         "priv": "Prefiro não dizer",
         "answerHint": "A tua resposta, por palavras tuas",
@@ -1081,7 +1081,7 @@
     "pillars": {
       "p1": [
         "CV melhorado para trabalho remoto, treino de IA e RLHF",
-        "Reescrevemos o teu CV em inglês, numa coluna, só com factos do teu CV. Onde faltar um número, deixamos [ADD: …] para o preencheres."
+        "Reescrevemos o teu CV em inglês, numa coluna, só com dados do teu CV. Onde faltar um número, deixamos [ADD: …] para o preencheres."
       ],
       "p2": [
         "As vagas abertas com mais probabilidade de combinar contigo",
@@ -1101,7 +1101,7 @@
         ],
         [
           "O que inclui o CV Rebuild?",
-          "Um PDF numa coluna, em inglês, reconstruído com os factos do teu CV e adaptado ao trabalho que escolheste, com lacunas marcadas [ADD: …] em vez de números inventados. Recebes também o relatório completo, até 10 vagas abertas na SOJI que combinam contigo com o motivo de cada uma, e uma nova verificação grátis durante 14 dias."
+          "Um PDF numa coluna, em inglês, reconstruído com os dados do teu CV e adaptado ao trabalho que escolheste, com lacunas marcadas [ADD: …] em vez de números inventados. Recebes também o relatório completo, até 10 vagas abertas na SOJI que combinam contigo com o motivo de cada uma, e uma nova verificação grátis durante 14 dias."
         ],
         [
           "Como funciona a seleção de vagas?",
@@ -1109,7 +1109,7 @@
         ],
         [
           "E depois do CV Rebuild?",
-          "Com o SOJI Pro escolhes as vagas que te interessam e a SOJI prepara o CV e uma mensagem de apresentação para cada uma, só com o que o teu CV diz (40 créditos IA por mês). Todas as semanas recebes também as 10 vagas que mais te servem. Tens 7 dias grátis, sem cartão."
+          "Com o SOJI Pro escolhes as vagas que te interessam e a SOJI prepara o CV e uma mensagem de apresentação para cada uma, só com o que o teu CV diz (40 a 60 créditos IA por mês, conforme o plano). Todas as semanas recebes também as 10 vagas que mais te servem. Tens 7 dias grátis, sem cartão."
         ],
         [
           "Quanto custa e posso pedir reembolso?",
@@ -1444,7 +1444,7 @@
     "result2": {
       "h1Score": "O teu CV tem {n} em 100",
       "afterRule": "Reescrito pelas nossas regras: verbo de ação + tarefa + resultado. Troca o [ADD: …] pelo teu número real.",
-      "afterRest": "O CV Rebuild reescreve os teus outros {n} bullets da mesma forma, com os factos do teu CV.",
+      "afterRest": "O CV Rebuild reescreve os teus outros {n} bullets da mesma forma, com os dados do teu CV.",
       "fullReport": "Relatório completo",
       "fullReportSummary": "Mais {issues} problemas · formato ATS · {bullets} bullets verificados · grátis",
       "viewJob": "Ver vaga",
@@ -1476,9 +1476,9 @@
       "preview": "Pré-visualização: {s}/100 com o que marcaste como corrigido. O score oficial só muda com uma nova verificação.",
       "copy": "Copiar frase",
       "copied": "Copiado",
-      "instruction": "Confirma que a formulação corresponde à tua experiência antes de copiar. Acrescenta apenas factos que consigas sustentar.",
+      "instruction": "Confirma que a formulação corresponde à tua experiência antes de copiar. Acrescenta apenas dados que consigas sustentar.",
       "exitTitle": "Não queres fazer isto à mão?",
-      "exitBody": "O CV Rebuild reescreve todos os teus bullets assim, só com factos do teu CV.",
+      "exitBody": "O CV Rebuild reescreve todos os teus bullets assim, só com dados do teu CV.",
       "exitCta": "Reescrever o meu CV — {price}",
       "missing": "em falta",
       "weakTitle": "Um bullet começa com “{phrase}”"
@@ -1590,7 +1590,7 @@
       "copyMessage": "Copiar mensagem",
       "copied": "Copiado",
       "marketTitle": "Resumo do mercado",
-      "marketNote": "Só factos tirados destas vagas, a {date}. Nada é estimado.",
+      "marketNote": "Só dados tirados destas vagas, a {date}. Nada é estimado.",
       "marketTotal": "{n} vagas verificadas, {w} delas abertas a todo o mundo.",
       "marketTerms": "Palavras do teu CV que mais aparecem nestas vagas: {terms}.",
       "marketSources": "Fontes: {sources}.",
@@ -1613,7 +1613,7 @@
       "buildingBody": "Ainda a recolher e verificar vagas. Volta a carregar a página dentro de um minuto.",
       "whyTitle": "Porque combina contigo",
       "cvForRole": "CV para esta vaga (PDF)",
-      "cvForRoleNote": "O mesmo CV, com o título, o resumo e as competências escritos para esta vaga. Os factos são os do teu CV: confirma que tudo é verdade antes de enviares.",
+      "cvForRoleNote": "O mesmo CV, com o título, o resumo e as competências escritos para esta vaga. Os dados são os do teu CV: confirma que tudo é verdade antes de enviares.",
       "fit": "{n}% de encaixe"
     },
     "campaign": {
@@ -2011,7 +2011,7 @@
       ],
       "rewriteBadge": "Reescrita paga · opcional",
       "rewriteTitle": "A tua experiência, mais clara",
-      "rewriteBody": "Reorganizamos o documento e revemos as descrições com base nos factos que partilhaste. Quando falta informação, assinalamos o que precisas de confirmar.",
+      "rewriteBody": "Reorganizamos o documento e revemos as descrições com base nos dados que partilhaste. Quando falta informação, assinalamos o que precisas de confirmar.",
       "before": "Antes",
       "after": "Depois",
       "contextTitle": "O contexto que permite melhorar",
@@ -2050,7 +2050,7 @@
         ],
         [
           "O que inclui a reescrita paga?",
-          "Um PDF numa coluna em inglês, reconstruído com os factos do teu CV, e revisão das descrições. As informações em falta ficam assinaladas com [ADD] para confirmares e completares antes de enviar. Recebes ainda até 10 vagas SOJI compatíveis, quando existirem, e uma nova verificação durante 14 dias. Os detalhes da entrega aparecem antes de pagar."
+          "Um PDF numa coluna em inglês, reconstruído com os dados do teu CV, e revisão das descrições. As informações em falta ficam assinaladas com [ADD] para confirmares e completares antes de enviar. Recebes ainda até 10 vagas SOJI compatíveis, quando existirem, e uma nova verificação durante 14 dias. Os detalhes da entrega aparecem antes de pagar."
         ],
         [
           "Como são escolhidas as vagas?",
@@ -2066,7 +2066,7 @@
         ]
       ],
       "heroProblem": "A experiência precisa de mais contexto.",
-      "heroImprovement": "Com os factos confirmados",
+      "heroImprovement": "Com os dados confirmados",
       "exampleLink": "Ver diagnóstico de exemplo",
       "studio": {
         "sub": "Edita o teu CV num editor grátis que o verifica enquanto escreves: pontuação, problemas e o que um sistema de candidaturas lê.",
@@ -2273,7 +2273,7 @@
     "R-F04": {
       "title": "Palavras genéricas",
       "why": "Palavras como “espírito de equipa” ou “trabalhador” não dizem nada que o leitor possa verificar.",
-      "fix": "Troca-as por um facto: um resultado, uma credencial ou uma ferramenta."
+      "fix": "Troca-as por um dado: um resultado, uma credencial ou uma ferramenta."
     },
     "R-F05": {
       "title": "Palavras de enchimento",

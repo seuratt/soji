@@ -202,7 +202,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
     message: { title: "Mensagem curta", hint: "Podes editar. Guardamos as alterações quando saíres da caixa.", save: "Guardar", saved: "Mensagem guardada", letterTitle: "Carta de apresentação" },
     letter: {
       cta: "Fazer carta de apresentação completa",
-      body: "Uma carta de 3 a 4 parágrafos para esta vaga, só com factos do teu CV. O teu CV não muda.",
+      body: "Uma carta de 3 a 4 parágrafos para esta vaga, só com dados do teu CV. O teu CV não muda.",
       ok: "Fazer carta (1 preparação)",
       queued: "Carta na fila…",
       running: "A escrever a carta…",

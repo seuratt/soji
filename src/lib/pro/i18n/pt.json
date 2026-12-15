@@ -135,9 +135,9 @@
    "titleSerif": "para cada vaga que escolhes.",
    "body": "Escolhe uma vaga e a SOJI prepara o CV e uma mensagem curta e, se quiseres, uma carta de apresentação completa. O CV e a mensagem usam 3 créditos; a carta, mais 1. Pode reescrever e reordenar; não pode mudar empresas, cargos ou datas, nem acrescentar competências que não tens. Revês tudo antes de te candidatares.",
    "points": [
-    "CV, mensagem e carta opcional para as vagas que escolhes, com 40 créditos IA por mês.",
+    "CV, mensagem e carta opcional para as vagas que escolhes, com 40 a 60 créditos IA por mês.",
     "Revisão IA do CV, versões em 6 línguas",
-    "Factos bloqueados: empresas, cargos, datas, formação"
+    "Dados bloqueados: empresas, cargos, datas, formação"
    ]
   },
   {
@@ -195,7 +195,7 @@
    {
     "label": "CV, mensagem e carta opcional para cada vaga",
     "free": false,
-    "pro": "40 créditos IA por mês (CV e mensagem para uma vaga gastam 3, uma carta 1). Só com o que o teu CV diz."
+    "pro": "40 a 60 créditos IA por mês (CV e mensagem para uma vaga gastam 3, uma carta 1). Só com o que o teu CV diz."
    },
    {
     "label": "Versões de CV, 5 modelos, 6 línguas",
@@ -205,7 +205,7 @@
    {
     "label": "Revisão IA do CV",
     "free": false,
-    "pro": "Dos teus 40 créditos IA por mês"
+    "pro": "Dos teus 40 a 60 créditos IA por mês"
    },
    {
     "label": "Perfil profissional completo",
@@ -298,7 +298,7 @@
   "proPoints": [
    "Tudo o que está no Grátis",
    "Quadro de candidaturas com lembretes",
-   "CV, mensagem e carta opcional preparados com IA para as vagas que escolhes · 40 créditos IA por mês, renovados na data de renovação",
+   "CV, mensagem e carta opcional preparados com IA para as vagas que escolhes · 40 a 60 créditos IA por mês, renovados na data de renovação",
    "Revisão IA do CV, com os mesmos créditos",
    "Gestão financeira e de projetos",
    "Lembretes e calendário",
@@ -358,7 +358,7 @@
    },
    {
     "q": "A IA vai inventar coisas no meu CV?",
-    "a": "Não. O CV, a mensagem e a carta são preparados só com o que já está no teu perfil e no teu CV. Empregadores, cargos, datas, formação e certificados não podem ser alterados pela IA, e revês tudo antes de usares. Na revisão do CV, cada alteração é mostrada antes de a guardares. CV e mensagem para uma vaga gastam 3 dos teus 40 créditos IA por mês, a carta mais 1; a revisão do CV gasta 2 dos mesmos créditos."
+    "a": "Não. O CV, a mensagem e a carta são preparados só com o que já está no teu perfil e no teu CV. Empregadores, cargos, datas, formação e certificados não podem ser alterados pela IA, e revês tudo antes de usares. Na revisão do CV, cada alteração é mostrada antes de a guardares. CV e mensagem para uma vaga gastam 3 dos teus 40 a 60 créditos IA por mês, a carta mais 1; a revisão do CV gasta 2 dos mesmos créditos."
    },
    {
     "q": "Recebo recibo dos pagamentos?",
@@ -388,7 +388,7 @@
   "eyebrow": "Novo · SOJI Pro",
   "title": "A tua procura de trabalho,",
   "titleSerif": "organizada por ti.",
-  "body": "Acompanha candidaturas, recebe todas as segundas até 10 vagas compatíveis contigo e compara os teus ganhos por projeto. O plano pago inclui 40 créditos IA por mês, num só saldo: CV e mensagem para uma vaga (3), carta de apresentação (1), revisão ou tradução do CV (2). O plano grátis inclui 3, uma vez.",
+  "body": "Acompanha candidaturas, recebe todas as segundas até 10 vagas compatíveis contigo e compara os teus ganhos por projeto. O plano pago inclui 40 a 60 créditos IA por mês, num só saldo: CV e mensagem para uma vaga (3), carta de apresentação (1), revisão ou tradução do CV (2). O plano grátis inclui 3, uma vez.",
   "points": [
    "Candidaturas com lembretes",
    "Até 10 vagas compatíveis todas as segundas",
@@ -417,7 +417,7 @@
   },
   "cv": {
    "title": "Uma candidatura preparada para cada vaga",
-   "body": "Escolhe a vaga e a SOJI prepara o CV e a mensagem de apresentação, só com o que o teu CV diz. 40 créditos IA por mês."
+   "body": "Escolhe a vaga e a SOJI prepara o CV e a mensagem de apresentação, só com o que o teu CV diz. 40 a 60 créditos IA por mês."
   },
   "seats": "Faltam {left} lugares de fundador a {price}/mês",
   "seatsFew": "{total} lugares de fundador a {price}/mês"
@@ -536,7 +536,7 @@
   "title": "Queres que a SOJI prepare esta candidatura?",
   "body": "Para «{job}», a SOJI ajusta o teu CV e escreve a mensagem de apresentação, só com o que o teu CV diz. Tu revês e envias.",
   "points": [
-   "Pro: CV e mensagem para as vagas que escolhes, 40 créditos IA por mês",
+   "Pro: CV e mensagem para as vagas que escolhes, 40 a 60 créditos IA por mês",
    "As 10 vagas que mais te servem, todas as segundas",
    "Candidaturas, lembretes e ganhos num só sítio"
   ],

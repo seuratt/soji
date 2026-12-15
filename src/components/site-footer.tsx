@@ -101,9 +101,16 @@ export function SiteFooter() {
           <p className="max-w-3xl text-xs leading-relaxed text-text-inverse-muted">
             {t("disclosure")}
           </p>
-          <p className="mt-4 text-xs text-text-inverse-muted">
-            © {new Date().getFullYear()} SOJI. {t("rights")}
-          </p>
+          {/* Pedro, 2026-12-15: who makes SOJI, next to the copyright (same wording as the /pro FAQ line). */}
+          <div className="mt-4 flex flex-col gap-1 text-xs text-text-inverse-muted sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-4">
+            <p>© {new Date().getFullYear()} SOJI. {t("rights")}</p>
+            <p>
+              {t("madeBy")}{" "}
+              <Link href="/about" className="underline underline-offset-2 hover:text-text-inverse">
+                {t("aboutSoji")}
+              </Link>
+            </p>
+          </div>
         </div>
       </Container>
     </footer>

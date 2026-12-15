@@ -11,6 +11,7 @@ import { groupOf } from "@/lib/sitemap-groups";
 
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => createElement("a", { href, className }, children),
+  usePathname: () => "/",
 }));
 vi.mock("next-intl", () => ({ useTranslations: () => (k: string) => k }));
 vi.mock("next/image", () => ({ default: () => null }));
@@ -112,21 +113,13 @@ describe("dropdown rendering", () => {
     const mobile = renderToStaticMarkup(createElement(WorldNavPanel, { nav: nav(), visitor: null, variant: "mobile" }));
     expect((mobile.match(/<a /g) ?? []).length).toBeLessThanOrEqual(12);
   });
-  it("header: plain link when the switch is off; on, the label still links and a separate chevron discloses the panel", async () => {
+  it("header (Pedro 2026-12-15): Jobs worldwide is a plain item of the Jobs menu, with or without the geo hubs switch", async () => {
     const { SiteHeader } = await import("@/components/site-header");
-    const off = renderToStaticMarkup(createElement(SiteHeader, { worldLabel: "Worldwide jobs" }));
-    expect(off).toContain('href="/jobs/worldwide"');
-    expect(off).not.toContain('aria-label="Countries and cities"');
-    const on = renderToStaticMarkup(createElement(SiteHeader, { worldLabel: "Worldwide jobs", worldMenu: nav() }));
-    expect(on).toMatch(/<a href="\/jobs\/worldwide"[^>]*>Worldwide jobs<\/a>/);
-    const btn = /<button[^>]*aria-label="Countries and cities"[^>]*>/.exec(on)?.[0] ?? "";
-    expect(btn).toContain('aria-expanded="false"');
-    expect(btn).toMatch(/aria-controls="[^"]+"/);
-    expect(btn).not.toContain("aria-haspopup");
-    const id = /aria-controls="([^"]+)"/.exec(btn)![1];
-    expect(on).toContain(`id="${id}" hidden=""`);
-    // 44 px target for keyboard and touch (Pedro 2026-12-05).
-    expect(btn).toContain("size-11");
+    for (const props of [{ worldLabel: "Worldwide jobs" }, { worldLabel: "Worldwide jobs", worldMenu: nav() }]) {
+      const html = renderToStaticMarkup(createElement(SiteHeader, props));
+      expect(html).toMatch(/<a href="\/jobs\/worldwide"[^>]*>.*?Worldwide jobs<\/a>/);
+      expect(html).not.toContain('aria-label="Countries and cities"');
+    }
   });
   it("cities of the visitor's country come first, once (Pedro 2026-12-05)", async () => {
     const { citiesWithVisitor } = await import("./geo-hub-nav");

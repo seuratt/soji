@@ -1,7 +1,7 @@
 {
- "hero.by": "di SOJI Studio",
- "hero.h1": "Meno candidature.<br>Quelle giuste.",
- "hero.sub": "SOJI Pro è un’app per cercare lavoro che trova le offerte a cui puoi candidarti dal tuo paese, in IA, Tech & Startups e in tutto il mondo, e adatta il tuo CV a ognuna usando solo ciò che c’è già.",
+ "hero.by": "",
+ "hero.h1": "Meno candidature<br>Più opportunità",
+ "hero.sub": "SOJI Pro è un’app per cercare lavoro che trova le offerte a cui puoi candidarti, non solo nel tuo paese ma in tutto il mondo! Comprese le offerte di IA e Tech & Startups.<br><br>Ti offre anche uno strumento per migliorare il tuo CV, partendo dal tuo originale.",
  "hero.cta1": "Inizia 7 giorni gratis",
  "hero.cta2": "Guarda come funziona",
  "hero.micro": "Senza carta · Piano gratuito per sempre · Disdici quando vuoi",
@@ -35,7 +35,7 @@
   ],
   [
    "Riscrittura di titolo e ordine",
-   "fatti bloccati"
+   "dati bloccati"
   ],
   [
    "Scrittura del messaggio",
@@ -71,7 +71,7 @@
  "pr.co": "aziende e piattaforme che assumono",
  "pr.pt": "offerte aperte oggi",
  "q.h": "Tre offerte per te, adesso.",
- "q.sub": "Scegli il tuo paese e il tuo settore. Offerte vere aperte oggi, come quelle che Pro ordina per te ogni mattina.",
+ "q.sub": "Scegli il tuo paese e il tuo settore. Scopri le offerte aperte per te oggi. Il piano SOJI Pro ordina le novità ogni mattina.",
  "q.country": "Vivi in",
  "q.field": "Il tuo settore",
  "q.fields": [
@@ -83,14 +83,14 @@
  "q.open": "Aperta a: {c}",
  "q.tailor": "Vedi l’offerta",
  "q.note": "Offerte vere aperte oggi che accettano il tuo paese, prima le più recenti. Niente di ciò che scegli qui viene salvato.",
- "pb.h": "Schede, un foglio di calcolo e ChatGPT.",
- "pb.sub": "Funziona per le prime dieci candidature. Poi il foglio resta indietro e ogni CV dice le stesse cose.",
- "pb.today": "Oggi",
+ "pb.h": "Mille schede aperte, un foglio di calcolo e ChatGPT?",
+ "pb.sub": "Può funzionare per le prime dieci candidature, ma poi tutto resta indietro, ogni CV sembra uguale e il lavoro dei tuoi sogni non arriva mai.",
+ "pb.today": "Schede, foglio di calcolo e ChatGPT",
  "pb.rows": [
   [
    "Trovare offerte",
    "Una scheda per ogni sito",
-   "Offerte da remoto, ibride e in sede da tutto il mondo, dall’IA a Tech & Startups, in un’unica lista ordinata per te"
+   "Offerte da remoto, ibride, in sede e freelance, sparse in tutto il mondo. Dall’IA a Tech & Startups, in un’unica lista ordinata per te"
   ],
   [
    "Posso candidarmi da qui?",
@@ -100,7 +100,7 @@
   [
    "Un CV per ogni offerta",
    "Incollare, scrivere il prompt, controllare che non sia inventato nulla",
-   "CV, messaggio e lettera facoltativa, con i tuoi fatti bloccati"
+   "CV, messaggio e lettera facoltativa, con i tuoi dati bloccati"
   ],
   [
    "Follow-up",
@@ -112,7 +112,7 @@
  "st.tabs": [
   [
    "Offerte a cui puoi candidarti",
-   "Ogni offerta mostra la località accettata dall’annuncio, verificata rispetto al tuo paese, e quanto è adatta a te. Confrontane fino a tre fianco a fianco.",
+   "Ogni offerta mostra la località accettata dall’annuncio, verificata rispetto al tuo paese, e quanto fa match con te. Confrontane fino a tre fianco a fianco.",
    "Come si calcola il match"
   ],
   [
@@ -135,7 +135,7 @@
  "v.done": "Controlla e inviala tu",
  "v.tag": "Annuncio vero, persona inventata",
  "bn.h": "Anche in Pro.",
- "bn.a": "Quanto guadagni davvero all’ora",
+ "bn.a": "La tariffa oraria esatta",
  "bn.ad": "Registra ore e pagamenti di ogni piattaforma e vedi il tuo vero €/ora, fianco a fianco.",
  "bn.ex": "Dati di esempio",
  "bn.b": "Conosci la tua tariffa",
@@ -146,11 +146,11 @@
  "bn.tax": "Da mettere da parte per le tasse",
  "bn.res": "La tua tariffa oraria minima",
  "bn.c": "Un CV, sei lingue",
- "bn.cd": "Versioni per lingua e modello, dagli stessi fatti.",
+ "bn.cd": "Versioni per lingua e modello, dagli stessi dati.",
  "bn.d": "Nuove offerte, ogni mattina",
- "bn.dd": "Le offerte adatte arrivano sul telefono e nella tua email alle 8:00, già verificate rispetto al tuo paese.",
+ "bn.dd": "Le offerte che fanno match con te arrivano sul telefono e nella tua email alle 8:00, già verificate rispetto al tuo paese.",
  "bn.today": "Oggi",
- "bn.mailh": "3 nuove offerte adatte a te",
+ "bn.mailh": "3 nuove offerte che fanno match con te",
  "ph.date": "Venerdì 11 dicembre",
  "ph.nt": "3 nuove offerte per te",
  "ph.nb": "Spreadsheet QA · Mercor · aperta a: {c}",
@@ -177,7 +177,7 @@
  "pc.pl": [
   "Tutto quello che c’è in Gratis",
   "Offerte ordinate per te, con avvisi giornalieri",
-  "40 crediti IA al mese: CV adattato, messaggio, lettera o revisione",
+  "Da 40 a 60 crediti IA al mese, in base al piano: CV adattato, messaggio, lettera o revisione",
   "Bacheca, promemoria e calendario",
   "Versioni del CV in 6 lingue",
   "€/ora per piattaforma e finanze"
@@ -215,7 +215,7 @@
   [
    "CV adattato, messaggio e lettera",
    "—",
-   "40 crediti IA al mese"
+   "Da 40 a 60 crediti IA al mese, in base al piano"
   ],
   [
    "Revisione del CV con IA",
@@ -263,6 +263,10 @@
    "Tutto Pro, con 1 CV adattato incluso: il CV, il messaggio e, se vuoi, una lettera. Senza carta. Il giorno 8 torni al piano gratuito, a meno che tu non ti abboni."
   ],
   [
+   "Come funziona il rimborso?",
+   "Se lo chiedi entro 14 giorni dal primo pagamento, ti rimborsiamo l’intero importo, senza domande e per qualsiasi motivo. Puoi chiederlo via email a info@sojistudio.com o nella sezione Aiuto dell’App. Vale una volta per persona. Dopo i 14 giorni puoi disdire quando vuoi e Pro resta attivo fino alla fine del periodo pagato."
+  ],
+  [
    "Come si calcola il match?",
    "Senza IA: dal tuo CV, settore, paese, livello e modalità di lavoro, da 0 a 100. Il metodo completo è su <a href=\"{method}\">Come funziona SOJI Pro</a>."
   ],
@@ -304,7 +308,7 @@
   ]
  ],
  "lb.cap": [
-  "Offerte aperte al tuo paese, ordinate per affinità. Aprine una per vedere perché è adatta.",
+  "Offerte aperte al tuo paese, ordinate per affinità. Aprine una per vedere perché fa match con te.",
   "SOJI legge l’annuncio, lo confronta con il tuo CV e mostra ogni modifica con le sue fonti. Accetti o rifiuti ognuna.",
   "Seguila nella bacheca. SOJI ti ricorda il follow-up 7 giorni dopo la candidatura."
  ],
@@ -314,7 +318,7 @@
  "app.rate": "La tua tariffa",
  "app.hello": "Buongiorno, Ana",
  "app.t1": "Nuove offerte",
- "app.t1s": "adatte a te",
+ "app.t1s": "che fanno match con te",
  "app.t2": "Follow-up",
  "app.t2s": "da fare oggi",
  "app.t3": "Crediti IA",
@@ -347,7 +351,7 @@
  "app.alf": "Solo offerte che",
  "app.alfs": [
   "accettano: {c}",
-  "sono adatte al 75% o più",
+  "con match del 75% o più",
   "Tech & Startups, Dati",
   "Da remoto o ibride"
  ],
@@ -368,7 +372,7 @@
  "app.del": "Cancella account",
  "cap.nav": "Sezioni dell’app",
  "cap.see": "Stai vedendo",
- "cap.paused": "In pausa · riprende tra 8 s",
+ "cap.paused": "In pausa",
  "cap": {
   "today": [
    "Oggi",
@@ -376,10 +380,10 @@
   ],
   "jobs": [
    "Offerte",
-   "Offerte da remoto, ibride e in sede aperte a: {c}, ordinate per quanto sono adatte al tuo CV."
+   "Offerte da remoto, ibride, in sede e freelance aperte a te, filtrate in base a quanto fanno match con il tuo CV."
   ],
   "panel": [
-   "Perché è adatta",
+   "Perché fa match",
    "Apri un’offerta, guarda quali requisiti soddisfi e poi prepara la candidatura."
   ],
   "prep": [
@@ -400,15 +404,15 @@
   ],
   "alerts": [
    "Avvisi",
-   "Nuove offerte adatte a te, su Telegram, email o telefono alle 8:00."
+   "Nuove offerte che fanno match con te."
   ],
   "money": [
    "€/ora",
-   "Quanto paga davvero ogni piattaforma all’ora, dalle ore che registri."
+   "Vedi quanto paga ogni piattaforma all’ora, in base alle ore lavorate/registrate."
   ],
   "rate": [
    "La tua tariffa",
-   "Imposta un obiettivo mensile e le ore; SOJI aggiunge le tasse e ti dà la tariffa oraria."
+   "Imposta un obiettivo mensile e le ore che lavorerai. SOJI aggiunge le tasse e ti dà la tariffa oraria."
   ],
   "me": [
    "Profilo",
@@ -416,7 +420,7 @@
   ]
  },
  "mp.h": "Offerte da tutto il mondo.<br>Vedi solo quelle aperte al tuo paese.",
- "mp.sub": "Da remoto, ibride e in sede, dall’IA a Tech & Startups. Ogni punto acceso è un paese con offerte aperte oggi; le linee ti collegano ai paesi che assumono di più.",
+ "mp.sub": "Da remoto, ibride, in sede, freelance. Dall’IA a Tech & Startups.",
  "mp.types": [
   "Da remoto",
   "Ibrido",
@@ -427,22 +431,22 @@
  "mp.s1": "offerte aperte oggi",
  "mp.s2": "paesi che assumono",
  "mp.s3": "offerte da remoto aperte alla tua regione",
- "mp.note": "Aggiornato il {date}. Punti: dove si trovano le offerte Worldwide. Le offerte da remoto contano per ogni paese della regione che accettano.",
+ "mp.note": "Aggiornato il {date}.",
  "mp.you": "Tu",
  "mp.hint": "← Trascina la mappa · tocca un punto →",
  "mp.roles": "offerte",
  "mp.open": "aperte a te",
  "hw.h": "Come funziona",
- "hw.sub": "Quattro passaggi da “cosa sto cercando?” a una candidatura che puoi seguire.",
+ "hw.sub": "Quattro passaggi. Inizia definendo cosa cerchi e finisci dopo aver inviato la candidatura.",
  "hw.k0": "Il tuo profilo",
  "hw.t0": "Digli cosa vuoi",
- "hw.d0": "Paese, settore, livello e come vuoi lavorare: da remoto, ibrido o in sede. Carica il CV una volta e SOJI lo legge.",
+ "hw.d0": "Paese, settore, livello e come vuoi lavorare: da remoto, ibrido, in sede o freelance. Carica il CV una volta e SOJI lo legge.",
  "hw.k1": "Match",
  "hw.t1": "Vedi solo le offerte giuste",
- "hw.d1": "Ogni offerta mostra la località accettata dall’annuncio, verificata rispetto al tuo paese, e quanto è adatta a te.",
+ "hw.d1": "Ogni offerta mostra la località accettata dall’annuncio, verificata rispetto al tuo paese, e quanto fa match con te.",
  "hw.k2": "CV con IA",
  "hw.t2": "Un CV per ogni offerta",
- "hw.d2": "SOJI riscrive formulazione e ordine per l’annuncio. Vedi ogni modifica e le sue fonti; i tuoi fatti restano bloccati.",
+ "hw.d2": "SOJI riscrive formulazione e ordine per l’annuncio. Vedi ogni modifica e le sue fonti; i tuoi dati restano bloccati.",
  "hw.k3": "Follow-up",
  "hw.t3": "Niente finisce nel dimenticatoio",
  "hw.d3": "Una bacheca per tutte le candidature, da SOJI o da qualsiasi altro posto, con promemoria e colloqui nel tuo calendario.",
@@ -461,7 +465,7 @@
   ],
   [
    "Modalità",
-   "Da remoto o ibrido"
+   "Da remoto, ibrido, in sede o freelance"
   ],
   [
    "CV",
@@ -483,7 +487,7 @@
  "pc.dy": "≈ {day} al giorno · {month} al mese",
  "pc.m2": "primi 7 giorni gratis, senza carta",
  "pc.lc": [
-  "Tutto Pro",
+  "Offerte ordinate, CV con IA e avvisi giornalieri",
   "Disdici quando vuoi",
   "14 giorni per chiedere il rimborso"
  ],
@@ -492,5 +496,8 @@
  "meta.title": "SOJI Pro: l’app per cercare lavoro che adatta il CV a ogni offerta",
  "meta.desc": "SOJI Pro è un’app per cercare lavoro: trova offerte da remoto, ibride e in sede aperte al tuo paese e adatta il tuo CV a ognuna. 7 giorni gratis, senza carta.",
  "fq.by": "Creato da Pedro Serra, in Portogallo. <a href=\"{about}\">Chi è SOJI</a>",
- "pr.src": "Fonte: conteggio giornaliero delle offerte aperte di SOJI, aggiornato il {date}. <a href=\"{jobs}\">Vedi le offerte</a>"
+ "pr.src": "Fonte: conteggio giornaliero delle offerte aperte di SOJI, aggiornato il {date}. <a href=\"{jobs}\">Vedi le offerte</a>",
+ "cap.play": "Riprendi",
+ "cap.hint": "Clicca su una scheda per esplorare",
+ "mp.legend": "Nota: ogni punto acceso è un paese con offerte aperte oggi. Se una linea lo collega al tuo paese, puoi candidarti!"
 }

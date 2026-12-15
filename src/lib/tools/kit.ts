@@ -119,7 +119,7 @@ const pt: Kit = {
   eyebrow: "Kit grátis",
   title: "Entrar na Outlier, na Mercor e na micro1",
   intro: "O que cada plataforma pede, como funciona a triagem e como recebes, com a fonte de cada ponto. Onde as fontes não dizem nada, dizemo-lo.",
-  checked: "Factos verificados a {date}. As plataformas mudam os passos; confirma no site oficial antes de começar.",
+  checked: "Dados verificados a {date}. As plataformas mudam os passos; confirma no site oficial antes de começar.",
   sections: { who: "Quem a gere", apply: "Como se entra", docs: "O que precisas", pay: "Como recebes", unknown: "O que as fontes não dizem", source: "Fonte" },
   platforms: [
     {
@@ -189,7 +189,7 @@ const pt: Kit = {
   formTitle: "Recebe o kit para imprimir e as vagas da semana",
   formBody: "Enviamos-te o PDF deste kit e, todas as terças, as vagas remotas de IA novas. Cancelas com um clique.",
   pdf: "Descarregar o PDF",
-  disclosure: "A SOJI não tem ligação a estas plataformas. Alguns links de vagas na SOJI são links de referência; isso nunca muda estes factos.",
+  disclosure: "A SOJI não tem ligação a estas plataformas. Alguns links de vagas na SOJI são links de referência; isso nunca muda estes dados.",
 };
 
 const es: Kit = {

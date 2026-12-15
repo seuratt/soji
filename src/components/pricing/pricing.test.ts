@@ -19,7 +19,22 @@ describe("plan picker model", () => {
     expect(m.was).toMatch(/^29\s?€$/);
     expect(m.lines.map((l) => l.value)).toEqual([expect.stringMatching(/29/), expect.stringMatching(/−10\s?€/)]);
     expect(m.total.value).toMatch(/19/);
-    expect(m.includes.join(" ")).toMatch(/40 créditos IA/);
+    expect(m.includes.join(" ")).toMatch(/40 créditos IA por mês/);
+  });
+
+  it("Pro AI credits follow the period (Pedro 2026-12-15): monthly 40, quarterly 50, yearly 60 a month; pass 10", () => {
+    const credits = (id: string) => model.find((p) => p.id === id)!.rows[1].includes.find((x) => /créditos IA/.test(x));
+    expect(credits("month")).toBe("40 créditos IA por mês");
+    expect(credits("quarter")).toBe("50 créditos IA por mês");
+    expect(credits("year")).toBe("60 créditos IA por mês");
+    expect(credits("pass")).toBe("10 créditos IA");
+    for (const l of ["en", "pt", "es", "fr", "de", "it", "hi"]) {
+      const m = pickerModel({ locale: l, intl: "en-GB", anchor: true, copy: pickerCopy(l) });
+      for (const p of m) for (const r of p.rows) expect(r.includes.join(" ")).not.toMatch(/[{}]/);
+      expect(m.find((p) => p.id === "year")!.rows[1].includes.join(" ")).toMatch(/\b60\b/);
+    }
+    const html = proPickerHtml(model, pt, { locale: "pt", appPrefix: "/pt/app" });
+    for (const n of ["40", "50", "60"]) expect(html).toContain(`${n} créditos IA por mês`);
   });
 
   it("quarter 45 € (was 87 €), pass 6,90 € with no old price and 10 credits", () => {

@@ -1,4 +1,5 @@
 import { lisbonDay } from "@/lib/app/weekly/core";
+import { PRO_CREDITS, type ProPeriod } from "@/lib/pro/onda-b";
 
 /**
  * AI credits (Pedro's poll, 2026-12-13). Pure: no database, no clock of its own. Every AI kind costs credits instead of "1 use":
@@ -12,6 +13,9 @@ import { lisbonDay } from "@/lib/app/weekly/core";
  *   from the subscription's current period start (BillingState.periodStart; quarter/year plans step monthly inside their period);
  *   without a subscription (offered Pro) the calendar month in Lisbon time. A pass still running when Pro starts keeps its leftover
  *   credits on top of the 40 until the pass ends (`bonus`).
+ * - Pro credits by billing period (Pedro, 2026-12-15): monthly 40, every 3 months 50 a month, yearly 60 a month
+ *   (`PRO_CREDITS` in onda-b.ts). The period comes from the stored Stripe subscription (`billingPeriodOf`); offered Pro without
+ *   a subscription counts as monthly (40). The allowance is read live, so a change of plan applies to the current month.
  * - Extra credits (packs and rewards), used only after the plan allowance: a JOB_PREP pack unit = 3 credits, a CV_REVIEW pack unit
  *   = 2 credits (same prices, no new Stripe prices); a gamification JOB_PREP reward unit = 3 (only while the reward switch is on and
  *   not in the free week). A future AI_CREDIT grant counts 1 per unit.
@@ -23,7 +27,9 @@ import { lisbonDay } from "@/lib/app/weekly/core";
  */
 export const CREDIT_COST = { FULL: 3, MESSAGE: 1, LETTER: 1, REVIEW: 2, LANGUAGE: 2, CREATE: 2 } as const;
 export type CreditCostKind = keyof typeof CREDIT_COST;
-export const PLAN_CREDITS = { free: 3, pass: 10, pro: 40 } as const;
+/** `pro` is the monthly plan's (and offered Pro's) 40; quarter/year subscriptions get `PRO_CREDITS[period]`. */
+export const PLAN_CREDITS = { free: 3, pass: 10, pro: PRO_CREDITS.month } as const;
+export { PRO_CREDITS, type ProPeriod };
 /** Credits per ProCredit unit, by kind (old pack units convert at the same price). */
 export const UNIT_CREDITS: Record<string, number> = { JOB_PREP: 3, CV_REVIEW: 2, AI_CREDIT: 1 };
 /** ProCredit kinds that hold AI credits. */
@@ -42,7 +48,30 @@ export function creditCost(kind: string | null | undefined): number {
 /** Credits one ProCredit row stands for (positive: granted, negative: spent). Unknown kinds hold no AI credits. */
 export const rowCredits = (kind: string, qty: number) => (UNIT_CREDITS[kind] ?? 0) * qty;
 
-/** The plan that pays: none (no AI), free (one-time 3), pass (10 per pass), pro (40 a month). */
+/** Pro credits a month for a billing period (null/unknown: monthly, 40). */
+export const proCredits = (period: ProPeriod | null | undefined): number => PRO_CREDITS[period ?? "month"] ?? PRO_CREDITS.month;
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The billing period of a stored subscription (BillingState): cadence MONTHLY/YEARLY from the Stripe price's interval; the
+ * Onda B quarter (month × 3) is stored as "OTHER", so any other cadence is told apart by the length of the current period
+ * (≥ 300 days a year, ≥ 75 days a quarter). Unknown → month (40), never more than the person paid for.
+ */
+export function billingPeriodOf(sub: { cadence?: string | null; periodStart?: Date | null; periodEnd?: Date | null } | null | undefined): ProPeriod {
+  if (!sub) return "month";
+  if (sub.cadence === "YEARLY") return "year";
+  if (sub.cadence === "MONTHLY") return "month";
+  if (sub.cadence === "QUARTERLY" || sub.cadence === "QUARTER") return "quarter";
+  if (sub.periodStart && sub.periodEnd) {
+    const days = (sub.periodEnd.getTime() - sub.periodStart.getTime()) / DAY_MS;
+    if (days >= 300) return "year";
+    if (days >= 75) return "quarter";
+  }
+  return "month";
+}
+
+/** The plan that pays: none (no AI), free (one-time 3), pass (10 per pass), pro (40/50/60 a month by billing period). */
 export function creditPlanOf(
   ent: { paid: boolean; trialLimited: boolean; freePrep?: boolean; readOnly?: boolean },
   passActive: boolean,
@@ -128,6 +157,8 @@ export type CreditInputs = {
   extrasUsable?: boolean;
   /** Plan credits added on top of the allowance (a pass's leftover while it still runs under Pro). */
   bonus?: number;
+  /** Pro only: the subscription's billing period (month 40, quarter 50, year 60 a month); default month. */
+  proPeriod?: ProPeriod | null;
 };
 
 export type CreditAllowance = {
@@ -145,7 +176,8 @@ export type CreditAllowance = {
 
 /** The allowance: plan credits first, then extras. Never negative. */
 export function creditsAllowance(i: CreditInputs): CreditAllowance {
-  const limit = i.plan === "none" ? 0 : PLAN_CREDITS[i.plan] + Math.max(0, i.bonus ?? 0);
+  const base = i.plan === "none" ? 0 : i.plan === "pro" ? proCredits(i.proPeriod) : PLAN_CREDITS[i.plan];
+  const limit = i.plan === "none" ? 0 : base + Math.max(0, i.bonus ?? 0);
   const spent = Math.max(0, i.spent);
   const over = Math.max(0, spent - limit);
   const covered = Math.min(Math.max(0, i.extraSpentInWindow), over);

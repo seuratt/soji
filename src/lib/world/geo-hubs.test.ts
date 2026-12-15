@@ -113,13 +113,26 @@ describe("dropdown rendering", () => {
     const mobile = renderToStaticMarkup(createElement(WorldNavPanel, { nav: nav(), visitor: null, variant: "mobile" }));
     expect((mobile.match(/<a /g) ?? []).length).toBeLessThanOrEqual(12);
   });
-  it("header (Pedro 2026-12-15): Jobs worldwide is a plain item of the Jobs menu, with or without the geo hubs switch", async () => {
+  it("header (Pedro 2026-12-15): Jobs worldwide has a countries/cities submenu only with the geo hubs switch", async () => {
     const { SiteHeader } = await import("@/components/site-header");
-    for (const props of [{ worldLabel: "Worldwide jobs" }, { worldLabel: "Worldwide jobs", worldMenu: nav() }]) {
-      const html = renderToStaticMarkup(createElement(SiteHeader, props));
-      expect(html).toMatch(/<a href="\/jobs\/worldwide"[^>]*>.*?Worldwide jobs<\/a>/);
-      expect(html).not.toContain('aria-label="Countries and cities"');
-    }
+    const plain = renderToStaticMarkup(createElement(SiteHeader, { worldLabel: "Worldwide jobs" }));
+    expect(plain).toMatch(/<a href="\/jobs\/worldwide"[^>]*>.*?Worldwide jobs<\/a>/);
+    expect(plain).not.toContain('aria-label="Countries and cities"');
+    const geo = renderToStaticMarkup(createElement(SiteHeader, { worldLabel: "Worldwide jobs", worldMenu: nav() }));
+    expect(geo).toMatch(/<a href="\/jobs\/worldwide"[^>]*>.*?Worldwide jobs<\/a><button[^>]*aria-expanded="false"[^>]*aria-label="Countries and cities"/);
+    // Closed: the flyout is in the HTML but hidden and empty (the links are rendered on open, after the visitor's country).
+    expect(geo).toMatch(/<div id="[^"]+" hidden="" data-side="right"[^>]*>/);
+    expect(geo).not.toContain("name-US");
+  });
+  it("flyout panel (no All jobs link) and mobile accordion lists (5 countries, 4 cities, 2 see-all)", async () => {
+    const { WorldNavPanel } = await import("@/components/world-nav-menu");
+    const flyout = renderToStaticMarkup(createElement(WorldNavPanel, { nav: nav(), visitor: "PT", variant: "desktop", withAll: false }));
+    expect(flyout).not.toContain("All jobs");
+    expect(flyout.indexOf("name-PT")).toBeLessThan(flyout.indexOf("name-US"));
+    expect(flyout).toContain(`href="${COUNTRIES_INDEX}"`);
+    expect(flyout).toContain(`href="${CITIES_INDEX}"`);
+    const mobile = renderToStaticMarkup(createElement(WorldNavPanel, { nav: nav(), visitor: null, variant: "mobile", withAll: false }));
+    expect((mobile.match(/<a /g) ?? []).length).toBe(5 + 4 + 2);
   });
   it("cities of the visitor's country come first, once (Pedro 2026-12-05)", async () => {
     const { citiesWithVisitor } = await import("./geo-hub-nav");

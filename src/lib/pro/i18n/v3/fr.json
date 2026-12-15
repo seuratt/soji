@@ -112,7 +112,7 @@
  "st.tabs": [
   [
    "Des offres auxquelles vous pouvez postuler",
-   "Chaque offre indique le lieu accepté par l’annonce, vérifié par rapport à votre pays, et à quel point elle matche avec vous. Comparez-en jusqu’à trois côte à côte.",
+   "Chaque offre indique le lieu accepté par l’annonce, vérifié par rapport à votre pays, et à quel point elle vous correspond. Comparez-en jusqu’à trois côte à côte.",
    "Comment la compatibilité est calculée"
   ],
   [
@@ -148,9 +148,9 @@
  "bn.c": "Un CV, six langues",
  "bn.cd": "Des versions par langue et par modèle, à partir des mêmes données.",
  "bn.d": "De nouvelles offres, chaque matin",
- "bn.dd": "Les offres qui matchent avec vous arrivent sur votre téléphone et dans votre boîte mail à 8:00, déjà vérifiées par rapport à votre pays.",
+ "bn.dd": "Les offres qui vous correspondent arrivent sur votre téléphone et dans votre boîte mail à 8:00, déjà vérifiées par rapport à votre pays.",
  "bn.today": "Aujourd’hui",
- "bn.mailh": "3 nouvelles offres qui matchent avec vous",
+ "bn.mailh": "3 nouvelles offres qui vous correspondent",
  "ph.date": "Vendredi 11 décembre",
  "ph.nt": "3 nouvelles offres pour vous",
  "ph.nb": "Spreadsheet QA · Mercor · ouverte à : {c}",
@@ -308,7 +308,7 @@
   ]
  ],
  "lb.cap": [
-  "Des offres ouvertes à votre pays, classées par compatibilité. Ouvrez-en une pour voir pourquoi elle matche avec vous.",
+  "Des offres ouvertes à votre pays, classées par compatibilité. Ouvrez-en une pour voir pourquoi elle vous correspond.",
   "SOJI lit l’annonce, la compare à votre CV et montre chaque modification avec ses sources. Vous acceptez ou refusez chacune.",
   "Suivez-la sur le tableau. SOJI vous rappelle de relancer 7 jours après votre candidature."
  ],
@@ -318,7 +318,7 @@
  "app.rate": "Votre tarif",
  "app.hello": "Bonjour, Ana",
  "app.t1": "Nouvelles offres",
- "app.t1s": "qui matchent avec vous",
+ "app.t1s": "qui vous correspondent",
  "app.t2": "Relances",
  "app.t2s": "à faire aujourd’hui",
  "app.t3": "Crédits IA",
@@ -351,7 +351,7 @@
  "app.alf": "Seulement les offres qui",
  "app.alfs": [
   "acceptent : {c}",
-  "match de 75 % ou plus",
+  "compatibles à 75 % ou plus",
   "Tech & Startups, Data",
   "À distance ou hybride"
  ],
@@ -380,10 +380,10 @@
   ],
   "jobs": [
    "Offres",
-   "Des offres à distance, hybrides, sur site et freelance qui vous acceptent, filtrées selon leur match avec votre CV."
+   "Des offres à distance, hybrides, sur site et freelance qui vous acceptent, filtrées selon leur compatibilité avec votre CV."
   ],
   "panel": [
-   "Pourquoi ça matche",
+   "Pourquoi elle vous correspond",
    "Ouvrez une offre, voyez quels critères vous remplissez, puis préparez la candidature."
   ],
   "prep": [
@@ -404,7 +404,7 @@
   ],
   "alerts": [
    "Alertes",
-   "Les nouvelles offres qui matchent avec vous."
+   "Les nouvelles offres qui vous correspondent."
   ],
   "money": [
    "€/heure",
@@ -443,7 +443,7 @@
  "hw.d0": "Pays, domaine, niveau et façon de travailler : à distance, hybride, sur site ou freelance. Importez votre CV une fois et SOJI le lit.",
  "hw.k1": "Compatibilité",
  "hw.t1": "Ne voir que les bonnes offres",
- "hw.d1": "Chaque offre indique le lieu accepté par l’annonce, vérifié par rapport à votre pays, et à quel point elle matche avec vous.",
+ "hw.d1": "Chaque offre indique le lieu accepté par l’annonce, vérifié par rapport à votre pays, et à quel point elle vous correspond.",
  "hw.k2": "CV avec IA",
  "hw.t2": "Un CV pour chaque offre",
  "hw.d2": "SOJI réécrit la formulation et l’ordre pour l’annonce. Vous voyez chaque modification et ses sources ; vos données restent verrouillées.",

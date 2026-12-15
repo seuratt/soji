@@ -9,6 +9,7 @@ import { Container } from "./container";
 import { LanguageSwitcher } from "./language-switcher";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
 import type { WorldNavData } from "@/lib/world/geo-hub-nav";
+import { WorldNavAccordion, WorldNavFlyoutItem } from "./world-nav-menu";
 
 const linkCls = "whitespace-nowrap text-sm font-medium text-text-muted hover:text-text";
 /** Active entry (Pedro, 2026-12-15): the purple dot style, now following the current page instead of sitting on the first item. */
@@ -16,7 +17,8 @@ const activeCls = "inline-flex items-center gap-1.5 whitespace-nowrap text-sm fo
 const dot = <span aria-hidden className="size-1.5 rounded-full bg-accent-strong" />;
 
 type Icon = ComponentType<{ className?: string; "aria-hidden"?: boolean; strokeWidth?: number }>;
-export type NavItem = { href: string; label: string; icon: Icon };
+/** `world`: the geo hubs (countries, cities) shown as a submenu of this item. */
+export type NavItem = { href: string; label: string; icon: Icon; world?: WorldNavData };
 
 /** True when `path` (locale already stripped by next-intl's usePathname) is `base` or a page under it. */
 export const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
@@ -52,7 +54,8 @@ function NavMenu({ label, items, active, current }: { label: string; items: NavI
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      // defaultPrevented: Escape already handled by the worldwide flyout, which closes only itself.
+      if (e.key !== "Escape" || e.defaultPrevented) return;
       setOpen(false);
       button.current?.focus();
     };
@@ -71,6 +74,11 @@ function NavMenu({ label, items, active, current }: { label: string; items: NavI
       <ul id={listId} hidden={!open} className="absolute left-1/2 top-full z-50 mt-3 min-w-56 -translate-x-1/2 rounded-xl border border-line bg-paper p-1.5 shadow-lg">
         {items.map((i) => {
           const on = i.href === current;
+          if (i.world) return (
+            <li key={i.href}>
+              <WorldNavFlyoutItem key={String(open)} label={i.label} nav={i.world} icon={i.icon} current={on} onPick={() => setOpen(false)} />
+            </li>
+          );
           return (
             <li key={i.href}>
               <Link href={i.href} onClick={() => setOpen(false)} {...(on ? { "aria-current": "page" as const } : {})}
@@ -93,12 +101,13 @@ export type HeaderLaunch = { signup: string; login: string; signupHref: string; 
  * the App); CV Review sits in the Free tools dropdown.
  * Menu order (Pedro, 2026-12-15): Home, SOJI Pro, Jobs ▾ (AI jobs, Jobs worldwide, Tech & Startups), Free tools ▾, Blog, About.
  * Each dropdown item has a line icon; the active entry follows the current page (activeSection), with aria-current="page".
- * `worldMenu` (geo hubs) is still accepted from the layout but no longer rendered: Jobs worldwide is a plain item of the Jobs menu.
+ * `worldMenu` (geo hubs, only while the world_geo_hubs switch is on): Jobs worldwide gets a submenu with the top countries and
+ * cities (Pedro, 2026-12-15): a flyout to the side on desktop, a nested accordion in the mobile Jobs group. Without it, a plain item.
  * Saved roles are a heart with a counter next to the language switcher (an account will be required at the App launch).
  * `launch` is set only during the public launch of SOJI Pro (app_public_launch + App on): the Pro button becomes the App sign-up,
  * with a "Sign in" link next to it. Without it the header is exactly as before.
  */
-export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: string; worldLabel?: string; launch?: HeaderLaunch; worldMenu?: WorldNavData }) {
+export function SiteHeader({ techLabel, worldLabel, launch, worldMenu }: { techLabel?: string; worldLabel?: string; launch?: HeaderLaunch; worldMenu?: WorldNavData }) {
   const t = useTranslations("nav");
   const ts = useTranslations("saved");
   const { saved } = useSavedJobs();
@@ -106,7 +115,7 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
   const path = usePathname() ?? "/";
   const jobs: NavItem[] = [
     { href: "/jobs", label: t("aiJobs"), icon: Sparkles },
-    ...(worldLabel ? [{ href: "/jobs/worldwide", label: worldLabel, icon: Globe }] : []),
+    ...(worldLabel ? [{ href: "/jobs/worldwide", label: worldLabel, icon: Globe, ...(worldMenu ? { world: worldMenu } : {}) }] : []),
     ...(techLabel ? [{ href: "/jobs/tech-startups", label: techLabel, icon: Rocket }] : []),
   ];
   const tools: NavItem[] = [
@@ -132,7 +141,10 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
   const mobileGroup = (label: string, items: NavItem[], on: boolean, current?: string) => (
     <>
       <p className={`flex items-center gap-1.5 px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide ${on ? "text-accent-strong" : "text-text-muted"}`}>{on && dot}{label}</p>
-      {items.map((i) => (
+      {items.map((i) => i.world ? (
+        <WorldNavAccordion key={i.href} label={i.label} nav={i.world} icon={i.icon} current={i.href === current} onPick={() => setOpen(false)}
+          className={mobileCls(i.href === current, "pl-6")} />
+      ) : (
         <Link key={i.href} href={i.href} onClick={() => setOpen(false)} {...cur(i.href === current)} className={mobileCls(i.href === current, "pl-6")}>
           <i.icon aria-hidden strokeWidth={1.75} className="size-4 flex-none opacity-80" />
           {i.label}

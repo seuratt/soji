@@ -83,3 +83,32 @@ describe("active entry", () => {
     expect(html).not.toContain("text-accent-strong");
   });
 });
+
+describe("worldwide submenu (geo hubs)", () => {
+  const world = {
+    allJobs: "All jobs",
+    countries: [{ key: "US", href: "/jobs/worldwide/country/united-states", label: "United States" }],
+    cities: [{ key: "lisbon", href: "/jobs/worldwide/city/lisbon", label: "Lisbon", country: "PT" }],
+    visitor: [],
+    labels: { countries: "Countries", cities: "Cities", allCountries: "All countries", allCities: "All cities", yourCountry: "Your country", toggle: "Countries and cities" },
+  };
+  const withWorld = () => renderToStaticMarkup(h(SiteHeader, { worldLabel: "Worldwide jobs", techLabel: "Tech & Startups", worldMenu: world }));
+  it("with worldMenu: the worldwide item keeps its link and icon and gets a submenu toggle inside the Jobs menu", () => {
+    const html = desktopNav(withWorld());
+    expect(html).toMatch(/<a href="\/jobs\/worldwide"[^>]*><svg[^>]*lucide[\s\S]*?Worldwide jobs<\/a><button[^>]*aria-expanded="false"[^>]*aria-controls="[^"]+"[^>]*aria-label="Countries and cities"/);
+    expect(html.match(/aria-label="Countries and cities"/g)?.length).toBe(1);
+    // The toggle sits between the worldwide item and Tech & Startups, inside the Jobs list.
+    expect(html.indexOf("Countries and cities")).toBeLessThan(html.indexOf('href="/jobs/tech-startups"'));
+    expect(html).toMatch(/hidden="" data-side="right"/);
+  });
+  it("without worldMenu: no submenu, plain item", () => {
+    const html = render();
+    expect(html).not.toContain("Countries and cities");
+    expect(html).not.toContain("data-side");
+  });
+  it("current page still marks the worldwide item when it has a submenu", () => {
+    nav.path = "/jobs/worldwide/country/portugal";
+    const html = desktopNav(withWorld());
+    expect(html).toMatch(/<a href="\/jobs\/worldwide"[^>]*aria-current="page"/);
+  });
+});

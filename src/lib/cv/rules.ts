@@ -36,10 +36,10 @@ export type Signals = { remote: boolean; expert: boolean; ai: boolean; english: 
 export const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 const SECTION = {
-  experience: /^(work |professional |employment |relevant )?(experience|history|experiencia|experiencia profissional|experiencia laboral|experiencia profesional|historico profissional|experience professionnelle|berufserfahrung|arbeitserfahrung|esperienza|esperienza lavorativa|esperienze professionali|अनुभव|कार्य अनुभव)$/,
-  education: /^(education|academic background|formacao|formacao academica|educacao|educacion|formacion|formacion academica|education et formation|formation|ausbildung|bildung|studium|istruzione|formazione|शिक्षा|शैक्षणिक योग्यता)$/,
-  skills: /^(skills|key skills|core skills|technical skills|competencias|competencias tecnicas|habilidades|competences|competences cles|kenntnisse|fahigkeiten|fertigkeiten|competenze|कौशल|कौशल और योग्यता)$/,
-  summary: /^(summary|professional summary|profile|about me|about|objective|resumo|resumo profissional|perfil|perfil profissional|sobre mim|resumen|resumen profesional|sobre mi|profil|a propos|zusammenfassung|uber mich|riepilogo|profilo|chi sono|सारांश|परिचय)$/,
+  experience: /^(work |professional |employment |relevant |career )?(experience|history|work history|employment history|career history|historial laboral|historial profesional|percurso profissional|trayectoria profesional|experiencia|experiencia profissional|experiencia laboral|experiencia profesional|historico profissional|experience professionnelle|berufserfahrung|arbeitserfahrung|esperienza|esperienza lavorativa|esperienze professionali|अनुभव|कार्य अनुभव)$/,
+  education: /^(education|education and training|academic background|qualifications|academic qualifications|habilitacoes|habilitacoes literarias|habilitacoes academicas|formacao academica e profissional|estudios|formacion y estudios|formacao|formacao academica|educacao|educacion|formacion|formacion academica|education et formation|formation|ausbildung|bildung|studium|istruzione|formazione|शिक्षा|शैक्षणिक योग्यता)$/,
+  skills: /^(skills|key skills|core skills|technical skills|skills and tools|tools|tools and technologies|technologies|competencies|core competencies|competencias pessoais|competencias profissionais|conhecimentos|conhecimentos tecnicos|ferramentas|aptitudes|conocimientos|herramientas|competencias|competencias tecnicas|habilidades|competences|competences cles|kenntnisse|fahigkeiten|fertigkeiten|competenze|कौशल|कौशल और योग्यता)$/,
+  summary: /^(summary|professional summary|executive summary|career summary|profile|professional profile|personal profile|about me|about|objective|career objective|resumo|resumo profissional|perfil|perfil profissional|sobre mim|resumen|resumen profesional|sobre mi|profil|a propos|zusammenfassung|uber mich|riepilogo|profilo|chi sono|सारांश|परिचय)$/,
 } as const;
 type SectionKey = keyof typeof SECTION;
 
@@ -141,7 +141,7 @@ const URLISH = /(https?:\/\/|www\.|linkedin\.com|github\.com|gitlab\.com|behance
 
 const MONTHS = "jan|feb|fev|mar|apr|abr|may|mai|mag|jun|jul|ago|aug|sep|set|oct|out|ott|nov|dec|dez|dic|janv|fevr|avr|juin|juil|aout|sept|mars|marz|mai|okt|dez|gen|giu|lug|ene|dic";
 export const DATE_RANGE = new RegExp(
-  `((?:(?:${MONTHS})[a-z]*\\.?\\s+|\\d{1,2}[/.-])?(?:19|20)\\d{2})\\s*(?:-|–|—|to|a|até|hasta|bis|au|al|a)\\s*((?:(?:${MONTHS})[a-z]*\\.?\\s+|\\d{1,2}[/.-])?(?:(?:19|20)\\d{2}|present|current|now|actual|atual|presente|heute|aujourd'hui|oggi|ahora)|present|current|now|atual|actual|presente)`,
+  `((?:(?:${MONTHS})[a-z]*\\.?\\s+(?:de\\s+)?|\\d{1,2}[/.-])?(?:19|20)\\d{2})\\s*(?:-|–|—|to|a|até|hasta|bis|au|al|a)\\s*((?:(?:${MONTHS})[a-z]*\\.?\\s+(?:de\\s+)?|\\d{1,2}[/.-])?(?:(?:19|20)\\d{2}|presente|present|current|now|today|actualidad|actualmente|actual|atualmente|atual|hoje|hoy|heute|aujourd'hui|oggi|ahora)|presente|present|current|now|today|atualmente|atual|actualidad|actualmente|actual|hoje|hoy|ahora|heute|oggi)`,
   "i",
 );
 

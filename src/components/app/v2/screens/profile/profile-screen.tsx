@@ -20,7 +20,7 @@ import { PROFILE_V2_COPY } from "@/lib/app/copy-profile-v2";
 import { EDITOR_SECTIONS, nextProfileStep, type EditorSection, type ProfileData } from "@/lib/app/profile-v2";
 import { ProfileEditorSheet } from "./profile-editor-sheet";
 import { CvCheckDialog, type CheckCut } from "./cv-check-dialog";
-import { ImportCvDialog } from "./import-cv-dialog";
+import { ImportCvDialog, type ImportAnswers } from "./import-cv-dialog";
 import { CvList, type CvListProps } from "./cv-list";
 import { cvCopyFor } from "@/lib/app/copy-cv";
 
@@ -49,6 +49,8 @@ export type ProfileScreenProps = {
   wizard?: { groups: { title: string; href: string; rows: { label: string; value: string | null }[] }[]; reviewLabel: string; experience: string | null; none: string; /** APP-550: ESCO attribution when ESCO data is shown. */ escoNote?: string | null; /** V9 QA M1: the person's profession, shown first in the header. */ profession?: string | null };
   /** YYYY-MM in the account's time zone (experience can't start after it). */
   currentMonth: string;
+  /** Pedro 16/12: the answers the import's quick questions ask about (only the empty ones are asked). */
+  importAnswers?: ImportAnswers;
 };
 
 /**
@@ -240,7 +242,7 @@ export function ProfileScreen(p: ProfileScreenProps) {
         languages={p.languages}
       />
       <CvCheckDialog open={checkOpen} onOpenChange={setCheckOpen} c={c} k={k} left={left} hasProfileCv={p.hasProfileCv} onLeft={setLeft} returnFocus={checkTrigger} cut={p.checkCut ?? null} />
-      <ImportCvDialog open={importOpen} onOpenChange={setImportOpen} c={c} pc={pc} paid={p.paid} />
+      <ImportCvDialog open={importOpen} onOpenChange={setImportOpen} c={c} pc={pc} paid={p.paid} answers={p.importAnswers} />
     </>
   );
 }

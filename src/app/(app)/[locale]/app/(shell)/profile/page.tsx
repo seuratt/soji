@@ -84,6 +84,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   const review = ent.paid && ((ent.plus && settings.plusEnabled) || (credits?.HUMAN_REVIEW ?? 0) > 0);
   return (
     <ProfileScreen
+      importAnswers={{ workTypes: asWorkTypes(answers?.workTypes), workplaces: asWorkplaces(answers?.workplaces), startWhen: asStart(answers?.startWhen ?? null), seniority: asSeniority(answers?.seniority) }}
       data={data}
       percent={percent}
       paid={ent.can("profile", "edit")}

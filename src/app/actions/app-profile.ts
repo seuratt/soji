@@ -14,6 +14,11 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { extractFile, ExtractError } from "@/lib/cv/extract";
 import { parseCvStructure } from "@/lib/cv/structure";
 import { structureToDraft, type ProfileDraft } from "@/lib/app/profile";
+import { deduceFromDraft, type CvDeduced } from "@/lib/app/cv-deduce";
+import { escoIndex } from "@/lib/app/esco";
+import { resolveOccupation } from "@/lib/app/esco-search";
+import { isPickId, PROFESSION_MAX_LEN } from "@/lib/app/profile-profession";
+import { asEducation, asExperience, asSeniority, asTitles } from "@/lib/app/profile-wizard";
 import {
   excludedPlatformsSchema,
   experienceSchema,
@@ -179,7 +184,7 @@ export async function readCvForProfile(fd: FormData): Promise<{ ok: true; draft:
   const data = new Uint8Array(await file.arrayBuffer());
   try {
     const { type, result } = await extractFile(data);
-    const draft = structureToDraft(parseCvStructure(result.text));
+    const draft = withDeduced(structureToDraft(parseCvStructure(result.text)));
     await putCv(account.id, data, type, file.name);
     return { ok: true, draft };
   } catch (e) {
@@ -200,10 +205,52 @@ export async function readCvText(text: string): Promise<{ ok: true; draft: Profi
   const t = typeof text === "string" ? text.replace(/\r\n?/g, "\n").trim() : "";
   if (t.length < PASTE_MIN || t.length > PASTE_MAX) return { ok: false, error: "invalid" };
   try {
-    return { ok: true, draft: structureToDraft(parseCvStructure(t)) };
+    return { ok: true, draft: withDeduced(structureToDraft(parseCvStructure(t))) };
   } catch {
     return { ok: false, error: "file_unreadable" };
   }
+}
+
+/**
+ * Pedro 16/12 ("Só regras + ESCO"): profession (linked to ESCO when it exists there), level, years and schooling, read
+ * from the CV for any kind of work. A CV in any of the three ESCO languages is looked up in each; a failed lookup only
+ * leaves the profession as free text.
+ */
+function withDeduced(draft: ProfileDraft): ProfileDraft {
+  try {
+    const ix = escoIndex();
+    const lookup = (title: string) => {
+      for (const l of ["pt", "es", "en"]) {
+        const h = resolveOccupation(ix, title, l);
+        if (h) return { id: h.id, label: h.label };
+      }
+      return null;
+    };
+    return { ...draft, deduced: deduceFromDraft(draft, lookup) };
+  } catch (e) {
+    console.error("[app] cv deduce failed", e instanceof Error ? e.message : e);
+    return draft;
+  }
+}
+
+/** The CV's deductions saved only where the profile has no answer yet (never over what the person chose). Validated: the draft comes back from the browser. */
+async function saveDeduced(accountId: string, d: CvDeduced | undefined): Promise<string[]> {
+  if (!d || typeof d !== "object") return [];
+  const cur = await appDb().proProfile.findUnique({ where: { accountId }, select: { profession: true, professionEsco: true, seniority: true, experience: true, educationLevel: true, targetTitles: true } });
+  const data: Record<string, unknown> = {};
+  const profession = typeof d.profession === "string" ? d.profession.replace(/\s+/g, " ").trim().slice(0, PROFESSION_MAX_LEN) : "";
+  if (!cur?.profession && profession) {
+    data.profession = profession;
+    data.professionEsco = isPickId(d.professionEsco) ? d.professionEsco : null;
+  }
+  if (!cur?.seniority && asSeniority(d.seniority)) data.seniority = asSeniority(d.seniority);
+  if (!cur?.experience && asExperience(d.experience)) data.experience = asExperience(d.experience);
+  if (!cur?.educationLevel && asEducation(d.educationLevel)) data.educationLevel = asEducation(d.educationLevel);
+  const titles = asTitles(Array.isArray(d.targetTitles) ? d.targetTitles.slice(0, 3) : []);
+  if (!(Array.isArray(cur?.targetTitles) && cur.targetTitles.length) && titles.length) data.targetTitles = titles;
+  if (!Object.keys(data).length) return [];
+  await appDb().proProfile.upsert({ where: { accountId }, update: data, create: { accountId, ...data } });
+  return Object.keys(data).filter((k) => k !== "professionEsco");
 }
 
 /** Saves a confirmed draft: everything (replaces experience/education/skills), on every plan. */
@@ -234,6 +281,8 @@ export async function applyProfileDraft(draft: ProfileDraft, opts: SaveOpts = {}
   const certs = await appDb().proCertificate.findMany({ where: { accountId: account.id, academyCertId: null } });
   // V9 QA M4: a CV with more than the cap keeps the first ones (the cap is the same as in the wizard and the editor).
   const done = await saveProfileSection("skills", { skills: draft.skills.slice(0, L.skills).map((name) => ({ name })), certificates: certs.map((c) => ({ name: c.name, issuer: c.issuer, date: c.date, url: c.url })) }, opts);
+  // Pedro 16/12: what the CV says about profession, level, years and schooling fills the answers still empty.
+  if (done.ok) await saveDeduced(account.id, draft.deduced).catch((e) => console.error("[app] cv deduce save failed", e instanceof Error ? e.message : e));
   // CV Studio (Pedro 14/12): the imported CV is also an editable CV version (only when the account has none yet).
   if (done.ok) await ensureCvFromProfile(account);
   return done;

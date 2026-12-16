@@ -5,13 +5,15 @@ import { TodayScreen } from "@/components/app/v2/screens/today/today-screen";
 import { loadTodayV2 } from "@/lib/app/today-v2";
 import { ondaAFor } from "@/lib/app/onda-a-server";
 import { ondaCFor } from "@/lib/app/onda-c-server";
-import { gameView } from "@/lib/app/gamification/service";
+import { appSettingsCached, gameSwitchOn, gameView } from "@/lib/app/gamification/service";
 import { invitesModeNow } from "@/lib/app/invites/service";
 import { inviteCardVisible } from "@/lib/app/invites/card";
 import { pathCreditsThisMonth, lessonDoneOn, pathView } from "@/lib/app/avi/path-server";
 import { setupDone } from "@/lib/app/profile-wizard";
 import { AVI_PATH_COPY } from "@/lib/app/copy-avi-path";
 import { PathToday } from "@/components/app/v2/screens/today/path-today";
+import { AviSocial } from "@/components/app/v2/screens/avi/social-cards";
+import { friendView, leagueCard } from "@/lib/app/avi/social-server";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +55,12 @@ export default async function AppHome({
       lesson: appPath(l, "/licao"),
     };
     const [monthCredits, lessonToday] = await Promise.all([pathCreditsThisMonth(account.id).catch(() => 0), game ? lessonDoneOn(account.id, game.today).catch(() => false) : false]);
-    return <PathToday data={withGame} path={path} t={AVI_PATH_COPY[l]} hrefs={hrefs} monthCredits={monthCredits} lessonToday={lessonToday} />;
+    // Avi fase 6 (docs/AVI_FASE6_SOCIAL.md): league card / invite and the two-person streak, behind `avi_social`.
+    const socialSettings = await appSettingsCached();
+    const socialOn = !!game && (socialSettings.aviSocial || process.env.NODE_ENV === "development") && (await gameSwitchOn(account, socialSettings));
+    const [league, friend] = socialOn ? await Promise.all([leagueCard(account).catch(() => ({ state: "none" }) as const), friendView(account).catch(() => ({ state: "none", code: null }) as const)]) : [null, null];
+    const social = league && friend ? <AviSocial key="avi-social" locale={l} league={league} friend={friend} leagueHref={appPath(l, "/progress")} canInviteFriend={path.hasApplied} /> : null;
+    return <PathToday data={withGame} path={path} t={AVI_PATH_COPY[l]} hrefs={hrefs} monthCredits={monthCredits} lessonToday={lessonToday} social={social} />;
   }
   return <TodayScreen data={invite ? { ...withGame, invite } : withGame} jobsCopy={JOBS_COPY[l]} />;
 }

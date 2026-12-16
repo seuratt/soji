@@ -145,6 +145,8 @@ model AcademyLearner {
   ownedProCredit ProCredit[]
   ownedAppNotification AppNotification[]
   ownedAppPushSub AppPushSub[]
+  ownedAppFriendLink AppFriendLink?
+  ownedAppFriendInvite AppFriendInvite?
   ownedCancelReason CancelReason[]
   ownedProWaitlist ProWaitlist?
   ownedTrialNotice TrialNotice[]
@@ -1070,6 +1072,33 @@ model AppPushSub {
   createdAt DateTime  @db.Timestamptz(3) @default(now())
 
   @@index([accountId])
+
+  account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+/// Avi fase 6 · two-person streak: one row per person while paired (two rows per pair, same pairId). `friendId` is the
+/// other person; only their first name and their "today done" are ever shown. Deleting either account removes both rows.
+model AppFriendLink {
+  id        String   @id @default(cuid())
+  accountId String   @unique
+  friendId  String
+  pairId    String   @db.VarChar(32)
+  startDay  String   @db.VarChar(10)
+  /// Last milestone (7, 30, 100) this person already celebrated
+  seenMilestone Int  @default(0)
+  createdAt DateTime @db.Timestamptz(3) @default(now())
+
+  @@index([friendId])
+  @@index([pairId])
+
+  account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+/// Avi fase 6 · a person's friend-streak invite link (one code per person, removed once they pair).
+model AppFriendInvite {
+  code      String   @id @db.VarChar(16)
+  accountId String   @unique
+  createdAt DateTime @db.Timestamptz(3) @default(now())
 
   account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }

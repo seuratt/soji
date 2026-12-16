@@ -34,7 +34,7 @@ export function PathToday({
   path,
   t,
   hrefs,
-  monthCredits, lessonToday }: {
+  monthCredits, lessonToday, social }: {
   data: Pick<TodayData, "locale" | "greeting" | "upNext" | "game" | "gameLinks">;
   path: PathView;
   t: AviPathCopy;
@@ -42,6 +42,8 @@ export function PathToday({
   monthCredits: number;
   /** Fase 4 · a micro-lesson was done today (the daily review chip shows it as done). */
   lessonToday?: boolean;
+  /** Fase 6 · league card / invite and the two-person streak (rendered on the server side of the page). */
+  social?: React.ReactNode;
 }) {
   const router = useRouter();
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -120,6 +122,7 @@ export function PathToday({
       <MascotSay pose={coach.pose} live>
         {coach.text}
       </MascotSay>
+      {social}
       {game && data.gameLinks && <RejectionCard game={game} locale={locale} applicationsHref={data.gameLinks.applications} />}
       <h2 className="v2-sr-only">{t.title}</h2>
       <PathTrail units={units} startLabel={t.start} onOpenChest={open} busyChest={busy} label={t.title} />

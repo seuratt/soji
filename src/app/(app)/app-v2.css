@@ -4273,3 +4273,20 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   background: var(--v2-surface-2);
 }
 
+
+/* Avi fase 6 · social on Hoje (docs/AVI_FASE6_SOCIAL.md) */
+.soji-app[data-ui="v2"] .v2-social { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; }
+.soji-app[data-ui="v2"] .v2-social:empty { display: none; }
+.soji-app[data-ui="v2"] .v2-social-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--v2-r-lg); background: var(--v2-surface); border: 1px solid var(--v2-border); color: var(--v2-fg); text-decoration: none; min-width: 0; }
+.soji-app[data-ui="v2"] a.v2-social-card:hover { border-color: var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-social-icon { width: 28px; height: 28px; flex: none; color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-social-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-social-title { font-weight: 800; font-size: 15px; }
+.soji-app[data-ui="v2"] .v2-social-sub { color: var(--v2-fg-2); font-size: 13px; }
+.soji-app[data-ui="v2"] .v2-social-go { color: var(--v2-brand); font-weight: 700; font-size: 13px; }
+.soji-app[data-ui="v2"] .v2-social-who { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-social-who [data-done] { color: var(--v2-fg); font-weight: 700; }
+.soji-app[data-ui="v2"] .v2-social-invite { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--v2-border); border-radius: var(--v2-r-lg); background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-social-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-social-milestone { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-lp-share { display: flex; justify-content: center; margin-top: 12px; }

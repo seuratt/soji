@@ -129,7 +129,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
       {/* Avi fase 1 (2026-12-15): the public first flight comes in once after sign-up. */}
       {settings.aviOnboarding || process.env.NODE_ENV === "development" ? <AviDraftImport locale={lc} failed={AVI_COPY[lc].import.failed} /> : null}
       {/* Avi fase 3: flags for client screens deep in the App (apply dialog, ceremony). */}
-      <AviFlagsProvider flags={{ lesson: settings.aviLesson || process.env.NODE_ENV === "development", pushKey: pushReady(settings) ? vapidConfig()!.publicKey : null }}>{children}</AviFlagsProvider>
+      <AviFlagsProvider flags={{ lesson: settings.aviLesson || process.env.NODE_ENV === "development", pushKey: pushReady(settings) ? vapidConfig()!.publicKey : null, social: settings.aviSocial || process.env.NODE_ENV === "development" }}>{children}</AviFlagsProvider>
     </AppShellV2>
   );
 }

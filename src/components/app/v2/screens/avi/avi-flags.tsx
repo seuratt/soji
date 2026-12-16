@@ -7,7 +7,7 @@ import * as React from "react";
  * shell layout on the server. Outside the provider (kit, tests) every flag is off, so screens stay exactly as before.
  */
 /** `pushKey`: the VAPID public key when push is usable (avi_push on + keys on the server), else null (fase 5). */
-export type AviFlags = { lesson: boolean; pushKey: string | null };
+export type AviFlags = { lesson: boolean; pushKey: string | null; social?: boolean };
 const Ctx = React.createContext<AviFlags>({ lesson: false, pushKey: null });
 
 export function AviFlagsProvider({ flags, children }: { flags: AviFlags; children: React.ReactNode }) {

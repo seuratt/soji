@@ -19,6 +19,7 @@ import { payAnswer, payRanges, whereAnswer, type DoneQuestion } from "@/lib/app/
 import type { WorkType } from "@/lib/app/profile-wizard";
 import { useAviFlags } from "@/components/app/v2/screens/avi/avi-flags";
 import { AviPushAsk } from "@/components/app/v2/screens/avi/push-ask";
+import { ShareButton } from "@/components/app/v2/screens/avi/social-cards";
 import { AVI_LESSON_COPY } from "@/lib/app/copy-avi-lesson";
 import { applyLesson, type LessonResult } from "@/app/actions/app-avi-lesson";
 import { LessonCeremony } from "./apply-lesson";
@@ -60,7 +61,7 @@ export function ApplyDoneDialog({
   const [busy, setBusy] = React.useState(false);
   const titleRef = React.useRef<HTMLHeadingElement>(null);
   // Avi fase 3 (switch avi_lesson): the ceremony comes first, then the questions. Reset on each opening.
-  const { lesson: lessonOn } = useAviFlags();
+  const { lesson: lessonOn, social: socialOn } = useAviFlags();
   const withLesson = lessonOn && !!job.slug;
   const [phase, setPhase] = React.useState<"ceremony" | "questions">(withLesson ? "ceremony" : "questions");
   const [lessonRes, setLessonRes] = React.useState<LessonResult | null | undefined>(undefined);
@@ -306,6 +307,8 @@ export function ApplyDoneDialog({
               </p>
             )}
             <div className="flex flex-wrap justify-end gap-2">
+              {/* Avi fase 6: share the win (own numbers only, drawn on the server). */}
+              {socialOn && <ShareButton locale={locale} kind="apply" variant="ghost" />}
               <Button variant="secondary" asChild>
                 <Link href={appsHref} onClick={() => onOpenChange(false)}>
                   {k.inApps}

@@ -12,6 +12,7 @@ import { playConfetti } from "@/components/app/v2/ui/celebrate";
 import { toast } from "@/components/app/v2/ui/toast";
 import { completeLesson } from "@/app/actions/app-avi-lessons";
 import { fillAvi } from "@/lib/app/copy-avi";
+import { ShareButton } from "./social-cards";
 import { accuracy, advance, answer, finished, orderRight, shuffleOrder, startPlayer, type PlayerState } from "@/lib/app/avi/lessons";
 import type { MicroLesson } from "@/lib/app/avi/lessons-content";
 import type { AviLessonsCopy } from "@/lib/app/copy-avi-lessons";
@@ -25,7 +26,7 @@ type Checked = { right: boolean } | null;
  * bar, "Verificar" → green/amber feedback with the reason → "Continuar". A first wrong answer comes back at the end, so every
  * lesson ends on a success. The end records the lesson (completeLesson) and shows XP, first-try share and the way back.
  */
-export function LessonPlayer({ lesson, locale, t, homeHref }: { lesson: MicroLesson; locale: AppLocale; t: AviLessonsCopy; homeHref: string }) {
+export function LessonPlayer({ lesson, locale, t, homeHref, share = false }: { lesson: MicroLesson; locale: AppLocale; t: AviLessonsCopy; homeHref: string; share?: boolean }) {
   const router = useRouter();
   const L = lesson.t[locale];
   const [phase, setPhase] = React.useState<Phase>("intro");
@@ -116,6 +117,8 @@ export function LessonPlayer({ lesson, locale, t, homeHref }: { lesson: MicroLes
               { label: t.end.exercises, value: lesson.ex.length },
             ]}
           />
+          {/* Avi fase 6: share the practice (only after the result is saved, so the count includes this lesson). */}
+          {share && !saving && result && <div className="v2-lp-share"><ShareButton locale={locale} kind="lesson" /></div>}
         </div>
       </FlowShell>
     );

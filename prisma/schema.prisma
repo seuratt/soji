@@ -1145,6 +1145,27 @@ model AppPushSub {
   @@index([accountId])
 }
 
+/// Avi fase 6 · two-person streak (one row per person while paired). Deleted with either account.
+model AppFriendLink {
+  id        String   @id @default(cuid())
+  accountId String   @unique
+  friendId  String
+  pairId    String   @db.VarChar(32)
+  startDay  String   @db.VarChar(10)
+  seenMilestone Int  @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([friendId])
+  @@index([pairId])
+}
+
+/// Avi fase 6 · a person's friend-streak invite link.
+model AppFriendInvite {
+  code      String   @id @db.VarChar(16)
+  accountId String   @unique
+  createdAt DateTime @default(now())
+}
+
 /// APP-016 · Subscription history (kept for the legal period even after account deletion).
 /// APP-138 · What Stripe last told us about the account's SOJI Pro subscription and invoice, for support. A projection only:
 /// access still follows AcademyLearner.plan (webhook) and the App rules. sourceAt is the Stripe time of the data; an older

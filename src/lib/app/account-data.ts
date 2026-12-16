@@ -34,6 +34,8 @@ export const ACCOUNT_TABLES = [
   "jobAlertPref",
   "appNotification",
   "appPushSub",
+  "appFriendLink",
+  "appFriendInvite",
   "calcSim",
   "finEntry",
   "finGoal",
@@ -177,6 +179,8 @@ export async function exportAccount(accountId: string) {
   ]);
   const strip = <T extends Record<string, unknown>>(rows: T[]) =>
     rows.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => k !== "accountId")) as Omit<T, "accountId">);
+  // Avi fase 6 · two-person streak: since when, and the milestone celebrated (the friend's id is left out).
+  const friendStreak = await appDb().appFriendLink.findUnique({ where: { accountId }, select: { startDay: true, seenMilestone: true, createdAt: true } });
   // Avi fase 5 · devices with notifications on: which browser service and since when (the keys are the browser's, left out).
   const pushDevices = (await appDb().appPushSub.findMany({ where: { accountId }, select: { endpoint: true, createdAt: true, lastOkAt: true } })).map((d) => ({ service: new URL(d.endpoint).host, createdAt: d.createdAt, lastOkAt: d.lastOkAt }));
   return {
@@ -193,6 +197,7 @@ export async function exportAccount(accountId: string) {
     jobAlerts: alerts ? { frequency: alerts.frequency, lastSentAt: alerts.lastSentAt } : null,
     notifications: strip(notifications),
     pushDevices,
+    friendStreak,
     calculatorSimulations: strip(simulations),
     // Notes are the person's own words: exported decrypted.
     finance: { entries: strip(finance).map(({ noteEnc, ...e }) => ({ ...e, note: openSecret(noteEnc), fxRate: e.fxRate?.toString() ?? null, hours: e.hours?.toString() ?? null })), statements: strip(statements), goals: strip(goals) },
@@ -276,6 +281,9 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.jobAlertPref.deleteMany({ where: { accountId } }),
     client.appNotification.deleteMany({ where: { accountId } }),
     client.appPushSub.deleteMany({ where: { accountId } }),
+    // Avi fase 6: the pair goes for both people (the friend's row points at this account).
+    client.appFriendLink.deleteMany({ where: { OR: [{ accountId }, { friendId: accountId }] } }),
+    client.appFriendInvite.deleteMany({ where: { accountId } }),
     client.calcSim.deleteMany({ where: { accountId } }),
     client.finEntry.deleteMany({ where: { accountId } }),
     client.finStatement.deleteMany({ where: { accountId } }),

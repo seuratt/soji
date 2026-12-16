@@ -126,7 +126,7 @@ export type GameData = {
 };
 export type GameBarData = { streak: number; todayDone: boolean; paused: boolean; freezes: number; xp: number; level: number };
 
-const toRow = (r: { day: string } & Omit<DayRow, "day">): DayRow => ({
+export const toRow = (r: { day: string } & Omit<DayRow, "day">): DayRow => ({
   day: r.day,
   views: r.views,
   saves: r.saves,

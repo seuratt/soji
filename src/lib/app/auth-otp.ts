@@ -49,8 +49,10 @@ export function swapAppLocale(pathname: string, search: string, target: AuthLoca
  * login: a new account goes to the setup (or the job it came for), like a confirmed sign-up; an existing one to a safe
  * `next`, else the wizard until it is done, then the App home.
  */
-export function codeLanding(input: { next: string | null; isNew: boolean; entryJobSlug: string | null; setupDone: boolean; home: string; onboarding: string; prepare: string }): string {
+export function codeLanding(input: { next: string | null; isNew: boolean; entryJobSlug: string | null; setupDone: boolean; home: string; onboarding: string; prepare: string; cvFirst?: string | null }): string {
   const setup = input.entryJobSlug ? input.prepare : input.onboarding;
+  // CV-first wizard (16/12): a new account made at its end imports the browser's draft first (old accounts: nothing changes).
+  if (input.isNew && input.cvFirst) return input.cvFirst;
   if (input.isNew) return setup;
   if (input.next) return input.next;
   return input.setupDone ? input.home : setup;

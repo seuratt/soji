@@ -244,10 +244,29 @@ export async function moreWorldFits(accountId: string, locale: string, opts: { e
   return { rows: page, next: end < rows.length && page.length ? { slug: page[page.length - 1].slug, offset: end } : null, fits: forYouCandidates(rows).length, total: rows.length };
 }
 
-async function allJobsInner(accountId: string, locale: string, opts: { scored: boolean; early?: boolean; world?: boolean }, setBusy: (v: boolean) => void): Promise<SojiJob[]> {
+/**
+ * SPEC_WIZARD_CV_PRIMEIRO (Pedro 16/12, "Motor da App"): the public CV-first wizard ranks jobs with this same engine before
+ * there is an account. `guest` replaces the database reads of the scored path (profile, roles, skills, time zone, board).
+ */
+export type GuestFeed = {
+  profile: ProProfileRow;
+  experiences: { title: string; bullets: unknown }[];
+  skills: string[];
+  timezone: string | null;
+};
+type ProProfileRow = NonNullable<Awaited<ReturnType<ReturnType<typeof appDb>["proProfile"]["findUnique"]>>>;
+
+/** The engine of "Para ti" on a profile that lives only in the browser (no account). Scored, public jobs only, Worldwide on. */
+export async function allJobsForGuest(guest: GuestFeed, locale: string): Promise<JobList> {
+  let worldBusy = false;
+  const list = await allJobsInner("", locale, { scored: true, early: false, world: true }, (v) => (worldBusy = v), guest);
+  return Object.assign(list, { worldBusy });
+}
+
+async function allJobsInner(accountId: string, locale: string, opts: { scored: boolean; early?: boolean; world?: boolean }, setBusy: (v: boolean) => void, guest?: GuestFeed): Promise<SojiJob[]> {
   let worldBusy = false;
   const done = <T,>(v: T): T => (setBusy(worldBusy), v);
-  const [{ getActiveJobs }, apps] = await Promise.all([import("@/lib/jobs"), appDb().proApplication.findMany({ where: { accountId, jobSlug: { not: null } }, select: { jobSlug: true, status: true } })]);
+  const [{ getActiveJobs }, apps] = await Promise.all([import("@/lib/jobs"), guest ? Promise.resolve([] as { jobSlug: string | null; status: string }[]) : appDb().proApplication.findMany({ where: { accountId, jobSlug: { not: null } }, select: { jobSlug: true, status: true } })]);
   // Paid plans see SOJI Pro early-access jobs; the free plan sees the same public list as the site.
   const jobs = await getActiveJobs(locale, { early: opts.early ?? opts.scored, source: appJobReader() });
   const statusBySlug = new Map(apps.map((a) => [a.jobSlug!, a.status]));
@@ -323,12 +342,14 @@ async function allJobsInner(accountId: string, locale: string, opts: { scored: b
       .map(((lookup: SponsorLookup) => (r: Parameters<typeof finishVisa>[0] & Record<string, unknown>) => finishVisa(r, rights, lookup))(await sponsorRecords([...jobs.map((j) => j.company), ...tech.map((t) => t.company), ...world.map((w) => w.company)]))) as SojiJob[]);
   }
 
-  const [p, exps, skills, acc] = await Promise.all([
-    appDb().proProfile.findUnique({ where: { accountId } }),
-    appDb().proExperience.findMany({ where: { accountId }, select: { title: true, bullets: true } }),
-    appDb().proSkill.findMany({ where: { accountId }, select: { name: true } }),
-    appDb().academyLearner.findUnique({ where: { id: accountId }, select: { timezone: true } }),
-  ]);
+  const [p, exps, skills, acc] = guest
+    ? [guest.profile, guest.experiences, guest.skills.map((name) => ({ name })), { timezone: guest.timezone }]
+    : await Promise.all([
+        appDb().proProfile.findUnique({ where: { accountId } }),
+        appDb().proExperience.findMany({ where: { accountId }, select: { title: true, bullets: true } }),
+        appDb().proSkill.findMany({ where: { accountId }, select: { name: true } }),
+        appDb().academyLearner.findUnique({ where: { id: accountId }, select: { timezone: true } }),
+      ]);
   const input = p ? profileToPrefs(p) : null;
   const guards = guardsFor(p);
   // APP-551: one compatibility scale for every source (world-score), from the profession, titles, areas, roles and skills.

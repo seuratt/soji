@@ -56,6 +56,8 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
     ent.paid ? preparedRefs(account.id) : {},
     worldTotalForAccount(account.id, scored),
   ]);
+  // CV-first wizard (2026-12-16): the free message offered before the account shows in that job's panel on any plan.
+  const giftRefs = ent.paid ? [] : (await appDb().jobPrep.findMany({ where: { accountId: account.id, freeRegen: true, status: "READY", kind: "MESSAGE" }, select: { jobRef: true }, take: 5 })).map((r) => r.jobRef);
   const fullProfile = onda ? await appDb().proProfile.findUnique({ where: { accountId: account.id } }) : null;
   // Onda A: a free list keeps no score, eligibility or reasons (only the level and the "Para ti" place of each fit).
   const split = onda ? teaserSplit(jobsRaw) : null;
@@ -99,6 +101,7 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         // Onda A: levels + "Para ti" on the free plan; the match offer after applying (no usable profile yet); weekly alerts.
         ondaB={!ent.paid && ondaB.on ? panelOndaBCopy(l, ondaB.settings.ondaBAnchor, ondaB.settings.ondaBMoments) : null}
         onda={onda ? { teaser, lockedStrong: split?.lockedStrong ?? 0, matchHref: teaser || (fullProfile && profileToPrefs(fullProfile)) ? null : appPath(l, "/onboarding"), alert: pref?.frequency === "WEEKLY" || pref?.frequency === "OFF" ? pref.frequency : null } : null}
+        giftRefs={giftRefs}
         worldBusy={!!jobs.worldBusy}
         worldScored={jobs.worldScored}
       />

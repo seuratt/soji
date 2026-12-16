@@ -38,6 +38,12 @@ type Props = {
   /** Opens with the password form (e.g. after a password reset). */
   startWithPassword?: boolean;
   forgotHref: string;
+  /** CV-first wizard (16/12): the e-mail read from the CV, editable. */
+  defaultEmail?: string;
+  /** CV-first wizard: the name read from the CV, editable, sent with the code request (the new account's name). */
+  nameField?: { label: string; value: string };
+  /** CV-first wizard: no "use a password" link (a new account only). */
+  noPassword?: boolean;
 };
 
 const emailProps = { type: "email", inputMode: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
@@ -103,7 +109,7 @@ export function CodeAuthForm(props: Props) {
   return <CodeSteps {...props} onPassword={() => setPassword(true)} key="code" />;
 }
 
-function CodeSteps({ c, v, locale, next, job, plan, src, refCode, invites, termsHref, privacyHref, notice, pageError, onPassword }: Props & { onPassword: () => void }) {
+function CodeSteps({ c, v, locale, next, job, plan, src, refCode, invites, termsHref, privacyHref, notice, pageError, onPassword, defaultEmail, nameField, noPassword }: Props & { onPassword: () => void }) {
   const [state, action, pending] = useActionState<AppCodeState, FormData>(appCodeAuth, {});
   const [editing, setEditing] = React.useState(false);
   const [emailError, setEmailError] = React.useState<string | null>(null);
@@ -182,8 +188,13 @@ function CodeSteps({ c, v, locale, next, job, plan, src, refCode, invites, terms
           {notice && !state.error ? <AuthNotice>{notice}</AuthNotice> : null}
           {/* Honeypot: hidden from people, filled by bots (same field as the sign-up form). */}
           <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+          {nameField ? (
+            <Field id="code-name" label={nameField.label}>
+              <Input name="name" autoComplete="name" maxLength={80} defaultValue={nameField.value} />
+            </Field>
+          ) : null}
           <Field id={ids.email} label={c.register.email} error={emailError ? codeMessage(emailError, c, v) : undefined} required>
-            <Input name="email" autoComplete="email" {...emailProps} defaultValue={email} autoFocus={editing} onInput={() => emailError && setEmailError(null)} />
+            <Input name="email" autoComplete="email" {...emailProps} defaultValue={email || defaultEmail || ""} autoFocus={editing} onInput={() => emailError && setEmailError(null)} />
           </Field>
           {invites && !refCode ? (
             inviteOpen ? (
@@ -196,12 +207,14 @@ function CodeSteps({ c, v, locale, next, job, plan, src, refCode, invites, terms
           <Button type="submit" name="intent" value="send" block size="lg" loading={pending}>
             {v.sendCode}
           </Button>
-          <div className="v3-auth-alt">
-            <Button type="button" variant="link" onClick={onPassword}>
-              <KeyRound aria-hidden="true" />
-              {v.usePassword}
-            </Button>
-          </div>
+          {noPassword ? null : (
+            <div className="v3-auth-alt">
+              <Button type="button" variant="link" onClick={onPassword}>
+                <KeyRound aria-hidden="true" />
+                {v.usePassword}
+              </Button>
+            </div>
+          )}
           <TermsLine v={v} termsHref={termsHref} privacyHref={privacyHref} />
           {refCode ? (
             <p className="v2-meta v3-auth-invite" data-applied="">

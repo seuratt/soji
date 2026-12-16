@@ -14,9 +14,8 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { extractFile, ExtractError } from "@/lib/cv/extract";
 import { parseCvStructure } from "@/lib/cv/structure";
 import { structureToDraft, type ProfileDraft } from "@/lib/app/profile";
-import { deduceFromDraft, type CvDeduced } from "@/lib/app/cv-deduce";
-import { escoIndex } from "@/lib/app/esco";
-import { resolveOccupation } from "@/lib/app/esco-search";
+import type { CvDeduced } from "@/lib/app/cv-deduce";
+import { withDeduced } from "@/lib/app/cv-read";
 import { isPickId, PROFESSION_MAX_LEN } from "@/lib/app/profile-profession";
 import { asEducation, asExperience, asSeniority, asTitles } from "@/lib/app/profile-wizard";
 import {
@@ -208,28 +207,6 @@ export async function readCvText(text: string): Promise<{ ok: true; draft: Profi
     return { ok: true, draft: withDeduced(structureToDraft(parseCvStructure(t))) };
   } catch {
     return { ok: false, error: "file_unreadable" };
-  }
-}
-
-/**
- * Pedro 16/12 ("Só regras + ESCO"): profession (linked to ESCO when it exists there), level, years and schooling, read
- * from the CV for any kind of work. A CV in any of the three ESCO languages is looked up in each; a failed lookup only
- * leaves the profession as free text.
- */
-function withDeduced(draft: ProfileDraft): ProfileDraft {
-  try {
-    const ix = escoIndex();
-    const lookup = (title: string) => {
-      for (const l of ["pt", "es", "en"]) {
-        const h = resolveOccupation(ix, title, l);
-        if (h) return { id: h.id, label: h.label };
-      }
-      return null;
-    };
-    return { ...draft, deduced: deduceFromDraft(draft, lookup) };
-  } catch (e) {
-    console.error("[app] cv deduce failed", e instanceof Error ? e.message : e);
-    return draft;
   }
 }
 

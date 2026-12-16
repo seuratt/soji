@@ -3228,6 +3228,29 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-flow-listnote { padding: 18px; text-align: center; }
 .soji-app[data-ui="v2"] .v2-flow-next { display: flex; align-items: center; gap: 8px; }
 .soji-app[data-ui="v2"] .v2-flow-next svg { color: var(--v2-brand); }
+/* CV-first wizard (public /start, 2026-12-16). */
+.soji-app[data-ui="v2"] .v2-cf-alt { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.soji-app[data-ui="v2"] .v2-cf-inline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-cf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.soji-app[data-ui="v2"] .v2-cf-chipbtn { border: 0; background: none; padding: 0; cursor: pointer; border-radius: var(--v2-r-pill); }
+.soji-app[data-ui="v2"] .v2-cf-chipbtn:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-cf-reading { display: flex; gap: 6px; align-items: center; }
+.soji-app[data-ui="v2"] .v2-cf-who { display: flex; gap: 14px; align-items: center; }
+.soji-app[data-ui="v2"] .v2-cf-avatar { flex-shrink: 0; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--v2-brand-soft); color: var(--v2-brand); font-weight: 600; font-size: 18px; box-shadow: 0 0 0 3px var(--v2-bg, transparent), 0 0 0 5px var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-cf-steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.soji-app[data-ui="v2"] .v2-cf-steps > li { display: flex; gap: 10px; align-items: flex-start; }
+.soji-app[data-ui="v2"] .v2-cf-steps > li > svg { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-cf-steps > li[data-state="done"] > svg { color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-cf-steps > li[data-state="running"] > svg { color: var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-cf-offer { display: grid; gap: 8px; min-width: 0; flex: 1; }
+.soji-app[data-ui="v2"] .v2-cf-offer > button { justify-self: start; }
+.soji-app[data-ui="v2"] .v2-cf-jobs { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.soji-app[data-ui="v2"] .v2-cf-job { display: flex; gap: 12px; align-items: center; }
+.soji-app[data-ui="v2"] .v2-cf-job .v2-chip { margin-bottom: 4px; }
+.soji-app[data-ui="v2"] .v2-cf-why { margin-top: 12px; }
+.soji-app[data-ui="v2"] .v2-cf-message { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-cf-message > button { justify-self: start; }
+.soji-app[data-ui="v2"] .v2-cf-finish { display: grid; gap: 16px; justify-items: center; text-align: center; max-width: 420px; margin: 20vh auto 0; padding: 0 20px; }
 /* APP-544 · job panel hints from the wizard answers (equipment, years). */
 .soji-app[data-ui="v2"] .v2-hint-icon { color: var(--v2-warn); }
 

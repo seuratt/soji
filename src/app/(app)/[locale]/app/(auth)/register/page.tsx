@@ -7,6 +7,9 @@ import { entryJobRef } from "@/lib/app/preparation";
 import { signupSrc } from "@/lib/app/signup-src";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { cookies, headers } from "next/headers";
+import { getAppSettings } from "@/lib/app/settings";
+import { cvFirstLinks, siteLocaleOf } from "@/lib/app/cv-first/core";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { APP_AUTH_COPY } from "@/lib/app/copy-auth";
 import { getLearner } from "@/lib/academy/session";
@@ -53,6 +56,13 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
   const plan = parsePlanIntent(sp.plan);
   const next = appPath(l, job ? `/prepare?job=${job}` : "");
   if (await getLearner()) redirect(plan === "year" && !job ? appPath(l, "/billing?plan=yearly") : next);
+  // CV-first wizard (decision 17, 2026-12-16): with the switch fully on, every "Começar" lands on /start, in the site
+  // language the person came from. A plan picked on /pro or an invite link keep this page.
+  if (!plan && !refCode && sp.src !== "classic" && cvFirstLinks((await getAppSettings().catch(() => null)) ?? { cvFirst: "off" })) {
+    const h = await headers();
+    const site = siteLocaleOf(h.get("referer"), (await cookies()).get("NEXT_LOCALE")?.value, l, h.get("x-forwarded-host") ?? h.get("host"));
+    redirect(`${site === "en" ? "" : `/${site}`}/start${job ? `?job=${encodeURIComponent(job)}` : ""}`);
+  }
   const c = APP_AUTH_COPY[l];
   const intakeOpen = await isAppAdmissionsOpen();
   // The site terms carry the SOJI App subscription section (Onda 1, 2026-12-08; draft pending Pedro's approval).

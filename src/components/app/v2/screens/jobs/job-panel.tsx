@@ -118,6 +118,8 @@ export type JobPanelProps = {
   ondaB?: PanelOndaB | null;
   /** Onda C: opened from "Prepare this one now" (?apply=1): the apply dialog opens by itself once the panel has loaded. */
   autoApply?: boolean;
+  /** CV-first (2026-12-16): this job holds the free message offered before the account; it shows on any plan. */
+  gift?: boolean;
 };
 
 /** Onda B texts for the panel, prices already filled on the server ({left} / {used} / {limit} are filled here). */
@@ -186,9 +188,10 @@ export function JobPanel(props: JobPanelProps) {
   );
 }
 
-function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint, entrySlug = null, onda = null, ondaB = null, autoApply = false }: JobPanelProps & { job: SojiJob }) {
+function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint, entrySlug = null, onda = null, ondaB = null, autoApply = false, gift = false }: JobPanelProps & { job: SojiJob }) {
   // Onda B: the free plan has 1 AI preparation, so the preparation state is read like on a paid plan.
-  const prepOn = paid || !!ondaB;
+  // CV-first: the message offered before the account shows on the free plan too.
+  const prepOn = paid || !!ondaB || gift;
   const moment = (k: string) => !!ondaB && ondaB.moments.includes(k);
   const nav = useNavigate();
   const t = c.v2.panel;

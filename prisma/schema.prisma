@@ -996,6 +996,28 @@ model AiUsage {
 }
 
 /// Audit 2026-11-25 step 4 · "Prepare CV and message with AI" for one role. Pro 10/week, trial 2, free none.
+/// SPEC_WIZARD_CV_PRIMEIRO (Pedro 16/12) · the AI message offered by the public CV-first wizard, before any account. The
+/// message lives in a JobPrep of the system guest account and is deleted after 7 days (`expiresAt`); this row keeps only the
+/// hashes, so "1 per device" and the per-IP / daily limits still hold afterwards. The CV is never kept: its CvVersion is
+/// deleted as soon as the message is written (or fails).
+model GuestOffer {
+  id         String    @id @default(cuid())
+  /// JobPrep of the system guest account (null once deleted)
+  jobPrepId  String?   @db.VarChar(40)
+  jobRef     String    @db.VarChar(200)
+  deviceHash String    @db.VarChar(64)
+  ipHash     String    @db.VarChar(64)
+  /// The account that took it at sign-up (the message moved there)
+  claimedBy  String?   @db.VarChar(40)
+  claimedAt  DateTime?
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+
+  @@index([deviceHash])
+  @@index([ipHash, createdAt])
+  @@index([createdAt])
+}
+
 model JobPrep {
   id              String    @id @default(cuid())
   accountId       String

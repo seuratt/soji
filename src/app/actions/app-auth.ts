@@ -153,6 +153,7 @@ export async function appCodeAuth(prev: AppCodeState, fd: FormData): Promise<App
       home: appPath(l),
       onboarding: appPath(l, "/onboarding"),
       prepare: appPath(l, "/prepare"),
+      cvFirst: fd.get("src") === "cv-first" ? appPath(l, "/start/finish") : null,
     }));
   }
 
@@ -166,7 +167,8 @@ export async function appCodeAuth(prev: AppCodeState, fd: FormData): Promise<App
     locale,
     area: "app",
     create: await isAppAdmissionsOpen(),
-    name: nameFromEmail(email),
+    // CV-first wizard: the name read from the CV, as the person confirmed it (else from the address, as before).
+    name: clean(fd.get("name"), 80).replace(/[<>]/g, "") || nameFromEmail(email),
     entryJobSlug: entryJobRef(fd.get("job")),
     signupSrc: signupSrc(fd.get("src")),
     ref,

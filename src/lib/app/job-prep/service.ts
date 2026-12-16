@@ -27,6 +27,8 @@ import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, message
 import { callJobPrep, IN_APP_WORST_CALL_MS, jobPrepConfigured } from "./ai";
 import { extendLease, issueClaimToken, paidUsageInClaim } from "@/lib/app/ai/worker-ops";
 import { cvChecklist, cvDocText } from "@/lib/app/job-cv-checklist";
+/** Same value as cv-first/guest-offer.ts GUEST_OFFER_EMAIL (that module imports this one). */
+const GUEST_OFFER_EMAIL = "guest-offers@system.soji.invalid";
 import { workMonths } from "@/lib/app/cv-deduce";
 import { LETTER_MAX_CHARS, MESSAGE_MAX_CHARS, cleanGapAnswers, confirmedFacts, gapFactProblem, gapKindOf, gapPii, type GapAnswer, type GapFact, type GapKind } from "./core";
 export { cleanGapAnswers, confirmedFacts, type GapAnswer } from "./core";
@@ -327,7 +329,10 @@ async function itemFor(row: PrepRow, now: Date, codexOn = false): Promise<{ item
   const acc = await appDb().academyLearner.findUnique({ where: { id: row.accountId } });
   // Same entitlement as the request (Onda B: a free account's one free preparation reads as paid). The plain getEntitlement
   // here failed every free-plan preparation with plan_changed (2026-12-14).
-  if (!acc || acc.deletedAt || !(await prepEntFor(acc, getEntitlement(acc, now))).paid) return void (await fail("plan_changed")), null;
+  // CV-first wizard (16/12): the system guest account holds offered messages; it has no plan of its own (the limits are the
+  // offer's: device, IP, daily cap, checked when it was made).
+  const guest = acc?.email === GUEST_OFFER_EMAIL;
+  if (!acc || acc.deletedAt || (!guest && !(await prepEntFor(acc, getEntitlement(acc, now))).paid)) return void (await fail("plan_changed")), null;
   // APP-552: nothing goes to the AI provider without the account's stored consent (withdrawn or unknown text → stops here).
   // Codex provider: the older Anthropic-only text still allows the Claude API (consentProviders; the claim narrows it).
   if (!consentProviders(acc, codexOn).length) return void (await fail("no_consent")), null;
@@ -528,6 +533,8 @@ export async function storeJobPrepResult(
     }
   });
 
+  // CV-first wizard: an offered message has no person to notify yet (the wizard polls it).
+  if (acc.email === GUEST_OFFER_EMAIL) return { ok: true, status: 200 };
   const l = appLocale(acc.locale);
   const c = JOBPREP_COPY[l];
   const href = appPath(l, `/jobs?job=${encodeURIComponent(row.jobRef)}`);

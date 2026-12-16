@@ -16,9 +16,21 @@ export async function detailUsage(accountId: string, limit: number, now = new Da
 }
 
 /** Records this job as opened this week when there is room; refuses (records nothing) when the limit is reached. */
+/**
+ * SPEC_WIZARD_CV_PRIMEIRO (Pedro 16/12): the 3 jobs of the CV-first wizard's result do not count toward the week. They are
+ * stored with this week marker (never a real Monday), so the weekly count never sees them and they always open.
+ */
+export const GIFT_WEEK = "cv-first";
+
+export async function giftJobDetails(accountId: string, jobRefs: string[]): Promise<void> {
+  for (const jobRef of [...new Set(jobRefs)].slice(0, 3)) await appDb().jobDetailView.create({ data: { accountId, week: GIFT_WEEK, jobRef } }).catch(() => undefined);
+}
+
 export async function openJobDetail(accountId: string, jobRef: string, limit: number, now = new Date()): Promise<DetailGate> {
   const week = quotaWeek(now);
   const db = appDb();
+  const gift = await db.jobDetailView.findUnique({ where: { accountId_week_jobRef: { accountId, week: GIFT_WEEK, jobRef } }, select: { id: true } });
+  if (gift) return { allowed: true, ...left(await db.jobDetailView.count({ where: { accountId, week } }), limit) };
   const seen = await db.jobDetailView.findUnique({ where: { accountId_week_jobRef: { accountId, week, jobRef } }, select: { id: true } });
   const used = await db.jobDetailView.count({ where: { accountId, week } });
   if (seen) return { allowed: true, ...left(used, limit) };

@@ -62,6 +62,8 @@ export type JobsClientProps = {
   onda?: { teaser: boolean; lockedStrong?: number; matchHref: string | null; alert: "WEEKLY" | "OFF" | null } | null;
   /** Onda B (free plan, switch on): the panel's free AI preparation, weekly limit and sale moments. */
   ondaB?: PanelOndaB | null;
+  /** CV-first: jobs with the free message offered before the account (shown on any plan). */
+  giftRefs?: string[];
   /** 02/12: the scored Worldwide rows (fits first): how many there are, and where the next page starts (null = all sent). */
   worldScored?: { total: number; fits: number; next: WorldFitCursor | null };
 };
@@ -89,7 +91,7 @@ function unpackRow(j: SojiJob): SojiJob {
   };
 }
 
-export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false, worldScored, entrySlug = null, onda = null, ondaB = null }: JobsClientProps) {
+export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false, worldScored, entrySlug = null, onda = null, ondaB = null, giftRefs = [] }: JobsClientProps) {
   // 02/12: facets come without their defaults; restored once here, so every filter reads full facets.
   const jobs = React.useMemo(() => packedJobs.map(unpackRow), [packedJobs]);
   const router = useRouter();
@@ -427,6 +429,7 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
         entrySlug={entrySlug}
         onda={onda ? { matchHref: onda.matchHref, alert: onda.alert } : null}
         ondaB={ondaB}
+        gift={!!panelJob && giftRefs.includes(panelJob.slug)}
         autoApply={params.get("apply") === "1"}
         residenceHint={residence && !(visaRights ?? []).includes(residence) ? { country: residence, href: profileWhereHref } : undefined}
       />

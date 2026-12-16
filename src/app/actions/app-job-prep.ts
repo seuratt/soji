@@ -12,6 +12,7 @@ import { confirmVersionFlag, setChangeDecision } from "@/lib/app/ai/decisions";
 import { appDb } from "@/lib/app/db";
 import { cvGaps, type CvGap } from "@/lib/app/profile";
 import { prepEntFor } from "@/lib/pro/onda-b-server";
+import { prepLettersFor } from "@/lib/app/prep-letters-server";
 import { consentDecision, consentProviders, currentJobPrepConsentVersion, hasJobPrepConsent, requestProviders } from "@/lib/app/job-prep/core";
 
 /** "Prepare CV and message with AI" from the job panel (audit 2026-11-25 step 4). Runs right after the response (API worker). */
@@ -21,7 +22,8 @@ export async function prepareForJob(input: {
   note?: string | null;
   /** R4-M1 · the version of the consent text the client showed and the person ticked (never a bare true). */
   consentVersion?: string | null;
-  kind?: "FULL" | "MESSAGE" | "LETTER";
+  /** Part 2 (prep_letters): "PAIR" = the cover letter and the message for 1 credit. */
+  kind?: "FULL" | "MESSAGE" | "LETTER" | "PAIR";
   /** APP-557 (A7): the language of the CV and the message. */
   language?: string | null;
   /** APP-556 M7: only the message's language (en | pt | es). */
@@ -43,7 +45,11 @@ export async function prepareForJob(input: {
   const stored = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } });
   const decision = consentDecision(stored, input.consentVersion, codexOn);
   if (decision === "refuse") return { ok: false, error: "consent" };
-  const kind = input.kind === "MESSAGE" || input.kind === "LETTER" ? input.kind : "FULL";
+  // Part 2 (Pedro 16/12): with prep_letters on, no new AI-tailored CV per job; "PAIR" = letter + message (1 credit).
+  const letters = await prepLettersFor(account);
+  if (input.kind === "PAIR" && !letters) return { ok: false, error: "invalid" };
+  const pair = input.kind === "PAIR";
+  const kind = pair ? "MESSAGE" : input.kind === "MESSAGE" || input.kind === "LETTER" ? input.kind : "FULL";
   const r = await requestJobPrep(
     account,
     ent,
@@ -56,6 +62,8 @@ export async function prepareForJob(input: {
       messageLanguage: typeof input.messageLanguage === "string" ? input.messageLanguage : null,
       regenerateFrom: typeof input.regenerateFrom === "string" ? input.regenerateFrom : null,
       fromProfile: input.fromProfile === true,
+      pair,
+      noTailoredCv: letters,
     },
     new Date(),
   );
@@ -63,6 +71,8 @@ export async function prepareForJob(input: {
   // QA I2: the consent the person ticked is stored only once the request passed every check (never on a refused one).
   if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: new Date(), jobPrepConsentVersion: currentJobPrepConsentVersion(codexOn), jobPrepConsentPrevAt: null, jobPrepConsentPrevVersion: null } });
   if (!r.existing) after(() => runJobPrep(r.id).catch(() => undefined));
+  const letterId = r.letterId;
+  if (letterId) after(() => runJobPrep(letterId).catch(() => undefined));
   revalidatePath("/[locale]/app", "layout");
   return { ok: true, id: r.id };
 }
@@ -87,6 +97,8 @@ export async function jobPrepState(jobRef: string) {
   ]);
   // R2-m3 · paused for THIS account: what its consent (or the text it would be asked for) allows.
   const paused = await aiRequestsPaused(new Date(), requestProviders(consent, settings.aiCodexConsent));
+  // Part 2 (prep_letters): letter + message per job in place of the tailored CV.
+  const letters = await prepLettersFor(account);
   return {
     enabled: settings.jobPrepEnabled,
     paid: ent.paid && !ent.readOnly,
@@ -106,6 +118,8 @@ export async function jobPrepState(jobRef: string) {
     hasCv: cvCount,
     /** What a CV made from the profile would miss (Pedro 14/12: suggest completing the profile before preparing from it). */
     profileGaps,
+    /** Part 2 (prep_letters on): no new tailored CV; the AI writes the letter and the message (1 credit together). */
+    letters,
   };
 }
 

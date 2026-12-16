@@ -27,6 +27,8 @@ import { bfCopy, bfOn, group1Closed } from "@/lib/pro/black-friday";
 import { appLinks, launchCopy, launchProCopy } from "@/lib/pro/launch";
 import { ProLandingV3 } from "@/components/pro/v3/pro-landing-v3";
 import { buildProV3, proV3Copy } from "@/components/pro/v3/build";
+import { lettersV3Copy } from "@/components/pro/v3/letters-v3";
+import { prepLettersSite } from "@/lib/app/prep-letters-server";
 import { ondaBSite } from "@/lib/pro/onda-b-server";
 import { ONDA_B_PRICE } from "@/lib/pro/onda-b";
 import { ondaBSiteCopy, withPrices } from "@/lib/pro/onda-b-copy";
@@ -60,8 +62,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const settings = await getAppSettings();
   const ondaB = await ondaBSite();
   if (publicLaunchLive(settings) && (settings.proLandingV3 || ondaB.on)) {
-    const v3 = proV3Copy(locale);
-    const desc = ondaB.on ? withPrices(ondaBSiteCopy(locale).v3["meta.desc"] ?? v3["meta.desc"], locale, settings.ondaBAnchor) : v3["meta.desc"];
+    const letters = await prepLettersSite();
+    const v3 = letters ? lettersV3Copy(proV3Copy(locale), locale) : proV3Copy(locale);
+    const desc = ondaB.on && !letters ? withPrices(ondaBSiteCopy(locale).v3["meta.desc"] ?? v3["meta.desc"], locale, settings.ondaBAnchor) : v3["meta.desc"];
     c.meta = { ...c.meta, title: v3["meta.title"], description: desc };
   }
   const social = socialImages(c.meta.title, "SOJI Pro");
@@ -658,7 +661,7 @@ async function renderProV3(locale: string) {
   const ipCountry = countryFromHeaders(await headers());
   // Onda B (2026-12-13): one price for every country, old price struck through, the pass and the 3-months plan.
   const b = await ondaBSite();
-  const { html, payload, copy, updatedAt } = await buildProV3(locale, ipCountry, b.on ? false : regionalEligible(null, ipCountry), b.on ? { anchor: b.settings.ondaBAnchor } : null);
+  const { html, payload, copy, updatedAt } = await buildProV3(locale, ipCountry, b.on ? false : regionalEligible(null, ipCountry), b.on ? { anchor: b.settings.ondaBAnchor } : null, await prepLettersSite());
   const meta = { description: copy["meta.desc"] };
   const plain = (s: string) => s.replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
   const jsonLd = [

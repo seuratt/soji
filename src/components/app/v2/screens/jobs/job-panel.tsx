@@ -8,7 +8,7 @@ import Link from "next/link";
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Banknote, BookmarkCheck, Bookmark, CircleCheck, Clock, Copy, Ellipsis, ExternalLink, Link2, Quote, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react";
+import { Banknote, BookmarkCheck, Bookmark, CircleCheck, CircleDashed, Clock, Copy, Ellipsis, ExternalLink, Link2, Quote, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/app/v2/ui/sheet";
 import { Button } from "@/components/app/v2/ui/button";
 import { Chip } from "@/components/app/v2/ui/chip";
@@ -50,6 +50,9 @@ import { CV_V2_COPY } from "@/lib/app/copy-cv-v2";
 import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
 import { ApplyDoneDialog } from "./apply-done";
 import { PRO_CARD_COPY, PRO_CARD_PLAIN } from "@/lib/app/copy-apply-done";
+import { PREP_LETTERS_COPY } from "@/lib/app/copy-prep-letters";
+import type { ChecklistItem } from "@/lib/app/job-cv-checklist";
+import { intlLocale } from "@/lib/app/money";
 import { Panel } from "@/components/app/v2/ui/panel";
 import { COUNTER_WARN_LEFT } from "@/lib/pro/onda-b";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
@@ -202,6 +205,9 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
   const [seed, setSeed] = React.useState<JobPrepState | null | undefined>(undefined);
   // APP-544: what this posting asks that the person said (wizard) they don't have.
   const [hints, setHints] = React.useState<string[]>([]);
+  // Part 2 (prep_letters): the Pro card offers the letter and message; the rules checklist shows what the CV does not.
+  const [letters, setLetters] = React.useState(false);
+  const [checklist, setChecklist] = React.useState<{ items: ChecklistItem[]; versionId: string | null } | null>(null);
   const [levelHint, setLevelHint] = React.useState<string | undefined>(undefined);
   // APP-552: the person's CVs and the role's application (for "Candidatar" and "Já te candidataste?").
   const [applyData, setApplyData] = React.useState<ApplyData | null>(null);
@@ -222,6 +228,8 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
           setData({ state: "ok", detail: d.detail });
           setSeed(d.prep ?? null);
           setHints(d.hints ?? []);
+          setLetters(!!d.letters);
+          setChecklist(d.checklist ?? null);
           setLevelHint(d.levelHint);
           setApplyData(d.apply ?? null);
           setApp(d.apply?.app ?? null);
@@ -506,7 +514,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
           </Panel>
           {/* Pedro 14/12: at the weekly limit the Pro card (blurred tailored CV) takes the place of the details. */}
           <div className="mt-4">
-            <ProCard l={l} href={billingHref} plain />
+            <ProCard l={l} letters={letters} href={billingHref} plain />
           </div>
         </SheetBody>
         <SheetFooter>
@@ -689,7 +697,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
                 </p>
               )}
               {/* Pedro 13/12: the sale comes right after the free analysis — the tailored version, blurred. */}
-              <ProCard l={l} href={billingHref} />
+              <ProCard l={l} letters={letters} href={billingHref} />
             </section>
           ) : !paid ? (
             <>
@@ -706,7 +714,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
                 </section>
               )}
               {/* Pedro 14/12: the blurred tailored CV shows on every job, also without a free match level (plain copy). */}
-              <ProCard l={l} href={billingHref} plain />
+              <ProCard l={l} letters={letters} href={billingHref} plain />
             </>
           ) : null /* Test 13/12: the free "Podes candidatar-te? · Porque te serve" padlock row is gone (read as a locked job). */}
 
@@ -720,6 +728,8 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
               ))}
             </ul>
           )}
+
+          {checklist && <CvChecklist l={l} locale={locale} checklist={checklist} slug={job.slug} />}
 
           {/* APP-553: the visa state for this person, with its source; never a promise. */}
           {job.visa && <VisaSection visa={job.visa} locale={locale} names={names} />}
@@ -1249,10 +1259,63 @@ function VisaSection({ visa, locale, names }: { visa: NonNullable<SojiJob["visa"
   );
 }
 
-/** The tailored CV, blurred, and the way to Pro (Pedro 13/12 and 14/12). `plain`: no match level, so no "3 gaps" claim. */
-function ProCard({ l, href, plain = false }: { l: AppLocale; href: string; plain?: boolean }) {
-  const k = PRO_CARD_COPY[l];
-  const p = plain ? PRO_CARD_PLAIN[l] : k;
+/**
+ * Part 2 (prep_letters, Pedro 16/12) · "O que esta vaga pede e o teu CV não mostra": rules only, every plan. The button opens
+ * CV Studio on the CV the list was read against (or the CV list when there is none yet).
+ */
+function CvChecklist({ l, locale, checklist, slug }: { l: AppLocale; locale: string; checklist: { items: ChecklistItem[]; versionId: string | null }; slug: string }) {
+  const k = PREP_LETTERS_COPY[l].checklist;
+  const titleId = React.useId();
+  const langNames = React.useMemo(() => new Intl.DisplayNames([intlLocale(locale)], { type: "language" }), [locale]);
+  const label = (it: ChecklistItem) => {
+    if (it.k === "skill") return k.skill.replace("{skill}", it.label);
+    if (it.k === "language") {
+      const n = langNames.of(it.code) ?? it.code;
+      return k.language.replace("{language}", n.charAt(0).toLocaleUpperCase(intlLocale(locale)) + n.slice(1));
+    }
+    return (it.cvYears === null ? k.yearsUnknown : k.years).replace("{years}", String(it.years)).replace("{cv}", String(it.cvYears ?? 0));
+  };
+  const studio = checklist.versionId ? `${appPath(l, "/profile")}?cv=${encodeURIComponent(checklist.versionId)}&job=${encodeURIComponent(slug)}#cvs` : `${appPath(l, "/profile")}?job=${encodeURIComponent(slug)}#cvs`;
+  return (
+    <section className="flex flex-col gap-2" aria-labelledby={titleId} data-testid="panel-cv-checklist">
+      <p id={titleId} className="v2-label">
+        {k.title}
+      </p>
+      {checklist.items.length === 0 ? (
+        <p className="v2-meta">{k.none}</p>
+      ) : (
+        <>
+          <p className="v2-meta">{k.body}</p>
+          <ul className="flex flex-col gap-1.5">
+            {checklist.items.map((it) => (
+              <li key={`${it.k}:${it.k === "skill" ? it.label : it.k === "language" ? it.code : it.years}`} className="v2-body flex gap-2">
+                <CircleDashed className="mt-0.5 size-4 shrink-0 text-v2-fg-3" aria-hidden />
+                <span>{label(it)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="secondary" asChild>
+              <Link href={studio}>{k.add}</Link>
+            </Button>
+            {checklist.versionId && (
+              <Button size="sm" variant="link" asChild>
+                <Link href={`${appPath(l, "/profile")}#cvs`}>{k.other}</Link>
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The tailored CV, blurred, and the way to Pro (Pedro 13/12 and 14/12). `plain`: no match level, so no "3 gaps" claim.
+ * Part 2 (`letters`): the cover letter and message for this job, blurred (no tailored CV any more). */
+function ProCard({ l, href, plain = false, letters = false }: { l: AppLocale; href: string; plain?: boolean; letters?: boolean }) {
+  const lc = PREP_LETTERS_COPY[l].card;
+  const k = letters ? { title: lc.title, body: lc.body, cta: lc.cta, docLabel: lc.docLabel } : PRO_CARD_COPY[l];
+  const p = letters ? (plain ? { title: lc.plainTitle, body: lc.plainBody } : k) : plain ? PRO_CARD_PLAIN[l] : k;
   return (
     <div className="v2-procard" data-testid="panel-procard">
       <div className="v2-grain" aria-hidden />

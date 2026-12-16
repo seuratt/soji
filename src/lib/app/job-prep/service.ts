@@ -26,6 +26,8 @@ import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
 import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, consentProviders, requestProviders, keepsCv, prepCredits, prepKind, validateJobPrep, schemaProblemReasons, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, IN_APP_WORST_CALL_MS, jobPrepConfigured } from "./ai";
 import { extendLease, issueClaimToken, paidUsageInClaim } from "@/lib/app/ai/worker-ops";
+import { cvChecklist, cvDocText } from "@/lib/app/job-cv-checklist";
+import { workMonths } from "@/lib/app/cv-deduce";
 import { LETTER_MAX_CHARS, MESSAGE_MAX_CHARS, cleanGapAnswers, confirmedFacts, gapFactProblem, gapKindOf, gapPii, type GapAnswer, type GapFact, type GapKind } from "./core";
 export { cleanGapAnswers, confirmedFacts, type GapAnswer } from "./core";
 import { alertInjection, injectionSnippet, snippetHash } from "@/lib/app/ai/monitor";
@@ -96,7 +98,7 @@ export async function extraPrepCredits(accountId: string, db: Pick<Prisma.Transa
 type JobSource = { title: string; company: string; text: string; tech: boolean; externalUrl: string | null; elig: ReturnType<typeof canApply> | null };
 
 /** The role as the worker reads it, plus the eligibility the list shows (the server re-checks it). */
-async function jobSource(jobRef: string, locale: string, early: boolean, profile: { country: string | null; workAuth: unknown; languages: unknown } | null): Promise<JobSource | null> {
+export async function jobSource(jobRef: string, locale: string, early: boolean, profile: { country: string | null; workAuth: unknown; languages: unknown } | null): Promise<JobSource | null> {
   // APP-549 · Worldwide hybrid / on-site role: the office place is not an eligibility list, so no ad-based verdict here
   // (the list's eligibility comes from the wizard answers).
   const world = parseWorldRowSlug(jobRef);
@@ -157,10 +159,19 @@ export async function requestJobPrep(
     regenerateFrom?: string | null;
     /** "Partir de: O meu perfil" picked by hand: a new base CV from the profile, even when the person has versions. */
     fromProfile?: boolean;
+    /**
+     * Part 2 (prep_letters, Pedro 16/12): the cover letter AND the message for 1 credit. Stored as a MESSAGE row (it pays)
+     * plus a LETTER row linked to it (`pairOf`, costs nothing). Only with kind MESSAGE.
+     */
+    pair?: boolean;
+    /** Part 2: the AI-tailored CV per job is off (switch on) — a FULL request is refused, a regeneration of one too. */
+    noTailoredCv?: boolean;
   },
   now: Date,
-): Promise<{ ok: true; id: string; existing: boolean } | { ok: false; error: JobPrepError }> {
+): Promise<{ ok: true; id: string; existing: boolean; letterId?: string } | { ok: false; error: JobPrepError }> {
   let kind = prepKind(input.kind);
+  if (input.noTailoredCv && kind === "FULL") return { ok: false, error: "invalid" };
+  if (input.pair && kind !== "MESSAGE") return { ok: false, error: "invalid" };
   const settings = await getAppSettings();
   if (!settings.jobPrepEnabled) return { ok: false, error: "disabled" };
   // APP-559: the monthly AI cap is reached (and, R2-m3, this account's consent cannot go to a running Codex worker) → refuse
@@ -175,7 +186,10 @@ export async function requestJobPrep(
   const confirmed = from ? confirmedFacts(cleanGapAnswers(from.gapAnswers, gapsOf(from.report)), gapsOf(from.report)) : [];
   if (from && !confirmed.length) return { ok: false, error: "invalid" };
   if (from) input = { ...input, versionId: from.versionId, kind: prepKind(from.kind), note: input.note ?? from.note, language: input.language ?? from.language, messageLanguage: input.messageLanguage ?? from.messageLocale };
+  // Part 2: "Gerar de novo com isto" on an old CV + message keeps the person's CV and writes only the message again.
+  if (from && input.noTailoredCv && prepKind(input.kind) === "FULL") input = { ...input, kind: "MESSAGE" };
   kind = prepKind(input.kind);
+  if (input.noTailoredCv && kind === "FULL") return { ok: false, error: "invalid" };
   const note = (input.note ?? "").trim().slice(0, NOTE_MAX_CHARS) || null;
   // APP-558 (A5): no CV yet (no visible version, no uploaded file) → the preparation waits for one ("Carregar CV" / "Criar o meu CV").
   if (!input.versionId && !(await hasVisibleCv(account.id))) return { ok: false, error: "no_cv" };
@@ -191,11 +205,13 @@ export async function requestJobPrep(
   // Source CV: the version the person picked, else the newest reviewable one, else a new base version from the profile.
   // APP-552 · message only: any of the person's versions (also one prepared for another role), never rewritten; it is required.
   // APP-556 · a cover letter is the same: the person's own CV, never rewritten.
-  if (keepsCv(kind) && !input.versionId) return { ok: false, error: "invalid" };
-  const sources = keepsCv(kind) ? {} : { source: { in: REVIEWABLE_SOURCES } };
+  // Part 2 · letter + message may start from "O meu perfil" (a new base CV), like the old full preparation; the CV is never rewritten.
+  const ownCv = keepsCv(kind) && !input.pair;
+  if (ownCv && !input.versionId) return { ok: false, error: "invalid" };
+  const sources = ownCv ? {} : { source: { in: REVIEWABLE_SOURCES } };
   let version = input.versionId
     ? await appDb().cvVersion.findFirst({ where: { id: input.versionId, accountId: account.id, ...sources } })
-    : input.fromProfile && !keepsCv(kind)
+    : input.fromProfile && !ownCv
       ? null
       : await appDb().cvVersion.findFirst({ where: { accountId: account.id, source: { in: REVIEWABLE_SOURCES }, id: { notIn: [...(await createSourceIds(account.id))] } }, orderBy: { updatedAt: "desc" } });
   if (input.versionId && !version) return { ok: false, error: "invalid" };
@@ -214,7 +230,19 @@ export async function requestJobPrep(
     const sameFamily = kind === "LETTER" ? { kind: "LETTER" } : { OR: [{ kind: null }, { kind: "MESSAGE" }] };
     const existing = await tx.jobPrep.findFirst({ where: { accountId: account.id, jobRef: input.jobRef, status: { in: JOB_PREP_COUNTED }, ...sameFamily }, orderBy: { createdAt: "desc" } });
     // A3: "Gerar de novo com isto" is a new run on purpose (it spends 1, said before); a second click while one runs reuses it.
-    if (existing && (!from || existing.id !== from.id)) return { ok: true as const, id: existing.id, existing: true };
+    if (existing && (!from || existing.id !== from.id)) {
+      // Part 2 · "carta e mensagem" when the message already exists: only the letter is new, and it costs 1 like a letter alone.
+      if (input.pair && !(await tx.jobPrep.findFirst({ where: { accountId: account.id, jobRef: input.jobRef, kind: "LETTER", status: { in: JOB_PREP_COUNTED } }, select: { id: true } }))) {
+        const c = chargeCredits(await aiCreditState(account.id, ent, now, tx), prepCredits("LETTER"));
+        if (!c.ok) return { ok: false as const, error: "quota" as const };
+        const letter = await tx.jobPrep.create({
+          data: { accountId: account.id, jobRef: input.jobRef, jobTitle: existing.jobTitle, company: existing.company, versionId: existing.versionId, note, status: "QUEUED", kind: "LETTER", weekOf, applicationId: existing.applicationId, language: existing.language, messageLocale: messageLocaleOf(input.messageLanguage) ?? existing.messageLocale },
+        });
+        if (c.fromExtra > 0) await tx.proCredit.create({ data: { accountId: account.id, kind: SPEND_KIND, qty: -c.fromExtra, ref: letter.id } });
+        return { ok: true as const, id: existing.id, existing: true, letterId: letter.id };
+      }
+      return { ok: true as const, id: existing.id, existing: true };
+    }
     // Funnel audit 2026-12-11: the questions of a preparation only exist after its analysis, so the FIRST run with their answers
     // is free (not counted, no credit). A run from an earlier regeneration, or any run without answers, is paid as before.
     const freeRegen = !!from && from.confirmed == null && !from.freeRegen;
@@ -242,8 +270,25 @@ export async function requestJobPrep(
     // Past the plan credits, the rest comes from extras (packs/rewards): logged as AI_CREDIT -n with the preparation id, given
     // back while the preparation is FAILED (see src/lib/app/ai/credits.ts).
     if (charge.fromExtra > 0) await tx.proCredit.create({ data: { accountId: account.id, kind: SPEND_KIND, qty: -charge.fromExtra, ref: row.id } });
-    return { ok: true as const, id: row.id, existing: false };
+    const letterId = input.pair ? await pairLetter(tx, row) : undefined;
+    return { ok: true as const, id: row.id, existing: false, letterId };
   });
+}
+
+/**
+ * Part 2 · the letter half of a "letter + message" request. With `pairOf` it costs nothing (the message paid the 1 credit).
+ * A letter already asked for this role (and not failed) is kept as it is.
+ */
+async function pairLetter(tx: Prisma.TransactionClient, msg: { id: string; accountId: string; jobRef: string; jobTitle: string; company: string; versionId: string; note: string | null; weekOf: Date; applicationId: string | null; language: string | null; messageLocale: string | null }): Promise<string> {
+  const has = await tx.jobPrep.findFirst({ where: { accountId: msg.accountId, jobRef: msg.jobRef, kind: "LETTER", status: { in: JOB_PREP_COUNTED } }, orderBy: { createdAt: "desc" }, select: { id: true } });
+  if (has) return has.id;
+  const row = await tx.jobPrep.create({
+    data: {
+      accountId: msg.accountId, jobRef: msg.jobRef, jobTitle: msg.jobTitle, company: msg.company, versionId: msg.versionId, note: msg.note, status: "QUEUED", kind: "LETTER",
+      weekOf: msg.weekOf, applicationId: msg.applicationId, language: msg.language, messageLocale: msg.messageLocale, pairOf: msg.id,
+    },
+  });
+  return row.id;
 }
 
 /** Rules the executor follows (moved to core.ts in APP-560 so the eval harness can read them without the database). */
@@ -698,4 +743,28 @@ export async function confirmPrepFlag(accountId: string, prepId: string, id: str
   if (!next) return false;
   await appDb().jobPrep.update({ where: { id: row.id }, data: { confirmedFlags: next as unknown as Prisma.InputJsonValue } });
   return true;
+}
+
+/**
+ * Part 2 (prep_letters) · "O que esta vaga pede e o teu CV não mostra": rules only (src/lib/app/job-cv-checklist.ts), read
+ * against the newest CV the person can apply with (else the profile), with the profile's languages and roles.
+ */
+export async function jobCvChecklist(accountId: string, jobRef: string, locale: string, now: Date) {
+  const db = appDb();
+  const [profile, roles, version] = await Promise.all([
+    db.proProfile.findUnique({ where: { accountId }, select: { country: true, workAuth: true, languages: true, headline: true, summary: true } }),
+    db.proExperience.findMany({ where: { accountId }, select: { title: true, company: true, startDate: true, endDate: true, current: true, bullets: true } }),
+    createSourceIds(accountId).then((hidden) => db.cvVersion.findFirst({ where: { accountId, source: { in: REVIEWABLE_SOURCES }, id: { notIn: [...hidden] } }, orderBy: { updatedAt: "desc" }, select: { id: true, doc: true } })),
+  ]);
+  const job = await jobSource(jobRef, appLocale(locale), true, profile);
+  if (!job) return null;
+  const skills = await db.proSkill.findMany({ where: { accountId }, select: { name: true } }).catch(() => [] as { name: string }[]);
+  const parsed = version ? cvDocSchema.safeParse(version.doc) : null;
+  const doc = parsed?.success ? parsed.data : null;
+  const profileText = [profile?.headline, profile?.summary, ...skills.map((x) => x.name), ...roles.flatMap((r) => [r.title, r.company, ...(Array.isArray(r.bullets) ? (r.bullets as unknown[]).map(String) : [])])].filter(Boolean).join("\n");
+  const langs = Array.isArray(profile?.languages) ? (profile!.languages as { code?: unknown }[]).map((l) => (typeof l?.code === "string" ? l.code : "")).filter(Boolean) : [];
+  const months = workMonths(roles.map((r) => ({ title: r.title, company: r.company ?? "", startDate: r.startDate ?? "", endDate: r.endDate ?? "", current: r.current, bullets: [] })), now);
+  const [title, ...rest] = job.text.split("\n\n");
+  const items = cvChecklist({ title: job.title || title, text: rest.join("\n\n"), languages: [] }, { text: [doc ? cvDocText(doc) : "", profileText].join("\n"), languages: langs, months });
+  return { items, versionId: version?.id ?? null };
 }

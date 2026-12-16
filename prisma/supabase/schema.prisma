@@ -1505,6 +1505,8 @@ model JobPrep {
   confirmed       Json?
   /// Funnel audit 2026-12-11 · the first run after the person answered the gaps is free (the questions only exist after the analysis): not counted in the quota
   freeRegen       Boolean   @default(false)
+  /// Part 2 (prep_letters, 16/12) · the letter of a "letter + message" request: the id of the MESSAGE row that paid the 1 credit; costs nothing itself
+  pairOf          String?   @db.VarChar(40)
   /// APP-557 · soft flags (names to confirm) the person confirmed: [flag id]
   confirmedFlags  Json?
   model           String?   @db.VarChar(40)

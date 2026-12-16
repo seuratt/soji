@@ -1,5 +1,9 @@
 "use server";
 
+import { jobCvChecklist } from "@/lib/app/job-prep/service";
+import { prepLettersFor } from "@/lib/app/prep-letters-server";
+import type { ChecklistItem } from "@/lib/app/job-cv-checklist";
+
 import { ondaBFor } from "@/lib/pro/onda-b-server";
 import { openJobDetail } from "@/lib/app/job-details-week";
 import { appliedWeek } from "@/lib/app/applied-week";
@@ -45,6 +49,10 @@ export type JobPanelData = {
   apply?: ApplyData;
   /** APP-553: the visa state of a Worldwide role opened by link (rows in the list carry their own). */
   visa?: SojiJob["visa"];
+  /** Part 2 (prep_letters on): the Pro card offers the letter and message, no tailored CV. */
+  letters?: boolean;
+  /** Part 2: "O que esta vaga pede e o teu CV não mostra" (rules only, every plan); absent when off. */
+  checklist?: { items: ChecklistItem[]; versionId: string | null };
   /**
    * Onda B (free plan): the week's job details. `limited` = this job was not opened because the week's limit is reached;
    * the panel then shows only the apply link (applying stays free) and the limit. `week` = the counter after this open.
@@ -85,8 +93,10 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
     detail ? recordJobView(account, slug).catch(() => undefined) : Promise.resolve(undefined),
   ]);
   const visa = detail && parseJobRef(slug)?.source === "world" ? await worldVisaForAccount(account.id, slug).catch(() => null) : undefined;
+  const letters = detail ? await prepLettersFor(account) : false;
+  const checklist = letters ? ((await jobCvChecklist(account.id, slug, locale, new Date()).catch(() => null)) ?? undefined) : undefined;
   const h = detail && profile ? hintTexts(detail, profile, appLocale(locale)) : { texts: [] as string[], level: undefined };
-  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level, apply, visa, ...(week ? { week } : {}), ...(applied ? { applied } : {}) };
+  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level, apply, visa, ...(letters ? { letters, checklist } : {}), ...(week ? { week } : {}), ...(applied ? { applied } : {}) };
 }
 
 /**

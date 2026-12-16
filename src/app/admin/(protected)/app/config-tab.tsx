@@ -169,6 +169,32 @@ export async function ConfigTab({ params }: { params: Record<string, string | st
               <Input id="ondaCPreview" name="ondaCPreview" defaultValue={settings.ondaCPreview.join(", ")} placeholder="you@example.com" />
             </Field>
             <Field>
+              <Label htmlFor="cvFirst">CV-first wizard (cv_first)</Label>
+              <select id="cvFirst" name="cvFirst" defaultValue={settings.cvFirst} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
+                <option value="off">Off: as before</option>
+                <option value="preview">Preview: /start works by link, site links unchanged</option>
+                <option value="on">On: every &quot;Start&quot; link opens it</option>
+              </select>
+              <span className="text-sm text-muted-foreground">Public wizard: CV first, 3 quick questions, real jobs, 1 AI message offered (needs Turnstile keys), account at the end by e-mail code. New accounts only.</span>
+              <Label htmlFor="cvFirstPreview" className="mt-2">CV-first preview e-mails (comma separated)</Label>
+              <Input id="cvFirstPreview" name="cvFirstPreview" defaultValue={settings.cvFirstPreview.join(", ")} placeholder="you@example.com" />
+              <Label htmlFor="cvFirstIpHour" className="mt-2">Offered AI messages per IP per hour</Label>
+              <Input id="cvFirstIpHour" name="cvFirstIpHour" type="number" min={1} max={100} defaultValue={settings.cvFirstIpHour} className="max-w-32" />
+              <Label htmlFor="cvFirstDailyCap" className="mt-2">Offered AI messages per day (all; above it, only after the account)</Label>
+              <Input id="cvFirstDailyCap" name="cvFirstDailyCap" type="number" min={0} max={100000} defaultValue={settings.cvFirstDailyCap} className="max-w-32" />
+            </Field>
+            <Field>
+              <Label htmlFor="prepLetters">Letter + message per job (prep_letters)</Label>
+              <select id="prepLetters" name="prepLetters" defaultValue={settings.prepLetters} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
+                <option value="off">Off: tailored CV per job, as before</option>
+                <option value="preview">Preview: only the e-mails below</option>
+                <option value="on">On: everyone (also /pro and FAQ texts)</option>
+              </select>
+              <span className="text-sm text-muted-foreground">On: no new AI-tailored CV per job (old ones stay readable). The AI writes the cover letter and the message, 1 credit for both; rules checklist &quot;what this job asks and your CV does not show&quot; with a CV Studio button. /pro says &quot;improved CV + letter and message per job&quot; (Hindi needs a human review first).</span>
+              <Label htmlFor="prepLettersPreview" className="mt-2">Letter + message preview e-mails (comma separated)</Label>
+              <Input id="prepLettersPreview" name="prepLettersPreview" defaultValue={settings.prepLettersPreview.join(", ")} placeholder="you@example.com" />
+            </Field>
+            <Field>
               <input type="hidden" name="ondaBForm" value="1" />
               <Label htmlFor="ondaB">Onda B: new prices, no free week for new accounts, weekly job limit, sale moments (onda_b)</Label>
               <select id="ondaB" name="ondaB" defaultValue={settings.ondaB} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">

@@ -1,5 +1,7 @@
 import "server-only";
 import { proV3Copy } from "@/components/pro/v3/build";
+import { lettersV3Copy } from "@/components/pro/v3/letters-v3";
+import { prepLettersSite } from "@/lib/app/prep-letters-server";
 import { localizedUrl } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import { getSiteNumbers } from "@/lib/site-numbers";
@@ -24,7 +26,8 @@ export async function proMarkdown(locale: string): Promise<string> {
   const b = await ondaBSite().catch(() => null);
   const onB = !!b?.on;
   const anchor = b?.settings.ondaBAnchor ?? true;
-  const c = (onB ? ondaBV3Copy(proV3Copy(locale), locale, anchor) : proV3Copy(locale)) as unknown as Record<string, unknown>;
+  const base = onB ? ondaBV3Copy(proV3Copy(locale), locale, anchor) : proV3Copy(locale);
+  const c = ((await prepLettersSite().catch(() => false)) ? lettersV3Copy(base, locale) : base) as unknown as Record<string, unknown>;
   const s = (k: string) => plain(String(c[k] ?? ""));
   const list = (k: string) => (c[k] as string[]).map((x) => `- ${plain(x)}`);
   const intl = INTL[locale] ?? "en-GB";

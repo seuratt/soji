@@ -19,8 +19,8 @@ export const APP_ADMISSIONS_KEY = "app_admissions_open";
  */
 export const APP_PUBLIC_LAUNCH_KEY = "app_public_launch";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview" | "onda_b" | "onda_b_preview" | "onda_b_since" | "onda_b_anchor" | "onda_b_moments" | "free_job_details_week" | "onda_c" | "onda_c_preview" | "app_v3" | "app_v3_preview" | "cv_studio_public";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview", "onda_b", "onda_b_preview", "onda_b_since", "onda_b_anchor", "onda_b_moments", "free_job_details_week", "onda_c", "onda_c_preview", "app_v3", "app_v3_preview", "cv_studio_public"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview" | "onda_b" | "onda_b_preview" | "onda_b_since" | "onda_b_anchor" | "onda_b_moments" | "free_job_details_week" | "onda_c" | "onda_c_preview" | "app_v3" | "app_v3_preview" | "cv_studio_public" | "cv_first" | "cv_first_preview" | "cv_first_ip_hour" | "cv_first_daily_cap" | "prep_letters" | "prep_letters_preview";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview", "onda_b", "onda_b_preview", "onda_b_since", "onda_b_anchor", "onda_b_moments", "free_job_details_week", "onda_c", "onda_c_preview", "app_v3", "app_v3_preview", "cv_studio_public", "cv_first", "cv_first_preview", "cv_first_ip_hour", "cv_first_daily_cap", "prep_letters", "prep_letters_preview"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -93,6 +93,15 @@ export type AppSettings = {
    */
   ondaC: UiV2Mode;
   ondaCPreview: string[];
+  /** Wizard "CV primeiro" (SPEC_WIZARD_CV_PRIMEIRO_2026-12-16): off · preview (the public page works by its URL, the site's "Começar" links stay as they were) · on (every start link goes there). */
+  cvFirst: UiV2Mode;
+  cvFirstPreview: string[];
+  /** Guest AI offer limits (Pedro 16/12: 5 an hour per IP, 300 a day in all). */
+  cvFirstIpHour: number;
+  cvFirstDailyCap: number;
+  /** Part 2 of the same spec: no new AI-tailored CV per job; letter + message 1 credit (off · preview · on). */
+  prepLetters: UiV2Mode;
+  prepLettersPreview: string[];
   /**
    * Onda B (sales plan 2026-12-13): new prices (7-day pass 6,90 €, 19 €/month, 45 €/3 months, 190 €/year), no free week for
    * accounts created after `ondaBSince`, 1 free AI preparation, the weekly limit of job details opened in the App and the sale
@@ -233,6 +242,12 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     ondaAPreview: parseUiV2Preview(get("onda_a_preview")),
     ondaC: parseUiV2Mode(get("onda_c")),
     ondaCPreview: parseUiV2Preview(get("onda_c_preview")),
+    cvFirst: parseUiV2Mode(get("cv_first")),
+    cvFirstPreview: parseUiV2Preview(get("cv_first_preview")),
+    cvFirstIpHour: parseCount(get("cv_first_ip_hour"), 5, 1, 100),
+    cvFirstDailyCap: parseCount(get("cv_first_daily_cap"), 300, 0, 100000),
+    prepLetters: parseUiV2Mode(get("prep_letters")),
+    prepLettersPreview: parseUiV2Preview(get("prep_letters_preview")),
     ondaB: parseUiV2Mode(get("onda_b")),
     ondaBPreview: parseUiV2Preview(get("onda_b_preview")),
     ondaBSince: parseSince(get("onda_b_since")),
@@ -377,4 +392,10 @@ export async function supportIntakeGate(tx: Prisma.TransactionClient) {
 export async function appAdmissionsGate(tx: Prisma.TransactionClient) {
   const { usingAppPostgres } = await import("./db");
   return usingAppPostgres() ? isAppAdmissionsOpen() : lockAppAdmissions(tx);
+}
+
+/** A whole number from a setting, kept between min and max; missing or invalid → the default. */
+export function parseCount(raw: string | null | undefined, fallback: number, min: number, max: number): number {
+  const n = raw == null || raw.trim() === "" ? NaN : Number(raw.trim());
+  return Number.isInteger(n) ? Math.min(max, Math.max(min, n)) : fallback;
 }

@@ -16,6 +16,7 @@ import { fillTemplate, type ProofCell } from "./fill";
 import { ONDA_B_PRICE } from "@/lib/pro/onda-b";
 import { ondaBBills, ondaBV3Copy, ondaBV3Html } from "./onda-b-v3";
 import { PRO_V3_TEMPLATE } from "./template";
+import { lettersV3Copy } from "./letters-v3";
 import { pickerModel } from "@/components/pricing/plan-model";
 import { pickerCopy } from "@/components/pricing/picker-copy";
 import { proPickerHtml, withHeroGrain, withPlanPicker } from "@/components/pricing/pro-picker-html";
@@ -30,9 +31,11 @@ const INTL: Record<string, string> = { en: "en-GB", pt: "pt-PT", es: "es-ES", fr
  * Onda B (2026-12-13): `ondaB` set → one price for every country (no regional), the old price struck through, a 3-months tab,
  * the 7-day pass card, no free week in the copy (hero, terms, FAQ, free plan list).
  */
-export async function buildProV3(locale: string, ipCountry: string | null, regional: boolean, ondaB: { anchor: boolean } | null = null) {
+export async function buildProV3(locale: string, ipCountry: string | null, regional: boolean, ondaB: { anchor: boolean } | null = null, letters = false) {
   const intl = INTL[locale] ?? "en-GB";
-  const copy = ondaB ? ondaBV3Copy(proV3Copy(locale), locale, ondaB.anchor) : proV3Copy(locale);
+  const base = ondaB ? ondaBV3Copy(proV3Copy(locale), locale, ondaB.anchor) : proV3Copy(locale);
+  // Part 2 (prep_letters on, Pedro 16/12): "CV melhorado + carta e mensagem por vaga" instead of a CV tailored to each role.
+  const copy = letters ? lettersV3Copy(base, locale) : base;
   const origin = defaultOrigin(ipCountry, locale);
   const [roles, map, numbers, site] = await Promise.all([
     proRoles(locale).catch(() => ({})),

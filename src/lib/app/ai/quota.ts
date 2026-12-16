@@ -52,7 +52,7 @@ async function passLeftover(accountId: string, pass: { startsAt: Date; endsAt: D
   if (until.getTime() <= pass.startsAt.getTime()) return PLAN_CREDITS.pass;
   const createdAt = { gte: pass.startsAt, lt: until };
   const [preps, cvs] = await Promise.all([
-    db.jobPrep.findMany({ where: { accountId, status: { in: JOB_PREP_COUNTED }, freeRegen: false, createdAt }, select: { kind: true } }),
+    db.jobPrep.findMany({ where: { accountId, status: { in: JOB_PREP_COUNTED }, freeRegen: false, pairOf: null, createdAt }, select: { kind: true } }),
     db.aiCvRequest.findMany({ where: { accountId, status: { in: CV_AI_COUNTED }, createdAt }, select: { kind: true } }),
   ]);
   return Math.max(0, PLAN_CREDITS.pass - [...preps, ...cvs].reduce((s, r) => s + creditCost(r.kind), 0));
@@ -78,7 +78,7 @@ export async function aiCreditState(accountId: string, ent: CreditEnt, now: Date
   const rewardOn = opts.rewardOn ?? (await getAppSettings()).gamificationChestReward;
 
   const [preps, cvs, rows] = await Promise.all([
-    db.jobPrep.findMany({ where: { accountId, status: { in: JOB_PREP_COUNTED }, freeRegen: false, ...created }, select: { kind: true } }),
+    db.jobPrep.findMany({ where: { accountId, status: { in: JOB_PREP_COUNTED }, freeRegen: false, pairOf: null, ...created }, select: { kind: true } }),
     db.aiCvRequest.findMany({ where: { accountId, status: { in: CV_AI_COUNTED }, ...created }, select: { kind: true } }),
     db.proCredit.findMany({ where: { accountId, kind: { in: CREDIT_KINDS } }, select: { kind: true, qty: true, ref: true } }),
   ]);
@@ -140,8 +140,8 @@ export async function aiPoolCounts(accountId: string, weekOf: Date, db: PoolDb =
   const packPaid = await packPaidIds(accountId, db);
   const notPack = packPaid.length ? { id: { notIn: packPaid } } : {};
   const [pw, pt, cw, ct] = await Promise.all([
-    db.jobPrep.count({ where: { accountId, weekOf, status: { in: JOB_PREP_COUNTED }, freeRegen: false } }),
-    db.jobPrep.count({ where: { accountId, status: { in: JOB_PREP_COUNTED }, freeRegen: false } }),
+    db.jobPrep.count({ where: { accountId, weekOf, status: { in: JOB_PREP_COUNTED }, freeRegen: false, pairOf: null } }),
+    db.jobPrep.count({ where: { accountId, status: { in: JOB_PREP_COUNTED }, freeRegen: false, pairOf: null } }),
     db.aiCvRequest.count({ where: { accountId, weekOf, status: { in: CV_AI_COUNTED }, ...notPack } }),
     db.aiCvRequest.count({ where: { accountId, status: { in: CV_AI_COUNTED }, ...notPack } }),
   ]);

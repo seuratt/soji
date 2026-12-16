@@ -7,7 +7,7 @@ import { founderRestoreReasons, afterAuditedWrite, recordAppAdminAudit } from "@
 import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
 import { revalidatePublicSite } from "@/lib/revalidate";
-import { setAppSetting, parseEuros, parseAiExecutor, parseSoftFlagsMode, parseUiV2Mode, parseUiV2Preview, parseSince, parseDetailsWeek, ONDA_B_MOMENTS, APP_ADMISSIONS_KEY, APP_PUBLIC_LAUNCH_KEY, SUPPORT_PILOT_INTAKE_KEY, expirePublicLaunchCache, launchSwitchAuditField, type AppSettingKey } from "@/lib/app/settings";
+import { setAppSetting, parseEuros, parseAiExecutor, parseSoftFlagsMode, parseUiV2Mode, parseUiV2Preview, parseSince, parseDetailsWeek, parseCount, ONDA_B_MOMENTS, APP_ADMISSIONS_KEY, APP_PUBLIC_LAUNCH_KEY, SUPPORT_PILOT_INTAKE_KEY, expirePublicLaunchCache, launchSwitchAuditField, type AppSettingKey } from "@/lib/app/settings";
 
 export async function saveAppSettings(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");
@@ -69,6 +69,12 @@ export async function saveAppSettings(fd: FormData) {
     if (fd.has("appV3Preview")) await setAppSetting("app_v3_preview", parseUiV2Preview(String(fd.get("appV3Preview"))).join(","), tx);
     if (fd.has("ondaC")) await setAppSetting("onda_c", parseUiV2Mode(String(fd.get("ondaC"))), tx);
     if (fd.has("ondaCPreview")) await setAppSetting("onda_c_preview", parseUiV2Preview(String(fd.get("ondaCPreview"))).join(","), tx);
+    if (fd.has("cvFirst")) await setAppSetting("cv_first", parseUiV2Mode(String(fd.get("cvFirst"))), tx);
+    if (fd.has("cvFirstPreview")) await setAppSetting("cv_first_preview", parseUiV2Preview(String(fd.get("cvFirstPreview"))).join(","), tx);
+    if (fd.has("cvFirstIpHour")) await setAppSetting("cv_first_ip_hour", String(parseCount(String(fd.get("cvFirstIpHour")), 5, 1, 100)), tx);
+    if (fd.has("cvFirstDailyCap")) await setAppSetting("cv_first_daily_cap", String(parseCount(String(fd.get("cvFirstDailyCap")), 300, 0, 100000)), tx);
+    if (fd.has("prepLetters")) await setAppSetting("prep_letters", parseUiV2Mode(String(fd.get("prepLetters"))), tx);
+    if (fd.has("prepLettersPreview")) await setAppSetting("prep_letters_preview", parseUiV2Preview(String(fd.get("prepLettersPreview"))).join(","), tx);
     // Onda B (2026-12-13): new prices, no free week for new accounts, weekly job-detail limit, sale moments (off by default).
     if (fd.has("ondaB")) {
       const mode = parseUiV2Mode(String(fd.get("ondaB")));

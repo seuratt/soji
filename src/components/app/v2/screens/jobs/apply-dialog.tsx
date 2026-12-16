@@ -22,6 +22,7 @@ import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import type { JobDetail } from "@/lib/app/job-detail";
 import type { JobPrepState } from "./use-job-prep";
 import { useShownConsent } from "@/components/app/v2/hooks/use-shown-consent";
+import { PREP_LETTERS_COPY } from "@/lib/app/copy-prep-letters";
 import { AI_UI_COPY, costLine } from "@/lib/app/copy-ai-ui";
 import { redactedLine } from "@/lib/app/copy-jobprep";
 import { appLocale } from "@/lib/app/copy";
@@ -297,7 +298,10 @@ function ChooseStep(
                 : undefined;
   // APP-559 (A8): the free week shows "1 preparação incluída no teste" while it is unused; otherwise the shared pool.
   const pool = p.prep?.usage.trial ? (p.prep.usage.left > 0 ? ui.trial.included : "") : p.quotaText;
-  const aiDesc = [t.choose.aiDesc, ai === "trial" && !ready ? t.choose.trialNote : "", aiUsable(ai) && !ready && !noCv ? pool : ""].filter(Boolean).join(" ");
+  // Part 2 (prep_letters, Pedro 16/12): no AI-tailored CV per job; the AI option writes the cover letter and the message (1 credit).
+  const letters = !!p.prep?.letters;
+  const lc = PREP_LETTERS_COPY[appLocale(p.locale)].ai;
+  const aiDesc = [letters ? `${lc.desc} ${lc.cost}` : t.choose.aiDesc, ai === "trial" && !ready ? t.choose.trialNote : "", aiUsable(ai) && !ready && !noCv ? pool : ""].filter(Boolean).join(" ");
   const options = [
     ...(ai === "off" && !ready
       ? []
@@ -306,7 +310,7 @@ function ChooseStep(
             value: "ai",
             label: (
               <span className="inline-flex items-center gap-1.5">
-                <Sparkles className="size-4 shrink-0 text-v2-brand" aria-hidden /> {t.choose.ai}
+                <Sparkles className="size-4 shrink-0 text-v2-brand" aria-hidden /> {letters ? lc.option : t.choose.ai}
               </span>
             ),
             description: <span className="num">{ready ? (prepRow?.kind === "MESSAGE" ? t.reviewCaptionMessage : t.reviewCaption) : aiDesc}</span>,
@@ -323,10 +327,10 @@ function ChooseStep(
   const needsConsent = !ready && (choice === "ai" || (p.withMessage && !msgBlocked));
   const consentOk = consented || consent;
 
-  const request = (kind: "FULL" | "MESSAGE") =>
+  const request = (kind: "FULL" | "MESSAGE" | "PAIR") =>
     start(async () => {
       const versionId = kind === "MESSAGE" ? (picked?.id ?? null) : fromProfile ? null : version || null;
-      const r = await prepareForJob({ jobRef: p.job.slug, versionId, note, consentVersion: shownConsent.version, kind, language, fromProfile: kind === "FULL" && fromProfile }).catch(() => null);
+      const r = await prepareForJob({ jobRef: p.job.slug, versionId, note, consentVersion: shownConsent.version, kind, language, fromProfile: kind !== "MESSAGE" && fromProfile }).catch(() => null);
       // v3 dock and rings: look at the AI queue now, not at the next poll.
       if (r && "ok" in r && r.ok) window.dispatchEvent(new Event("soji:ai-started"));
       if (r?.ok) p.onRequested();
@@ -430,9 +434,9 @@ function ChooseStep(
               loadingLabel={prepCopy.queued}
               disabledReason={!aiUsable(ai) || noCv ? lockedReason : consentOk ? undefined : prepCopy.dialog.consentNeeded}
               reasonPlacement="tooltip"
-              onClick={() => request("FULL")}
+              onClick={() => request(letters ? "PAIR" : "FULL")}
             >
-              <Sparkles aria-hidden /> {prepCopy.dialog.submit}
+              <Sparkles aria-hidden /> {letters ? lc.submit : prepCopy.dialog.submit}
             </Button>
           )
         ) : p.withMessage && !msgBlocked ? (

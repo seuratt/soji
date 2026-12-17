@@ -22,15 +22,25 @@ async function handle(req: Request) {
   if (!cronSecretOk(req.headers.get("x-cron-secret"), process.env.CRON_SECRET)) return new NextResponse(null, { status: 404 });
   if (!worldEnabled()) return NextResponse.json({ ok: false, reason: "WORLD_DATABASE_URL not set" }, { status: 503 });
   const start = Date.now();
+  // 2026-12-17: each source on its own. One failing step (a USAJOBS count over the time limit, every call since 12-01) used
+  // to abort the call before Workable and Workday ran; now it is logged and the next source still runs.
+  const step = async <T,>(name: string, run: () => Promise<T>): Promise<T | "failed"> => {
+    try {
+      return await run();
+    } catch (e) {
+      console.error(`[world-jobs] ${name} failed`, e instanceof Error ? e.message.slice(0, 200) : "error");
+      return "failed";
+    }
+  };
   try {
-    const mirror = await mirrorRemote();
+    const mirror = await step("mirror", () => mirrorRemote());
     // Visa, pay and office days for rows stored before those signals (or by an older extractor): up to 15 s per call until done.
-    const signals = await backfillWorldSignalsFor(15_000);
+    const signals = await step("signals", () => backfillWorldSignalsFor(15_000));
     // USAJOBS (U.S. federal roles, usajobs.ts): up to 20 s per call while a pass runs, a no-op between passes.
-    const usajobs = await usajobsSlice(20_000);
+    const usajobs = await step("usajobs", () => usajobsSlice(20_000));
     // Jobs by Workable (workable.ts): at most PAGES_PER_SLICE pages per call (a fixed, slow pace), paused after a 429.
-    const workable = await workableSlice(30_000);
-    const workday = await worldWorkdaySlice(Math.max(20_000, 80_000 - (Date.now() - start)));
+    const workable = await step("workable", () => workableSlice(30_000));
+    const workday = await step("workday", () => worldWorkdaySlice(Math.max(20_000, 80_000 - (Date.now() - start))));
     // Pay-against-the-market medians rebuilt here, off the role pages' request path (QA final F-15).
     // On the VPS store (millions of rows) the VPS snapshot script does both (scripts/world-snapshots.ts): here they held the
     // shared pool for minutes and other pages timed out (2026-12-01, /llms.txt).

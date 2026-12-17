@@ -1,3 +1,4 @@
+import { sourceIdRange } from "@/lib/world/db";
 import { createHash } from "node:crypto";
 import { Prisma } from "@/generated/prisma-world";
 import { wdb } from "./db";
@@ -253,8 +254,8 @@ export async function workableSlice(budgetMs: number, deps: WkDeps = defaultWkDe
   if (lane === pass) {
     // Every page read: roles the pass did not see have left Workable. Unless the list suddenly holds far fewer rows than roles
     // are open here (an outage answering with a near-empty list must not close everything).
-    const open = await db.worldJob.count({ where: { source: SOURCE, closedAt: null } });
-    if (total >= open * 0.5) res.closed = (await db.worldJob.updateMany({ where: { source: SOURCE, closedAt: null, lastSeenAt: { lt: started } }, data: { closedAt: now, missCount: 1 } })).count;
+    const open = await db.worldJob.count({ where: { ...sourceIdRange(SOURCE), closedAt: null } });
+    if (total >= open * 0.5) res.closed = (await db.worldJob.updateMany({ where: { ...sourceIdRange(SOURCE), closedAt: null, lastSeenAt: { lt: started } }, data: { closedAt: now, missCount: 1 } })).count;
   }
   await db.worldCrawlState.update({ where: { source: lane.source }, data: { token: null, passes: { increment: 1 }, lastPassAt: now } });
   res.laneDone = true;

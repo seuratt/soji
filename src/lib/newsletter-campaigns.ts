@@ -220,7 +220,19 @@ async function syncRecentCampaignStats(now: Date) {
     take: 2,
     select: { id: true },
   });
-  for (const c of due) await syncCampaignStats(c.id, now);
+  let failed: unknown = null;
+  for (const c of due) {
+    try {
+      await syncCampaignStats(c.id, now);
+    } catch (err) {
+      // 2026-12-17: a Brevo 429 left statsSyncedAt unchanged, so every 10-minute run asked again and hit the limit again.
+      // A failed campaign now waits the normal hour too; the next campaign is not tried in this run.
+      await prisma.newsletter.update({ where: { id: c.id }, data: { statsSyncedAt: now } }).catch(() => undefined);
+      failed = err;
+      break;
+    }
+  }
+  if (failed) throw failed;
   return due.length;
 }
 

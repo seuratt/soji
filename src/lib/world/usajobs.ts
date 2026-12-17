@@ -1,3 +1,4 @@
+import { sourceIdRange } from "@/lib/world/db";
 import { wdb } from "./db";
 import { qualified, storeWorldRole, type StoreOutcome, type WorkMode } from "./store";
 import { countryCode } from "@/lib/location";
@@ -212,8 +213,8 @@ export async function usajobsSlice(budgetMs: number, deps: UsaDeps = defaultUsaD
   if (plan.searches[Math.floor(cursor / 1000)]) return res;
   // Every page read: roles the pass did not see have left USAJOBS. Unless the API suddenly lists far fewer roles than are open
   // here (an outage answering with a near-empty list must not close everything): then the pass ends without closing.
-  const open = await db.worldJob.count({ where: { source: SOURCE, closedAt: null } });
-  if (plan.total >= open * 0.5) res.closed = (await db.worldJob.updateMany({ where: { source: SOURCE, closedAt: null, lastSeenAt: { lt: passStart } }, data: { closedAt: now, missCount: 1 } })).count;
+  const open = await db.worldJob.count({ where: { ...sourceIdRange(SOURCE), closedAt: null } });
+  if (plan.total >= open * 0.5) res.closed = (await db.worldJob.updateMany({ where: { ...sourceIdRange(SOURCE), closedAt: null, lastSeenAt: { lt: passStart } }, data: { closedAt: now, missCount: 1 } })).count;
   await db.worldCrawlState.update({ where: { source: STATE }, data: { cursor: 0, passes: { increment: 1 }, lastPassAt: now } });
   res.passDone = true;
   return res;

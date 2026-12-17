@@ -79,3 +79,12 @@ export function wdb(): WorldClient {
   g.worldDb = new WorldClient({ datasourceUrl: url });
   return g.worldDb;
 }
+
+/**
+ * Rows of one source by their external id (`${source}:…`, as USAJOBS and Workable build them; unique index): a range on it, so a
+ * count or close of one source reads only its rows instead of scanning every role (2026-12-17: `source` has no index; at
+ * ~9.7M rows the plain `where source` count hit the site user's 2 s statement limit on every call, and the slice that follows
+ * never ran since 2026-12-01). A prefix LIKE reads the externalId index as a range (a `gte`/`lt` pair does not: in the
+ * unicode_ci collation `;` sorts before `:`).
+ */
+export const sourceIdRange = (source: string) => ({ externalId: { startsWith: `${source}:` }, source });

@@ -27,6 +27,11 @@ describe("cv-first core", () => {
     expect(ruleSummary(p, now, words)).toBe("Enfermeira · cerca de 4 anos");
   });
 
+  it("a skills-group line is never the role", () => {
+    const p = { ...quizProfile({ role: "x", years: null, skills: [] }, now), profession: "", targetTitles: [], headline: "Front-end developer", experiences: [{ title: "Front-end: HTML5", company: "", startDate: null, endDate: null, current: true, bullets: [] }] };
+    expect(ruleSummary(p as never, now, words)).toBe("Front-end developer");
+  });
+
   it("no years → role only", () => {
     expect(ruleSummary(quizProfile({ role: "Barista", years: null, skills: [] }, now), now, words)).toBe("Barista");
   });

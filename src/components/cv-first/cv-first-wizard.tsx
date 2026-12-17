@@ -421,7 +421,9 @@ export function CvFirstWizard(p: CvFirstProps) {
   const writing =
     !!offerId &&
     (!offer || offer.status === "QUEUED" || offer.status === "RUNNING");
-  const later = offerRefused === "daily_cap" || offerRefused === "paused";
+  // No Turnstile key (production before Pedro creates them) means the server refuses every offer: say the message comes
+  // after sign-up instead of a button that always ends in "something went wrong" (2026-12-17, a tester's screenshot).
+  const later = !p.siteKey || offerRefused === "daily_cap" || offerRefused === "paused" || offerRefused === "captcha";
   const index = STEP_INDEX[step];
   const stepName = t.stepNames[index - 1]!;
   const areaOptions = (

@@ -113,7 +113,9 @@ export function profileMonths(p: Pick<CvFirstProfile, "experiences">, now: Date)
 /** "Product Designer · cerca de 4 anos" (decision 8: rules, no AI). Null when the CV has no role. */
 export function ruleSummary(p: CvFirstProfile, now: Date, words: { about: string; years: string; year: string; lessYear: string }): string | null {
   const cur = p.experiences.find((e) => e.current) ?? p.experiences[0];
-  const role = p.profession || cur?.title || p.targetTitles[0] || p.headline.split(/[|·•—–,]/)[0]?.trim() || "";
+  // A "Group: item" line (a Europass skills group such as "Front-end: HTML5") is not a role (2026-12-17, a tester's CV).
+  const labelled = (x: string | null | undefined) => !x || /^[\p{L}&/ -]{2,40}:\s/u.test(x.trim());
+  const role = [p.profession, cur?.title, p.targetTitles[0], p.headline.split(/[|·•—–,]/)[0]?.trim()].find((x) => !labelled(x))?.trim() || "";
   if (!role) return null;
   const m = profileMonths(p, now);
   if (m === null) return role;

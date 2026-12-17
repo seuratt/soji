@@ -199,6 +199,13 @@ function parseEducation(lines: string[]): StructEdu[] {
     .filter((e) => e.degree);
 }
 
+/**
+ * Personal-data lines of a CV header (Europass and similar: "Nationality: …", "Phone number: …", "Address: …"): never a summary.
+ * 2026-12-17, a tester's Europass CV showed its contact block as "your CV in one line".
+ */
+const PERSONAL = /\b(nationality|phone( number)?|telephone|mobile|e-?mail( address)?|address|date of birth|birth ?date|gender|sex|place of birth|nacionalidade|telefone|telem[oó]vel|morada|endere[cç]o|data de nascimento|naturalidade|g[eé]nero|estado civil|nacionalidad|tel[eé]fono|direcci[oó]n|fecha de nacimiento|nationalit[eé]|t[eé]l[eé]phone|adresse|date de naissance|staatsangeh[oö]rigkeit|telefon|anschrift|geburtsdatum|nazionalit[aà]|telefono|indirizzo|data di nascita)\s*:/i;
+const PHONE_LIKE = /(\+\d|\(\+?\d+\))[\d\s().-]{6,}|\d[\d\s.-]{8,}\d/;
+
 const SEP = /[,;|•·]/;
 /** "Design: Product Design, UX…" / "Tools - Figma": a group name before a list is not a skill. */
 const CATEGORY = /^[\p{L}&/ ]{2,40}:\s+/u;
@@ -255,7 +262,7 @@ export function parseCvStructure(text: string): CvStructure {
     for (const raw of lines.slice(0, upto)) {
       const l = raw.trim();
       if (BULLET.test(raw)) break;
-      if (!l || used.has(l) || l === name || words(l) < 4 || /@|\||https?:\/\/|·/.test(l)) continue;
+      if (!l || used.has(l) || l === name || words(l) < 4 || /@|\||https?:\/\/|·/.test(l) || PERSONAL.test(l) || PHONE_LIKE.test(l)) continue;
       prose.push(l);
     }
     const joined = clean(prose.join(" "));

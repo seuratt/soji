@@ -101,3 +101,25 @@ describe("parseCvStructure · many professions and layouts", () => {
     ]);
   });
 });
+
+describe("Europass-style header", () => {
+  it("never takes the personal-data block as the summary", () => {
+    const cv = [
+      "Lia Costa",
+      "Nationality: Brazilian, Portuguese Phone number: (+351) 910000000 (Mobile) Email address:",
+      "Address: Rua Exemplo, Nº 1, 2º Esq., 1000-000, Lisboa, Portugal (Home)",
+      "Date of birth: 01/01/1995 Gender: Female",
+      "WORK EXPERIENCE",
+      "Front-end developer",
+      "Acme Lda [ 01/2022 – Current ]",
+      "• Built pages in HTML5 and CSS",
+    ].join("\n");
+    const s = parseCvStructure(cv);
+    expect(s.summary).toBe("");
+  });
+
+  it("still reads an unheaded summary paragraph", () => {
+    const cv = ["Lia Costa", "Front-end developer", "I build accessible web pages for small teams and care about clean, fast interfaces that people enjoy.", "Phone: +351 910 000 000", "EXPERIENCE", "Developer", "Acme 2022 - 2024", "• Built pages"].join("\n");
+    expect(parseCvStructure(cv).summary).toContain("accessible web pages");
+  });
+});

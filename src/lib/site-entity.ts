@@ -7,6 +7,8 @@ import { PRO_NORMAL } from "@/lib/pro/waves";
  */
 export const FOUNDER_NAME = "Pedro Serra";
 export const SAME_AS: string[] = [];
+/** Pedro's LinkedIn (asked 2026-12-17 for /data-partners "Who's behind this"): empty until he sends it; the link hides while empty. */
+export const FOUNDER_LINKEDIN = "";
 
 export const founderJsonLd = () => ({
   "@type": "Person",
@@ -14,6 +16,7 @@ export const founderJsonLd = () => ({
   name: FOUNDER_NAME,
   url: `${SITE_URL}/about`,
   worksFor: { "@id": `${SITE_URL}/#organization` },
+  ...(FOUNDER_LINKEDIN ? { sameAs: [FOUNDER_LINKEDIN] } : {}),
 });
 
 export const organizationJsonLd = () => ({

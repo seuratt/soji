@@ -21,6 +21,7 @@ export async function saveLead(lead: LeadInput, now = new Date()) {
       privacyAt: now,
       updatesOptInAt: lead.updates ? now : null,
       src: lead.src,
+      ref: lead.ref,
       statusChangedAt: now,
     },
   });

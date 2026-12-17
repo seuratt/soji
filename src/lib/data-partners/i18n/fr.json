@@ -1,14 +1,14 @@
 {
   "meta": {
-    "title": "Donnez de la valeur aux données de travail de votre entreprise | SOJI Data Partners",
-    "description": "Les laboratoires d'IA acquièrent sous licence des données internes d'entreprises (Slack, Teams, documents, historique de projets, travail enregistré) pour entraîner leurs modèles. Si votre entreprise a cessé son activité ou compte des années de travail documenté, vérifiez gratuitement si elle est concernée.",
+    "title": "Données de travail de votre entreprise : licence pour l'IA | SOJI",
+    "description": "Les labos d'IA prennent sous licence des données de travail (historique Slack, documents). Startup fermée, liquidateur ou entreprise active ? Avis gratuit.",
     "ogTag": "Data Partners"
   },
   "header": { "label": "Data Partners", "cta": "Vérifiez votre éligibilité" },
   "hero": {
     "notice": "Cette page s'adresse aux entreprises, pas aux personnes en recherche d'emploi.",
-    "h1a": "Les données de travail de votre entreprise valent peut-être",
-    "h1b": "plus que vous ne le pensez.",
+    "h1a": "Concédez sous licence les données de travail de votre entreprise",
+    "h1b": "pour entraîner l'IA.",
     "lede": "Les laboratoires d'IA acquièrent sous licence des données internes d'entreprises, comme l'historique Slack et Teams, la documentation et les dossiers de projets, pour entraîner leurs modèles. Si votre entreprise a cessé son activité, ou compte des années de travail bien documenté, l'entreprise de données d'entraînement pour l'IA avec laquelle nous travaillons peut faire une offre. Nous vous aidons à le savoir, sans frais.",
     "cta": "Vérifiez votre éligibilité",
     "how": "Comment ça marche",
@@ -16,8 +16,8 @@
   },
   "who": {
     "eyebrow": "À qui s'adresse ce programme",
-    "title": "Trois types d'entreprise,",
-    "serif": "trois programmes.",
+    "title": "Startups fermées, entreprises actives",
+    "serif": "et petites équipes.",
     "basedIn": "Établie en",
     "any": "Tout pays",
     "usFirst": "États-Unis pour l'instant ; marchés occidentaux ensuite",
@@ -48,7 +48,7 @@
   },
   "how": {
     "eyebrow": "Comment ça marche",
-    "title": "Quatre étapes.",
+    "title": "Comment fonctionne la licence, en quatre étapes.",
     "serif": "Vous décidez de chacune.",
     "s1t": "Répondez à quelques questions",
     "s1b": "Cinq champs, une minute. Une seconde étape est facultative.",
@@ -85,8 +85,8 @@
   },
   "why": {
     "eyebrow": "Pourquoi nous parler d'abord",
-    "title": "Une réponse claire",
-    "serif": "avant toute chose.",
+    "title": "Une réponse claire pour les fondateurs,",
+    "serif": "liquidateurs et administrateurs judiciaires.",
     "w1t": "Une explication en termes simples",
     "w1b": "Ce que sont les programmes, qui peut décider et quoi demander, sans jargon.",
     "w2t": "Une pré-évaluation honnête",
@@ -94,10 +94,21 @@
     "w3t": "Une réponse humaine sous 24 heures",
     "w3b": "De Pedro Serra, pas d'un robot. Sans frais, sans engagement."
   },
+  "behind": {
+    "eyebrow": "Qui est derrière",
+    "title": "Pedro Serra,",
+    "serif": "SOJI Studio.",
+    "body": "SOJI Studio gère hiring.sojistudio.com, un site d'emploi dédié à l'entraînement de l'IA et au travail à distance, depuis Amadora (Portugal). Pedro lit chaque demande et y répond sous 24 heures.",
+    "linkedin": "Pedro sur LinkedIn",
+    "pressLabel": "À lire",
+    "pressSource": "MIT Technology Review, 13 octobre 2026",
+    "altTitle": "Autres options",
+    "alt": "Il existe des places de marché avec plusieurs acheteurs, par exemple pour les liquidateurs qui doivent rechercher le meilleur prix. Nous vous présentons un acheteur ; comparez si nécessaire."
+  },
   "faq": {
     "eyebrow": "Questions fréquentes",
-    "title": "Avant de",
-    "serif": "décider.",
+    "title": "Questions sur la licence",
+    "serif": "de Slack et des données de l'entreprise.",
     "items": [
       { "q": "Est-ce légal ?", "a": "Cela dépend de vos contrats et de votre juridiction. Les conditions de conformité sont convenues directement entre vous et le partenaire. Consultez votre avocat avant d'accepter quoi que ce soit." },
       { "q": "Qu'en est-il de la vie privée des salariés ?", "a": "Le partenaire explique son propre processus pour les données personnelles. Nous ne faisons aucune affirmation à ce sujet : posez la question directement au partenaire et associez votre avocat." },

@@ -1,14 +1,14 @@
 {
   "meta": {
-    "title": "Machen Sie die Arbeitsdaten Ihres Unternehmens wertvoll | SOJI Data Partners",
-    "description": "KI-Labore lizenzieren interne Unternehmensdaten (Slack, Teams, Dokumente, Projekthistorie, aufgezeichnete Arbeit), um Modelle zu trainieren. Wenn Ihr Unternehmen geschlossen wurde oder über Jahre dokumentierter Arbeit verfügt, erfahren Sie kostenlos, ob es infrage kommt.",
+    "title": "Arbeitsdaten Ihres Unternehmens für KI-Training lizenzieren | SOJI",
+    "description": "KI-Labore lizenzieren Arbeitsdaten wie Slack-Verläufe und Dokumente. Geschlossenes Startup, Insolvenzverwalter oder aktives Unternehmen? Kostenlos prüfen.",
     "ogTag": "Data Partners"
   },
   "header": { "label": "Data Partners", "cta": "Eignung prüfen" },
   "hero": {
     "notice": "Diese Seite richtet sich an Unternehmen, nicht an Jobsuchende.",
-    "h1a": "Die Arbeitsdaten Ihres Unternehmens sind möglicherweise",
-    "h1b": "mehr wert, als Sie denken.",
+    "h1a": "Lizenzieren Sie die Arbeitsdaten Ihres Unternehmens",
+    "h1b": "für KI-Training.",
     "lede": "KI-Labore lizenzieren interne Unternehmensdaten wie Slack- und Teams-Verläufe, Dokumentation und Projektunterlagen, um ihre Modelle zu trainieren. Wenn Ihr Unternehmen geschlossen wurde oder über Jahre gut dokumentierter Arbeit verfügt, unterbreitet Ihnen das KI-Trainingsdaten-Unternehmen, mit dem wir zusammenarbeiten, möglicherweise ein Angebot. Wir helfen Ihnen kostenlos, das herauszufinden.",
     "cta": "Eignung prüfen",
     "how": "So funktioniert es",
@@ -16,8 +16,8 @@
   },
   "who": {
     "eyebrow": "Für wen das gedacht ist",
-    "title": "Drei Arten von Unternehmen,",
-    "serif": "drei Programme.",
+    "title": "Geschlossene Startups, aktive Unternehmen",
+    "serif": "und kleine Teams.",
     "basedIn": "Sitz in",
     "any": "Jedes Land",
     "usFirst": "Derzeit USA; westliche Märkte folgen",
@@ -48,7 +48,7 @@
   },
   "how": {
     "eyebrow": "So funktioniert es",
-    "title": "Vier Schritte.",
+    "title": "So funktioniert die Lizenzierung, in vier Schritten.",
     "serif": "Sie entscheiden jeden einzelnen.",
     "s1t": "Beantworten Sie ein paar Fragen",
     "s1b": "Fünf Felder, eine Minute. Ein zweiter Schritt ist optional.",
@@ -85,8 +85,8 @@
   },
   "why": {
     "eyebrow": "Warum zuerst mit uns sprechen",
-    "title": "Eine klare Antwort",
-    "serif": "vor allem anderen.",
+    "title": "Eine klare Antwort für Gründer,",
+    "serif": "Liquidatoren und Insolvenzverwalter.",
     "w1t": "Verständliche Erklärung",
     "w1b": "Was die Programme sind, wer entscheiden kann und was zu fragen ist, ohne Fachjargon.",
     "w2t": "Eine ehrliche Vorprüfung",
@@ -94,10 +94,21 @@
     "w3t": "Eine persönliche Antwort in 24 Stunden",
     "w3b": "Von Pedro Serra, nicht von einem Bot. Kostenlos und unverbindlich."
   },
+  "behind": {
+    "eyebrow": "Wer dahintersteht",
+    "title": "Pedro Serra,",
+    "serif": "SOJI Studio.",
+    "body": "SOJI Studio betreibt hiring.sojistudio.com, eine Jobseite für KI-Training und Remote-Arbeit, aus Amadora (Portugal). Pedro liest jede Anfrage selbst und antwortet innerhalb von 24 Stunden.",
+    "linkedin": "Pedro auf LinkedIn",
+    "pressLabel": "Zum Weiterlesen",
+    "pressSource": "MIT Technology Review, 13. Oktober 2026",
+    "altTitle": "Andere Optionen",
+    "alt": "Es gibt Marktplätze mit mehreren Käufern, etwa für Insolvenzverwalter, die den besten Preis erzielen müssen. Wir stellen Ihnen einen Käufer vor; vergleichen Sie bei Bedarf."
+  },
   "faq": {
     "eyebrow": "Häufige Fragen",
-    "title": "Bevor Sie",
-    "serif": "entscheiden.",
+    "title": "Fragen zur Lizenzierung",
+    "serif": "von Slack- und Unternehmensdaten.",
     "items": [
       { "q": "Ist das rechtmäßig?", "a": "Das hängt von Ihren Verträgen und Ihrer Rechtsordnung ab. Die Compliance-Bedingungen werden direkt zwischen Ihnen und dem Partner vereinbart. Sprechen Sie mit Ihrem Anwalt, bevor Sie irgendetwas zustimmen." },
       { "q": "Wie steht es um die Privatsphäre der Mitarbeitenden?", "a": "Der Partner erläutert sein eigenes Verfahren für personenbezogene Daten. Wir treffen dazu keine Aussagen: Fragen Sie den Partner direkt und beziehen Sie Ihren Anwalt ein." },

@@ -46,7 +46,8 @@ export function noticeMail(lead: LeadInput, id: string, origin: string) {
     ["Tools", lead.tools.join(", ") || "—"],
     ["Updates opt-in", lead.updates ? "yes" : "no"],
     ["Page language", lead.locale],
-    ["Source", lead.src ?? "—"],
+    ["Link (?src=)", lead.ref ?? "—"],
+    ["UTM", lead.src ?? "—"],
   ];
   const link = `${origin}/admin/partners?lead=${encodeURIComponent(id)}`;
   const text = `New Data Partners lead\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nAdmin: ${link}\n\nReply within 24 hours (promised on the page). Send the referral link by hand only if they want to go ahead.`;

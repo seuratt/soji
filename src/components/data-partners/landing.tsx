@@ -7,6 +7,7 @@ import { localizedPath } from "@/lib/seo";
 import { COUNTRY_CODES } from "@/lib/cv/countries";
 import { DP_INTL, dpCopy, formatRange } from "@/lib/data-partners/copy";
 import { DEFUNCT_COUNTRIES, ENTERPRISE_NOW, RANGES, type Program } from "@/lib/data-partners/programs";
+import { FOUNDER_LINKEDIN } from "@/lib/site-entity";
 import { DirectLink, DpReveal, Icon, LeadForm, LoopPic, PickProgram } from "./dp-client";
 import "./dp.css";
 
@@ -14,6 +15,12 @@ import "./dp.css";
  * Pictures Pedro generates from micro1-empresas/PROMPTS_IMAGENS_DATA_PARTNERS.md and drops in public/data-partners/.
  * Until a file exists the slot shows a quiet gradient (plus its file name and size outside production).
  */
+/** The one press piece the page cites (verified 2026-12-17): its headline stays in English in every language. */
+const PRESS = {
+  url: "https://www.technologyreview.com/2026/10/13/1145755/ai-labs-buying-data-from-dead-startups-to-train-models/",
+  title: "AI labs are buying data from dead startups to train their models",
+} as const;
+
 const PICS = {
   hero: { file: "hero.webp", w: 1600, h: 1000, loop: "hero-loop.webp" },
   heroMobile: { file: "hero-mobile.webp", w: 1080, h: 1350, loop: "hero-mobile-loop.webp" },
@@ -85,10 +92,10 @@ function Head({ eyebrow, title, serif, sub, center }: { eyebrow: string; title: 
   );
 }
 
-export type LandingProps = { locale: string; src: string | null; turnstileKey: string | null };
+export type LandingProps = { locale: string; src: string | null; refSlug: string | null; turnstileKey: string | null };
 
 /** The /data-partners page body (server). Everything visible is in the page language; the buyer is named only in one FAQ. */
-export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps) {
+export function DataPartnersLanding({ locale, src, refSlug, turnstileKey }: LandingProps) {
   const c = dpCopy(locale);
   const intl = DP_INTL[locale] ?? "en-US";
   const region = new Intl.DisplayNames([intl], { type: "region" });
@@ -346,6 +353,33 @@ export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps)
           </div>
         </section>
 
+        <section className="s" id="behind">
+          <div className="wrap behind">
+            <div className="in">
+              <Head eyebrow={c.behind.eyebrow} title={c.behind.title} serif={c.behind.serif} />
+              <p className="bio">{c.behind.body}</p>
+              {FOUNDER_LINKEDIN && (
+                <a className="li" href={FOUNDER_LINKEDIN} target="_blank" rel="noopener me">
+                  {c.behind.linkedin} <Icon id="arrow" className="arr" />
+                </a>
+              )}
+            </div>
+            <div className="side in d1">
+              <a className="press" href={PRESS.url} target="_blank" rel="noopener" hrefLang="en">
+                <small>{c.behind.pressLabel}</small>
+                <b>{PRESS.title}</b>
+                <span>
+                  {c.behind.pressSource} <Icon id="arrow" className="arr" />
+                </span>
+              </a>
+              <div className="alts">
+                <h3>{c.behind.altTitle}</h3>
+                <p>{c.behind.alt}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className="s" id="faq">
           <div className="wrap faq">
             <Head eyebrow={c.faq.eyebrow} title={c.faq.title} serif={c.faq.serif} />
@@ -377,7 +411,7 @@ export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps)
               </ul>
             </div>
             <div className="in d1">
-              <LeadForm copy={c.form} locale={locale} countries={countries} turnstileKey={turnstileKey} src={src} privacyHref={privacyHref} />
+              <LeadForm copy={c.form} locale={locale} countries={countries} turnstileKey={turnstileKey} src={src} refSlug={refSlug} privacyHref={privacyHref} />
               <div className="direct">
                 <b>{c.form.directTitle}</b>
                 <DirectLink label={c.form.direct} locale={locale} />

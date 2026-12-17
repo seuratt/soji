@@ -6,13 +6,13 @@ import { ConfirmSubmit } from "@/components/admin/confirm-submit";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
-import { LEAD_STATUSES, MAX_FOLLOW_UPS, QUALIFIED_STATUSES, REFERRAL_LINK, RETENTION_MONTHS, STOP_TEST_DAYS, isLeadStatus, type LeadStatus } from "@/lib/data-partners/programs";
+import { LEAD_STATUSES, MAX_FOLLOW_UPS, QUALIFIED_STATUSES, REFERRAL_LINK, RETENTION_MONTHS, STOP_TEST_DAYS, cleanRef, isLeadStatus, type LeadStatus } from "@/lib/data-partners/programs";
 import { purgeStaleLeads, stopTest } from "@/lib/data-partners/store";
 import { deletePartnerLead, markFollowUpDone, updatePartnerLead } from "@/app/admin/partners-actions";
 import { cn } from "@/lib/utils";
 
 /**
- * /admin/partners: companies that asked about the AI training-data programmes from /data-partners (brief micro1-empresas §12).
+ * /admin/partners: companies that asked about the AI training-data programs from /data-partners (brief micro1-empresas §12).
  * Funnel new → eligible / not eligible → link sent → registered → contract → data approved → paid / lost; notes; next
  * follow-up (at most 2); the 60-day stop test. B2B only: never joined with subscribers or App accounts.
  */
@@ -49,14 +49,20 @@ const ELIG: Record<string, [string, Tone]> = {
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 const when = (d: Date) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Lisbon" }).format(d);
 
-export default async function AdminPartnersPage({ searchParams }: { searchParams: Promise<{ status?: string; lead?: string }> }) {
+export default async function AdminPartnersPage({ searchParams }: { searchParams: Promise<{ status?: string; lead?: string; ref?: string }> }) {
   const sp = await searchParams;
   const purged = await purgeStaleLeads().catch(() => 0);
   const filter = isLeadStatus(sp.status) ? sp.status : null;
-  const [leads, counts, test] = await Promise.all([
-    prisma.dataPartnerLead.findMany({ where: filter ? { status: filter } : {}, orderBy: { createdAt: "desc" }, take: 200 }),
+  const refFilter = cleanRef(sp.ref);
+  const [leads, counts, test, refs] = await Promise.all([
+    prisma.dataPartnerLead.findMany({
+      where: { ...(filter ? { status: filter } : {}), ...(refFilter ? { ref: refFilter } : {}) },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    }),
     prisma.dataPartnerLead.groupBy({ by: ["status"], _count: { _all: true } }),
     stopTest(),
+    prisma.dataPartnerLead.groupBy({ by: ["ref"], where: { ref: { not: null } }, _count: { _all: true }, orderBy: { _count: { ref: "desc" } }, take: 30 }),
   ]);
   const n = (s: LeadStatus) => counts.find((c) => c.status === s)?._count._all ?? 0;
   const total = counts.reduce((a, c) => a + c._count._all, 0);
@@ -94,6 +100,26 @@ export default async function AdminPartnersPage({ searchParams }: { searchParams
         ))}
       </div>
 
+      {refs.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">From outreach links (?src=):</span>
+          {refFilter && (
+            <Link href="/admin/partners" className="rounded-full border px-3 py-1">
+              All sources
+            </Link>
+          )}
+          {refs.map((r) => (
+            <Link
+              key={r.ref}
+              href={`/admin/partners?ref=${encodeURIComponent(r.ref ?? "")}`}
+              className={cn("rounded-full border px-3 py-1", refFilter === r.ref && "bg-primary text-primary-foreground")}
+            >
+              {r.ref} ({r._count._all})
+            </Link>
+          ))}
+        </div>
+      )}
+
       <Card className="gap-1 p-4 text-sm">
         <span className="text-muted-foreground">Referral link (paste by hand in the reply; never change its UTMs)</span>
         <code className="break-all text-xs">{REFERRAL_LINK}</code>
@@ -116,6 +142,7 @@ export default async function AdminPartnersPage({ searchParams }: { searchParams
                       <StatusPill tone={TONE[st]}>{LABEL[st]}</StatusPill>
                       <StatusPill>{l.program}</StatusPill>
                       <StatusPill tone={elTone}>{el}</StatusPill>
+                      {l.ref && <StatusPill tone="info">src: {l.ref}</StatusPill>}
                       {due && <StatusPill tone="warning">Follow-up due</StatusPill>}
                     </div>
                     <p className="mt-1 text-sm">
@@ -125,7 +152,7 @@ export default async function AdminPartnersPage({ searchParams }: { searchParams
                       </a>
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {[l.country, l.companyStatus, l.peakHeadcount && `peak ${l.peakHeadcount}`, l.tools, `page ${l.locale}`, l.updatesOptInAt && "updates opt-in", l.src && `src ${l.src}`]
+                      {[l.country, l.companyStatus, l.peakHeadcount && `peak ${l.peakHeadcount}`, l.tools, `page ${l.locale}`, l.updatesOptInAt && "updates opt-in", l.src && l.src]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>

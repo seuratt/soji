@@ -1,14 +1,14 @@
 {
   "meta": {
-    "title": "Convierta los datos de trabajo de su empresa en valor | SOJI Data Partners",
-    "description": "Los laboratorios de IA licencian datos internos de empresas (Slack, Teams, documentos, historial de proyectos, trabajo grabado) para entrenar modelos. Si su empresa ha cerrado o tiene años de trabajo documentado, averigüe sin coste si encaja.",
+    "title": "Licencie los datos de trabajo de su empresa para entrenar IA | SOJI",
+    "description": "Laboratorios de IA licencian datos de trabajo como el historial de Slack y documentos. ¿Startup cerrada, liquidador o empresa activa? Evaluación gratis.",
     "ogTag": "Data Partners"
   },
   "header": { "label": "Data Partners", "cta": "Compruebe si cumple los requisitos" },
   "hero": {
     "notice": "Esta página está dirigida a empresas, no a personas que buscan empleo.",
-    "h1a": "Los datos de trabajo de su empresa pueden valer",
-    "h1b": "más de lo que piensa.",
+    "h1a": "Licencie los datos de trabajo de su empresa",
+    "h1b": "para entrenar IA.",
     "lede": "Los laboratorios de IA licencian datos internos de empresas, como el historial de Slack y Teams, la documentación y los registros de proyectos, para entrenar sus modelos. Si su empresa ha cerrado, o tiene años de trabajo bien documentado, la empresa de datos de entrenamiento para IA con la que colaboramos puede presentar una oferta. Le ayudamos a averiguarlo, sin coste.",
     "cta": "Compruebe si cumple los requisitos",
     "how": "Cómo funciona",
@@ -16,8 +16,8 @@
   },
   "who": {
     "eyebrow": "A quién va dirigido",
-    "title": "Tres tipos de empresa,",
-    "serif": "tres programas.",
+    "title": "Startups cerradas, empresas activas",
+    "serif": "y equipos pequeños.",
     "basedIn": "Con sede en",
     "any": "Cualquier país",
     "usFirst": "Estados Unidos por ahora; los mercados occidentales después",
@@ -48,7 +48,7 @@
   },
   "how": {
     "eyebrow": "Cómo funciona",
-    "title": "Cuatro pasos.",
+    "title": "Cómo funciona la licencia, en cuatro pasos.",
     "serif": "Usted decide cada uno.",
     "s1t": "Responda a unas preguntas",
     "s1b": "Cinco campos, un minuto. Un segundo paso es opcional.",
@@ -85,8 +85,8 @@
   },
   "why": {
     "eyebrow": "Por qué hablar primero con nosotros",
-    "title": "Una respuesta clara",
-    "serif": "antes que nada.",
+    "title": "Una respuesta clara para fundadores,",
+    "serif": "liquidadores y administradores concursales.",
     "w1t": "Explicación en lenguaje sencillo",
     "w1b": "Qué son los programas, quién puede decidir y qué preguntar, sin jerga.",
     "w2t": "Una evaluación previa honesta",
@@ -94,10 +94,21 @@
     "w3t": "Respuesta de una persona en 24 horas",
     "w3b": "De Pedro Serra, no de un bot. Sin coste, sin compromiso."
   },
+  "behind": {
+    "eyebrow": "Quién está detrás",
+    "title": "Pedro Serra,",
+    "serif": "SOJI Studio.",
+    "body": "SOJI Studio gestiona hiring.sojistudio.com, un sitio de empleo de entrenamiento de IA y trabajo remoto, desde Amadora (Portugal). Pedro lee cada solicitud y responde en 24 horas.",
+    "linkedin": "Pedro en LinkedIn",
+    "pressLabel": "Para leer",
+    "pressSource": "MIT Technology Review, 13 de octubre de 2026",
+    "altTitle": "Otras opciones",
+    "alt": "Existen marketplaces con varios compradores, por ejemplo para liquidadores que deben buscar el mejor precio. Nosotros le presentamos a un comprador; compare si lo necesita."
+  },
   "faq": {
     "eyebrow": "Preguntas frecuentes",
-    "title": "Antes de",
-    "serif": "decidir.",
+    "title": "Preguntas sobre licenciar",
+    "serif": "Slack y los datos de la empresa.",
     "items": [
       { "q": "¿Es legal?", "a": "Depende de sus contratos y de su jurisdicción. Los términos de cumplimiento se acuerdan directamente entre usted y el socio. Consulte con su abogado antes de aceptar nada." },
       { "q": "¿Qué ocurre con la privacidad de los empleados?", "a": "El socio explica su propio proceso para los datos personales. No hacemos ninguna afirmación al respecto: pregunte directamente al socio e involucre a su abogado." },

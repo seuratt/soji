@@ -92,6 +92,12 @@ export function SiteFooter() {
                   {t("terms")}
                 </Link>
               </li>
+              <li>
+                {/* Pedro, 2026-12-17 (SEO audit): one discreet link to the B2B page; never from job pages or the newsletter. */}
+                <Link href="/data-partners" className="hover:text-text-inverse">
+                  {t("forCompanies")}
+                </Link>
+              </li>
             </ul>
             </nav>
           </div>

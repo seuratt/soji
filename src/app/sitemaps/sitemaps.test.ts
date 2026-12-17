@@ -32,6 +32,9 @@ describe("sitemap index and children", () => {
       expect(res.status, name).toBe(200);
       urls += [...(await res.text()).matchAll(/<loc>/g)].length;
     }
-    expect(urls).toBe(ENTRIES.length);
+    // The Data Partners file (indexable since the 2026-12-17 SEO audit) holds its 7 language URLs on top of the site's entries.
+    expect(names).toContain("partners");
+    const { partnersSitemapEntries } = await import("@/lib/data-partners/sitemap");
+    expect(urls).toBe(ENTRIES.length + partnersSitemapEntries().length);
   });
 });

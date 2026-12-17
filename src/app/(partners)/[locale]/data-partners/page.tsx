@@ -3,10 +3,11 @@ import { setRequestLocale } from "next-intl/server";
 import { routing } from "@/i18n/routing";
 import { DataPartnersLanding } from "@/components/data-partners/landing";
 import { dpCopy } from "@/lib/data-partners/copy";
-import { srcFromParams } from "@/lib/data-partners/programs";
+import { cleanRef, srcFromParams } from "@/lib/data-partners/programs";
 import { dpTurnstileSiteKey } from "@/lib/data-partners/turnstile";
 import { jsonLdString, localizedUrl, pageAlternates } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { founderJsonLd, organizationJsonLd } from "@/lib/site-entity";
 
 /**
  * /data-partners: B2B page for companies (brief micro1-empresas/LANDING_PAGE_BRIEF_2026-12-17.md §11–12). Indexable in the
@@ -43,6 +44,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 export default async function DataPartnersPage({ params, searchParams }: { params: Params; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { locale } = await params;
+  const sp = await searchParams;
   setRequestLocale(locale);
   const c = dpCopy(locale);
   const url = localizedUrl(locale, "/data-partners");
@@ -57,8 +59,20 @@ export default async function DataPartnersPage({ params, searchParams }: { param
       inLanguage: locale,
       dateModified: PAGE_UPDATED,
       isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL },
-      author: { "@type": "Person", name: "Pedro Serra" },
-      publisher: { "@type": "Organization", name: "SOJI Studio", url: SITE_URL },
+      author: founderJsonLd(),
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      breadcrumb: { "@id": `${url}#breadcrumb` },
+    },
+    // SOJI Studio only; the partner is never named in structured data beyond the one FAQ answer on the page.
+    organizationJsonLd(),
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "@id": `${url}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: SITE_NAME, item: localizedUrl(locale) },
+        { "@type": "ListItem", position: 2, name: "Data Partners", item: url },
+      ],
     },
     {
       "@context": "https://schema.org",
@@ -71,7 +85,7 @@ export default async function DataPartnersPage({ params, searchParams }: { param
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(ld) }} />
-      <DataPartnersLanding locale={locale} src={srcFromParams(await searchParams)} turnstileKey={dpTurnstileSiteKey()} />
+      <DataPartnersLanding locale={locale} src={srcFromParams(sp)} refSlug={cleanRef(sp.src)} turnstileKey={dpTurnstileSiteKey()} />
     </>
   );
 }

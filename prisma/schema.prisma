@@ -2394,7 +2394,8 @@ model DataPartnerLead {
   /// Separate, optional "send me updates" list (never the candidates' newsletter).
   updatesOptInAt  DateTime?
   /// utm_source/utm_medium/utm_campaign of the landing visit, "source|medium|campaign".
-  src             String?   @db.VarChar(191)
+  src             String?   @db.VarChar(191) // every utm_* on the landing: "utm_source=x&utm_medium=y"
+  ref             String?   @db.VarChar(80) // the ?src= slug of an outreach link (…/data-partners?src=acme-liquidators)
   /// new | eligible | not_eligible | link_sent | registered | contract | data_approved | paid | lost
   status          String    @default("new") @db.VarChar(16)
   statusChangedAt DateTime  @default(now())
@@ -2406,5 +2407,6 @@ model DataPartnerLead {
 
   @@index([createdAt])
   @@index([status])
+  @@index([ref])
   @@index([email])
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REFERRAL_LINK, eligibilityFor, isFreeEmail, parseLead, srcFromParams } from "./programs";
+import { REFERRAL_LINK, cleanRef, eligibilityFor, isFreeEmail, parseLead, srcFromParams } from "./programs";
 import { formatRange } from "./copy";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
@@ -50,7 +50,13 @@ describe("data partners rules", () => {
   });
 
   it("reads the landing UTMs", () => {
-    expect(srcFromParams({ utm_source: "linkedin", utm_medium: "post" })).toBe("linkedin|post|");
+    expect(srcFromParams({ utm_source: "linkedin", utm_medium: "post" })).toBe("utm_source=linkedin&utm_medium=post");
+    expect(srcFromParams({ utm_campaign: "q1 push&x=1", utm_content: "a<b>" })).toBe("utm_campaign=q1-push-x-1&utm_content=ab");
+    expect(cleanRef("Acme Liquidators")).toBe("acme-liquidators");
+    expect(cleanRef(["acme-liq", "x"])).toBe("acme-liq");
+    expect(cleanRef("<script>")).toBe("script");
+    expect(cleanRef("")).toBeNull();
+    expect(cleanRef(undefined)).toBeNull();
     expect(srcFromParams({})).toBeNull();
   });
 

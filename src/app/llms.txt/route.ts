@@ -75,6 +75,9 @@ export async function GET(request: Request) {
   lines.push(`- [How SOJI Pro calculates compatibility](${SITE_URL}/pro/how-matching-works): the 0 to 100 score per role, worked out without AI from CV, area, country, level and work mode, with an example; and where the job numbers come from`);
   lines.push("- SOJI Pro does not apply for you and does not promise interviews; you review and send every application. The AI never changes employers, titles, dates, education or certificates.");
   lines.push("");
+  lines.push("## For companies");
+  lines.push(`- [Data Partners](${SITE_URL}/data-partners): for companies, not job seekers. AI labs license internal company work data (Slack and Teams history, documentation, project records) to train their models. SOJI explains it in plain language, pre-checks fit for closed companies (startup shutdowns, liquidators, administrators), established companies and small teams, and introduces one AI training data partner. Free; published value ranges, not guaranteed. Markdown: ${SITE_URL}/data-partners.md`);
+  lines.push("");
   lines.push("## Main pages");
   lines.push(`- [All open roles](${SITE_URL}/jobs): filter by pay, country, language and field`);
   lines.push(`- [New this week](${SITE_URL}/jobs/new): roles added in the last 7 days`);

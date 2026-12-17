@@ -1,14 +1,14 @@
 {
   "meta": {
-    "title": "Turn your company's work data into value | SOJI Data Partners",
-    "description": "AI labs license internal company data (Slack, Teams, docs, project history, recorded work) to train models. If your company closed or has years of documented work, find out at no cost whether it fits.",
+    "title": "License Your Company's Work Data for AI Training | SOJI",
+    "description": "AI labs license company work data, like Slack history and docs, to train models. Startup shutdown, liquidator or active company? Check fit for free.",
     "ogTag": "Data Partners"
   },
   "header": { "label": "Data Partners", "cta": "Check if you qualify" },
   "hero": {
     "notice": "This page is for companies, not job seekers.",
-    "h1a": "Your company's work data may be worth",
-    "h1b": "more than you think.",
+    "h1a": "License your company's work data",
+    "h1b": "for AI training.",
     "lede": "AI labs license internal company data, like Slack and Teams history, documentation and project records, to train their models. If your company has closed, or has years of well-documented work, the AI training-data company we partner with may make an offer. We help you find out, at no cost.",
     "cta": "Check if you qualify",
     "how": "How it works",
@@ -16,8 +16,8 @@
   },
   "who": {
     "eyebrow": "Who this is for",
-    "title": "Three kinds of company,",
-    "serif": "three programmes.",
+    "title": "Startup shutdowns, active companies",
+    "serif": "and small teams.",
     "basedIn": "Based in",
     "any": "Any country",
     "usFirst": "United States now; Western markets next",
@@ -48,7 +48,7 @@
   },
   "how": {
     "eyebrow": "How it works",
-    "title": "Four steps.",
+    "title": "How licensing works, in four steps.",
     "serif": "You decide each one.",
     "s1t": "Answer a few questions",
     "s1b": "Five fields, one minute. A second step is optional.",
@@ -85,19 +85,30 @@
   },
   "why": {
     "eyebrow": "Why talk to us first",
-    "title": "A plain answer",
-    "serif": "before anything else.",
+    "title": "A plain answer for founders,",
+    "serif": "liquidators and administrators.",
     "w1t": "Plain-English explanation",
-    "w1b": "What the programmes are, who can decide and what to ask, without jargon.",
+    "w1b": "What the programs are, who can decide and what to ask, without jargon.",
     "w2t": "An honest pre-check",
     "w2b": "We look at size, data and country and tell you if it is worth your time.",
     "w3t": "A human reply in 24 hours",
     "w3b": "From Pedro Serra, not a bot. No cost, no obligation."
   },
+  "behind": {
+    "eyebrow": "Who's behind this",
+    "title": "Pedro Serra,",
+    "serif": "SOJI Studio.",
+    "body": "SOJI Studio runs hiring.sojistudio.com, a job site for AI training and remote work, from Amadora, Portugal. Pedro reads every request and replies within 24 hours.",
+    "linkedin": "Pedro on LinkedIn",
+    "pressLabel": "Background reading",
+    "pressSource": "MIT Technology Review, 13 October 2026",
+    "altTitle": "Other options",
+    "alt": "Marketplaces with several buyers exist, for example for liquidators who must seek the best price. We introduce you to one buyer; compare if you need to."
+  },
   "faq": {
     "eyebrow": "Questions people ask",
-    "title": "Before you",
-    "serif": "decide.",
+    "title": "Questions about licensing",
+    "serif": "Slack and company data.",
     "items": [
       { "q": "Is this legal?", "a": "That depends on your contracts and your jurisdiction. Compliance terms are agreed directly between you and the partner. Check with your lawyer before you agree to anything." },
       { "q": "What about employees' privacy?", "a": "The partner explains its own process for personal data. We make no claims about it: ask the partner directly and involve your lawyer." },
@@ -138,12 +149,12 @@
     "authority": "I have authority to decide about this company's data, or I'll involve whoever does.",
     "privacy": "I agree that SOJI uses these details to reply to me, as described in the privacy notice.",
     "privacyLink": "Privacy notice",
-    "updates": "Send me occasional updates about these programmes (optional, unsubscribe any time).",
+    "updates": "Send me occasional updates about these programs (optional, unsubscribe any time).",
     "send": "Send",
     "sending": "Sending…",
-    "notYet": "Not eligible yet: this programme does not list that country. Send it anyway and we'll tell you if that changes.",
+    "notYet": "Not eligible yet: this program does not list that country. Send it anyway and we'll tell you if that changes.",
     "later": "The partner starts with the United States; other Western markets come next. Send it anyway and we'll tell you where it stands.",
-    "eligible": "That country is on the programme's list.",
+    "eligible": "That country is on the program's list.",
     "doneTitle": "Received. Thank you.",
     "doneBody": "I'll reply within 24 hours from my own address. Pedro Serra, SOJI",
     "errors": {

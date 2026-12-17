@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Transforme os dados de trabalho da sua empresa em valor | SOJI Data Partners",
-    "description": "Os laboratórios de IA licenciam dados internos de empresas (Slack, Teams, documentos, histórico de projetos, trabalho gravado) para treinar modelos. Se a sua empresa encerrou ou tem anos de trabalho documentado, saiba sem custos se se enquadra.",
+    "title": "Licencie os dados de trabalho da sua empresa para treino de IA | SOJI",
+    "description": "Laboratórios de IA licenciam dados de trabalho, como o histórico do Slack e documentos. Startup encerrada, liquidatário ou empresa ativa? Avaliação grátis.",
     "ogTag": "Data Partners"
   },
   "header": {
@@ -10,8 +10,8 @@
   },
   "hero": {
     "notice": "Esta página destina-se a empresas, não a candidatos a emprego.",
-    "h1a": "Os dados de trabalho da sua empresa podem valer",
-    "h1b": "mais do que imagina.",
+    "h1a": "Licencie os dados de trabalho da sua empresa",
+    "h1b": "para treino de IA.",
     "lede": "Os laboratórios de IA licenciam dados internos de empresas, como o histórico de Slack e Teams, documentação e registos de projetos, para treinar os seus modelos. Se a sua empresa encerrou, ou tem anos de trabalho bem documentado, a empresa de dados de treino para IA com quem colaboramos pode apresentar uma proposta. Ajudamos a perceber se é o caso, sem custos.",
     "cta": "Verifique se se qualifica",
     "how": "Como funciona",
@@ -19,8 +19,8 @@
   },
   "who": {
     "eyebrow": "A quem se destina",
-    "title": "Três tipos de empresa,",
-    "serif": "três programas.",
+    "title": "Startups encerradas, empresas ativas",
+    "serif": "e pequenas equipas.",
     "basedIn": "Sediada em",
     "any": "Qualquer país",
     "usFirst": "Estados Unidos neste momento; mercados ocidentais a seguir",
@@ -51,7 +51,7 @@
   },
   "how": {
     "eyebrow": "Como funciona",
-    "title": "Quatro passos.",
+    "title": "Como funciona o licenciamento, em quatro passos.",
     "serif": "A decisão é sempre sua.",
     "s1t": "Responda a algumas perguntas",
     "s1b": "Cinco campos, um minuto. Um segundo passo é opcional.",
@@ -88,8 +88,8 @@
   },
   "why": {
     "eyebrow": "Porque falar primeiro connosco",
-    "title": "Uma resposta clara",
-    "serif": "antes de mais nada.",
+    "title": "Uma resposta clara para fundadores,",
+    "serif": "liquidatários e administradores de insolvência.",
     "w1t": "Explicação em linguagem simples",
     "w1b": "O que são os programas, quem pode decidir e o que perguntar, sem jargão.",
     "w2t": "Uma pré-avaliação honesta",
@@ -97,10 +97,21 @@
     "w3t": "Resposta de uma pessoa em 24 horas",
     "w3b": "De Pedro Serra, não de um bot. Sem custos, sem compromisso."
   },
+  "behind": {
+    "eyebrow": "Quem está por trás",
+    "title": "Pedro Serra,",
+    "serif": "SOJI Studio.",
+    "body": "A SOJI Studio gere o hiring.sojistudio.com, um site de emprego para treino de IA e trabalho remoto, a partir da Amadora, Portugal. O Pedro lê cada pedido e responde em 24 horas.",
+    "linkedin": "Pedro no LinkedIn",
+    "pressLabel": "Para ler",
+    "pressSource": "MIT Technology Review, 13 de outubro de 2026",
+    "altTitle": "Outras opções",
+    "alt": "Existem marketplaces com vários compradores, por exemplo para liquidatários que têm de procurar o melhor preço. Nós apresentamos-lhe um comprador; compare, se precisar."
+  },
   "faq": {
     "eyebrow": "Perguntas frequentes",
-    "title": "Antes de",
-    "serif": "decidir.",
+    "title": "Perguntas sobre licenciar",
+    "serif": "o Slack e os dados da empresa.",
     "items": [
       {
         "q": "Isto é legal?",

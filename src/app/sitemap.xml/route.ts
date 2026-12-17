@@ -13,7 +13,8 @@ export async function GET() {
   // Switch role_pages_noindex on (plan 2026-12-14, phase 1): the world-N files leave the index, and nothing reads that database here.
   const noindex = await rolePagesNoindex();
   const worldFiles = worldEnabled() && !noindex ? await worldSitemapFiles().catch(() => 0) : 0;
-  return new Response(renderIndex(groups, undefined, worldSitemapNames(worldFiles, noindex)), {
+  // Data Partners (Pedro, 2026-12-17 SEO audit): the B2B page is indexable and listed through its own partners file.
+  return new Response(renderIndex(groups, undefined, [...worldSitemapNames(worldFiles, noindex), "partners"]), {
     headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400" },
   });
 }

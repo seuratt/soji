@@ -11,7 +11,7 @@ export type Program = (typeof PROGRAMS)[number];
 export const isProgram = (v: unknown): v is Program => typeof v === "string" && (PROGRAMS as readonly string[]).includes(v);
 
 /**
- * The referral link Pedro was given (same for the three programmes). Its UTMs belong to the partner: never change them.
+ * The referral link Pedro was given (same for the three programs). Its UTMs belong to the partner: never change them.
  * Used only by the secondary "Already sure? Register directly" button and pasted by hand in replies.
  */
 export const REFERRAL_LINK =
@@ -63,7 +63,7 @@ export const RETENTION_MONTHS = 12;
 
 /**
  * Free and personal mailbox providers: step 1 asks for a work e-mail (the person must speak for a company, and the Video
- * programme requires the company's own domain). Lower-case domains; subdomains of these count too.
+ * program requires the company's own domain). Lower-case domains; subdomains of these count too.
  */
 export const FREE_EMAIL_DOMAINS = new Set([
   "gmail.com", "googlemail.com", "hotmail.com", "hotmail.co.uk", "hotmail.fr", "hotmail.de", "hotmail.it", "hotmail.es", "outlook.com", "outlook.fr",
@@ -103,6 +103,7 @@ export type LeadInput = {
   privacy: true;
   updates: boolean;
   src: string | null;
+  ref: string | null;
 };
 
 export type LeadError = "name" | "email" | "free_email" | "company" | "role" | "program" | "authority" | "privacy";
@@ -132,18 +133,31 @@ export function parseLead(raw: unknown, locales: readonly string[]): { ok: true;
   const tools = Array.isArray(b.tools) ? [...new Set(b.tools.filter((t): t is string => (TOOLS as readonly string[]).includes(t as string)))] : [];
   const locale = typeof b.locale === "string" && locales.includes(b.locale) ? b.locale : "en";
   const src = text(b.src, 191) || null;
+  const ref = cleanRef(b.ref);
   return {
     ok: true,
-    lead: { locale, program: b.program as Program, name, email, company, role, country, companyStatus, peakHeadcount, tools, authority: true, privacy: true, updates: b.updates === true, src },
+    lead: { locale, program: b.program as Program, name, email, company, role, country, companyStatus, peakHeadcount, tools, authority: true, privacy: true, updates: b.updates === true, src, ref },
   };
 }
 
 /** utm_source|utm_medium|utm_campaign from the landing URL (null when none). */
+const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"] as const;
+
+/** Every utm_* on the landing as "utm_source=x&utm_medium=y…" (values cleaned, 191 chars max), or null. */
 export function srcFromParams(params: Record<string, string | string[] | undefined>): string | null {
-  const one = (k: string) => {
-    const v = params[k];
-    return (Array.isArray(v) ? v[0] : v)?.replace(/[|\s]+/g, "-").slice(0, 60) ?? "";
-  };
-  const parts = [one("utm_source"), one("utm_medium"), one("utm_campaign")];
-  return parts.some(Boolean) ? parts.join("|") : null;
+  const parts: string[] = [];
+  for (const k of UTM_KEYS) {
+    const raw = params[k];
+    const v = (Array.isArray(raw) ? raw[0] : raw)?.replace(/[&=|\s]+/g, "-").replace(/[^\p{L}\p{N}._~-]/gu, "").slice(0, 60);
+    if (v) parts.push(`${k}=${v}`);
+  }
+  return parts.length ? parts.join("&").slice(0, 191) : null;
+}
+
+/** The ?src= slug the outreach links carry (…/data-partners?src=acme-liquidators): lower-case a-z, 0-9, - _ . only, 80 max. */
+export function cleanRef(v: unknown): string | null {
+  const raw = Array.isArray(v) ? v[0] : v;
+  if (typeof raw !== "string") return null;
+  const slug = raw.toLowerCase().trim().replace(/\s+/g, "-").replace(/[^a-z0-9._-]/g, "").slice(0, 80);
+  return slug || null;
 }

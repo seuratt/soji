@@ -1,14 +1,14 @@
 {
   "meta": {
-    "title": "Trasformi in valore i dati di lavoro della sua azienda | SOJI Data Partners",
-    "description": "I laboratori di IA danno in licenza dati aziendali interni (Slack, Teams, documenti, storico dei progetti, lavoro registrato) per addestrare i modelli. Se la sua azienda ha chiuso o ha anni di lavoro documentato, scopra gratuitamente se può rientrare nel programma.",
+    "title": "Dati di lavoro della sua azienda in licenza per addestrare l'IA | SOJI",
+    "description": "I laboratori di IA prendono in licenza dati di lavoro come la cronologia Slack e i documenti. Startup chiusa, liquidatore o azienda attiva? Verifica gratis.",
     "ogTag": "Data Partners"
   },
   "header": { "label": "Data Partners", "cta": "Verifichi l'idoneità" },
   "hero": {
     "notice": "Questa pagina è per le aziende, non per chi cerca lavoro.",
-    "h1a": "I dati di lavoro della sua azienda potrebbero valere",
-    "h1b": "più di quanto pensa.",
+    "h1a": "Conceda in licenza i dati di lavoro della sua azienda",
+    "h1b": "per addestrare l'IA.",
     "lede": "I laboratori di IA danno in licenza dati aziendali interni, come lo storico di Slack e Teams, la documentazione e i registri dei progetti, per addestrare i propri modelli. Se la sua azienda ha chiuso, o ha anni di lavoro ben documentato, l'azienda di dati per l'addestramento dell'IA con cui collaboriamo potrebbe fare un'offerta. La aiutiamo a scoprirlo, senza alcun costo.",
     "cta": "Verifichi l'idoneità",
     "how": "Come funziona",
@@ -16,8 +16,8 @@
   },
   "who": {
     "eyebrow": "A chi è rivolto",
-    "title": "Tre tipi di azienda,",
-    "serif": "tre programmi.",
+    "title": "Startup chiuse, aziende attive",
+    "serif": "e piccoli team.",
     "basedIn": "Con sede in",
     "any": "Qualsiasi paese",
     "usFirst": "Stati Uniti ora; mercati occidentali in seguito",
@@ -48,7 +48,7 @@
   },
   "how": {
     "eyebrow": "Come funziona",
-    "title": "Quattro passaggi.",
+    "title": "Come funziona la licenza, in quattro passaggi.",
     "serif": "Ognuno è una sua decisione.",
     "s1t": "Risponda ad alcune domande",
     "s1b": "Cinque campi, un minuto. Un secondo passaggio è facoltativo.",
@@ -85,8 +85,8 @@
   },
   "why": {
     "eyebrow": "Perché parlare prima con noi",
-    "title": "Una risposta chiara",
-    "serif": "prima di tutto.",
+    "title": "Una risposta chiara per fondatori,",
+    "serif": "liquidatori e curatori fallimentari.",
     "w1t": "Spiegazione in parole semplici",
     "w1b": "Cosa sono i programmi, chi può decidere e cosa chiedere, senza gergo.",
     "w2t": "Una verifica preliminare onesta",
@@ -94,10 +94,21 @@
     "w3t": "Una risposta di una persona in 24 ore",
     "w3b": "Da Pedro Serra, non da un bot. Nessun costo, nessun obbligo."
   },
+  "behind": {
+    "eyebrow": "Chi c'è dietro",
+    "title": "Pedro Serra,",
+    "serif": "SOJI Studio.",
+    "body": "SOJI Studio gestisce hiring.sojistudio.com, un sito di lavoro per l'addestramento dell'IA e il lavoro da remoto, da Amadora (Portogallo). Pedro legge ogni richiesta e risponde entro 24 ore.",
+    "linkedin": "Pedro su LinkedIn",
+    "pressLabel": "Da leggere",
+    "pressSource": "MIT Technology Review, 13 ottobre 2026",
+    "altTitle": "Altre opzioni",
+    "alt": "Esistono marketplace con più acquirenti, ad esempio per i liquidatori che devono cercare il prezzo migliore. Noi le presentiamo un acquirente; confronti se necessario."
+  },
   "faq": {
     "eyebrow": "Domande frequenti",
-    "title": "Prima di",
-    "serif": "decidere.",
+    "title": "Domande sulla licenza",
+    "serif": "di Slack e dei dati aziendali.",
     "items": [
       { "q": "È legale?", "a": "Dipende dai suoi contratti e dalla sua giurisdizione. I termini di conformità sono concordati direttamente tra lei e il partner. Si confronti con il suo legale prima di accettare qualsiasi cosa." },
       { "q": "E la privacy dei dipendenti?", "a": "Il partner illustra il proprio processo per i dati personali. Noi non facciamo affermazioni in merito: lo chieda direttamente al partner e coinvolga il suo legale." },

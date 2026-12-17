@@ -52,7 +52,7 @@ export function DirectLink({ label, locale }: { label: string; locale: string })
       className="btn btn-g btn-lg"
       href={REFERRAL_LINK}
       target="_blank"
-      rel="noopener"
+      rel="sponsored noopener"
       onClick={() => track("data_partner_link_clicked", { locale, placement: "form" })}
     >
       {label} <Icon id="arrow" className="arr" />
@@ -119,7 +119,7 @@ function check(s: State, step: 1 | 2): LeadError[] {
 }
 
 /**
- * The lead form (brief §11–12). Step 1: name, work e-mail, company, role, programme. Step 2 (optional details): country,
+ * The lead form (brief §11–12). Step 1: name, work e-mail, company, role, program. Step 2 (optional details): country,
  * status, peak headcount, tools, then the authority and privacy checkboxes and the optional updates box. One submission at
  * the end. The country warning never blocks: the lead is saved either way.
  */
@@ -129,6 +129,7 @@ export function LeadForm({
   countries,
   turnstileKey,
   src,
+  refSlug,
   privacyHref,
   initialProgram,
 }: {
@@ -137,6 +138,7 @@ export function LeadForm({
   countries: { code: string; name: string }[];
   turnstileKey: string | null;
   src: string | null;
+  refSlug: string | null;
   privacyHref: string;
   initialProgram?: Program;
 }) {
@@ -148,8 +150,22 @@ export function LeadForm({
   const [done, setDone] = React.useState(false);
   const [token, setToken] = React.useState<string | null>(null);
   const top = React.useRef<HTMLDivElement>(null);
+  // Where the visit came from (?src= slug and utm_*): kept for this tab, so a reload or a hop to another
+  // language without the query still credits the outreach link that brought the company here.
+  const origin = React.useRef<{ src: string | null; ref: string | null }>({ src, ref: refSlug });
+  React.useEffect(() => {
+    try {
+      if (src || refSlug) sessionStorage.setItem("dp-origin", JSON.stringify({ src, ref: refSlug }));
+      else {
+        const saved = JSON.parse(sessionStorage.getItem("dp-origin") || "null") as { src?: string | null; ref?: string | null } | null;
+        if (saved) origin.current = { src: saved.src ?? null, ref: saved.ref ?? null };
+      }
+    } catch {
+      /* storage blocked: the query on this page load is all we have */
+    }
+  }, [src, refSlug]);
 
-  // A programme card's "Check if you qualify" (#check?p=video) preselects its programme.
+  // A program card's "Check if you qualify" (#check?p=video) preselects its program.
   React.useEffect(() => {
     const pick = (e: Event) => {
       const p = (e as CustomEvent<string>).detail;
@@ -191,7 +207,7 @@ export function LeadForm({
       const r = await fetch("/api/data-partners/lead", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...s, locale, src, turnstile: token }),
+        body: JSON.stringify({ ...s, locale, src: origin.current.src, ref: origin.current.ref, turnstile: token }),
       });
       const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; errors?: LeadError[] };
       if (r.ok && j.ok) {
@@ -378,7 +394,7 @@ export function LeadForm({
   );
 }
 
-/** Programme card button: scrolls to the form and preselects that programme. */
+/** Program card button: scrolls to the form and preselects that program. */
 export function PickProgram({ program, label }: { program: Program; label: string }) {
   return (
     <a

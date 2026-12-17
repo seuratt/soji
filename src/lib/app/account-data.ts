@@ -74,6 +74,11 @@ export const ACCOUNT_TABLES = [
   "proReferral",
   // APP-555 r3 · renewal-date changes (founder free month, invite days) of the account's subscription.
   "subscriptionExtension",
+  // Avi agent (17/12) · followed companies, found jobs, web searches and the weekly-repeat choice.
+  "aviFollow",
+  "aviFind",
+  "aviSearch",
+  "aviPrefs",
   // Site table (MySQL): Tech & Startups clicks, exported and deleted with the account.
   "techJobApply",
 ] as const;
@@ -215,6 +220,7 @@ export async function exportAccount(accountId: string) {
     subscriptionState: billing,
     serviceMessages,
     subscriptionChanges,
+    avi: await aviExport(accountId),
     renewalExtensions: extensions.map((x) => ({ kind: x.kind === "BONUS" ? "founder_free_month" : "invite_days", days: Math.round(x.seconds / 86_400), afterPaidPeriodEnding: x.paidEnd, status: x.status, appliedAt: x.appliedAt, removedAt: x.removedAt })),
     trialNotices,
     hourSessions: strip(sessions),
@@ -307,6 +313,10 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.proReferralCode.deleteMany({ where: { accountId } }),
     client.proReferral.deleteMany({ where: { accountId } }),
     client.subscriptionExtension.deleteMany({ where: { accountId } }),
+    client.aviFind.deleteMany({ where: { accountId } }),
+    client.aviSearch.deleteMany({ where: { accountId } }),
+    client.aviFollow.deleteMany({ where: { accountId } }),
+    client.aviPrefs.deleteMany({ where: { accountId } }),
     client.subscriptionLock.deleteMany({ where: { subscriptionId: { in: extSubs } } }),
     // F2-I4: an invited account deleted later still counts toward its inviter's monthly limit: the row stays, anonymised.
     client.proReferral.updateMany({ where: { inviteeId: accountId }, data: { ipHash: null, deviceHash: null } }),
@@ -363,4 +373,15 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
   // Tech & Startups clicks (site, MySQL) go on both backends; on MySQL this runs after the account is anonymised.
   await prisma.techJobApply.deleteMany({ where: { accountId } });
   return { stripeSubId: acc?.stripeSubId ?? null };
+}
+
+/** Avi agent · what Avi keeps for the person (the found jobs themselves are public roles and stay in the job base). */
+async function aviExport(accountId: string) {
+  const [follows, finds, searches, prefs] = await Promise.all([
+    appDb().aviFollow.findMany({ where: { accountId }, select: { ats: true, board: true, company: true, createdAt: true, lastCheckedAt: true } }),
+    appDb().aviFind.findMany({ where: { accountId }, select: { jobRef: true, title: true, company: true, url: true, origin: true, level: true, why: true, createdAt: true } }),
+    appDb().aviSearch.findMany({ where: { accountId }, select: { status: true, weekly: true, found: true, good: true, createdAt: true, finishedAt: true } }),
+    appDb().aviPrefs.findUnique({ where: { accountId }, select: { weeklySearch: true, nextSearchAt: true } }),
+  ]);
+  return { follows, finds, searches, prefs };
 }

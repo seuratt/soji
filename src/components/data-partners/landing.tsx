@@ -359,7 +359,7 @@ export function DataPartnersLanding({ locale, src, refSlug, turnstileKey }: Land
               <Head eyebrow={c.behind.eyebrow} title={c.behind.title} serif={c.behind.serif} />
               <p className="bio">{c.behind.body}</p>
               {FOUNDER_LINKEDIN && (
-                <a className="li" href={FOUNDER_LINKEDIN} target="_blank" rel="noopener me">
+                <a className="li" href={FOUNDER_LINKEDIN} target="_blank" rel="me noopener">
                   {c.behind.linkedin} <Icon id="arrow" className="arr" />
                 </a>
               )}

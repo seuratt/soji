@@ -7,8 +7,8 @@ import { PRO_NORMAL } from "@/lib/pro/waves";
  */
 export const FOUNDER_NAME = "Pedro Serra";
 export const SAME_AS: string[] = [];
-/** Pedro's LinkedIn (asked 2026-12-17 for /data-partners "Who's behind this"): empty until he sends it; the link hides while empty. */
-export const FOUNDER_LINKEDIN = "";
+/** Pedro's LinkedIn (asked 2026-12-17 for /data-partners "Who's behind this"): sent 2026-12-17; the link hides if this is ever emptied. */
+export const FOUNDER_LINKEDIN = "https://www.linkedin.com/in/pedro-miguel-serra-65b5a4218/";
 
 export const founderJsonLd = () => ({
   "@type": "Person",

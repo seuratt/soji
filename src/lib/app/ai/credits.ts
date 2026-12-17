@@ -25,7 +25,9 @@ import { PRO_CREDITS, type ProPeriod } from "@/lib/pro/onda-b";
  *   Spends of items inside the current period are capped by how far the period really went past its allowance, so when a
  *   plan-paid item of the same period fails later, the freed plan credits cover the extra-paid one and the extras come back.
  */
-export const CREDIT_COST = { FULL: 3, MESSAGE: 1, LETTER: 1, REVIEW: 2, LANGUAGE: 2, CREATE: 2 } as const;
+// SEARCH: the Avi's web search outside our base (SPEC_AVI_AGENTE 2026-12-17), 2 for every plan, Pro included; an AviSearch row
+// counts while QUEUED/RUNNING/DONE, so a technical failure or fewer than 3 good matches (FAILED/REFUNDED) gives the 2 back.
+export const CREDIT_COST = { FULL: 3, MESSAGE: 1, LETTER: 1, REVIEW: 2, LANGUAGE: 2, CREATE: 2, SEARCH: 2 } as const;
 export type CreditCostKind = keyof typeof CREDIT_COST;
 /** `pro` is the monthly plan's (and offered Pro's) 40; quarter/year subscriptions get `PRO_CREDITS[period]`. */
 export const PLAN_CREDITS = { free: 3, pass: 10, pro: PRO_CREDITS.month } as const;
@@ -200,5 +202,5 @@ export function chargeCredits(a: Pick<CreditAllowance, "left" | "planLeft">, cos
 }
 
 /** Costs the UI shows next to the counter ("esta preparação usa 3"). */
-export const CREDIT_COSTS_FOR_UI = { full: CREDIT_COST.FULL, message: CREDIT_COST.MESSAGE, letter: CREDIT_COST.LETTER, cv: CREDIT_COST.REVIEW } as const;
+export const CREDIT_COSTS_FOR_UI = { full: CREDIT_COST.FULL, message: CREDIT_COST.MESSAGE, letter: CREDIT_COST.LETTER, cv: CREDIT_COST.REVIEW, search: CREDIT_COST.SEARCH } as const;
 export type CreditCosts = typeof CREDIT_COSTS_FOR_UI;

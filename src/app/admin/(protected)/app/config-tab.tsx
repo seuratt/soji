@@ -204,6 +204,19 @@ export async function ConfigTab({ params }: { params: Record<string, string | st
               <Input id="prepLettersPreview" name="prepLettersPreview" defaultValue={settings.prepLettersPreview.join(", ")} placeholder="you@example.com" />
             </Field>
             <Field>
+              <Label htmlFor="aviAgent">Avi agent: paste link, follow companies, web search, assisted applying (avi_agent)</Label>
+              <select id="aviAgent" name="aviAgent" defaultValue={settings.aviAgent} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
+                <option value="off">Off: no Avi bar</option>
+                <option value="preview">Preview: only the e-mails below</option>
+                <option value="on">On: everyone</option>
+              </select>
+              <span className="text-sm text-muted-foreground">Avi bar at the top of Hoje. Paste link (Pro, 30/day) and follow companies (Pro, 25) need no AI; web search costs 2 credits for every plan (back on a technical failure or fewer than 3 good matches); answers for the application form come with the letter + message. Never applies for anyone.</span>
+              <Label htmlFor="aviAgentPreview" className="mt-2">Avi preview e-mails (comma separated)</Label>
+              <Input id="aviAgentPreview" name="aviAgentPreview" defaultValue={settings.aviAgentPreview.join(", ")} placeholder="you@example.com" />
+              <Label htmlFor="aviMonthlyCapEur" className="mt-2">Avi AI spend: monthly cap (€, 0 = no cap)</Label>
+              <Input id="aviMonthlyCapEur" name="aviMonthlyCapEur" inputMode="decimal" defaultValue={String(settings.aviMonthlyCapEur)} className="max-w-32" />
+            </Field>
+            <Field>
               <input type="hidden" name="ondaBForm" value="1" />
               <Label htmlFor="ondaB">Onda B: new prices, no free week for new accounts, weekly job limit, sale moments (onda_b)</Label>
               <select id="ondaB" name="ondaB" defaultValue={settings.ondaB} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">

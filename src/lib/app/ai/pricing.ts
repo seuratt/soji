@@ -54,14 +54,22 @@ export function priceFor(model: string, env: Record<string, string | undefined> 
   return out;
 }
 
-export type TokenUsage = { model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };
+/** `webSearches`: server-side web_search requests in the call (Avi agent), billed per search on top of the tokens. */
+export type TokenUsage = { model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; webSearches?: number };
+
+/** Claude API web_search: $10 per 1000 searches (Pedro's figures, 2026-12-17) = 10 000 micro-dollars each. Override with AI_PRICE_WEB_SEARCH (dollars per search). */
+export function webSearchMicroUsd(env: Record<string, string | undefined> = process.env): number {
+  const n = Number(env.AI_PRICE_WEB_SEARCH);
+  return env.AI_PRICE_WEB_SEARCH !== undefined && Number.isFinite(n) && n >= 0 ? Math.round(n * 1_000_000) : 10_000;
+}
 
 /** Cost of one call in millionths of a dollar (integer, so sums never drift). `inputTokens` are the uncached ones. */
 export function costMicroUsd(u: TokenUsage, env: Record<string, string | undefined> = process.env): number {
   const p = priceFor(u.model, env);
   const n = (x: number) => (Number.isFinite(x) && x > 0 ? x : 0);
   // $ per MTok × tokens = micro-dollars exactly.
-  return Math.round(n(u.inputTokens) * p.input + n(u.outputTokens) * p.output + n(u.cacheReadTokens) * p.cacheRead + n(u.cacheWriteTokens) * p.cacheWrite);
+  const searches = u.model.startsWith(FREE_MODEL_PREFIX) ? 0 : n(u.webSearches ?? 0) * webSearchMicroUsd(env);
+  return Math.round(n(u.inputTokens) * p.input + n(u.outputTokens) * p.output + n(u.cacheReadTokens) * p.cacheRead + n(u.cacheWriteTokens) * p.cacheWrite + searches);
 }
 
 export const microUsdToEur = (micro: number, env: Record<string, string | undefined> = process.env) => (micro / 1_000_000) * eurPerUsd(env);

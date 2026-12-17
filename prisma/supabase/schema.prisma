@@ -1496,6 +1496,76 @@ model CvFirstDraft {
   @@index([expiresAt])
 }
 
+model AviFollow {
+  id            String    @id @default(cuid())
+  accountId     String    @db.VarChar(191)
+  /// greenhouse | lever | ashby | workday
+  ats           String    @db.VarChar(16)
+  /// The board key the readers use (Greenhouse/Lever/Ashby board token; Workday "tenant/site" path)
+  board         String    @db.VarChar(160)
+  company       String    @db.VarChar(160)
+  /// Ids of the open postings seen at the last check (the next check tells the new ones apart)
+  knownIds      Json
+  lastCheckedAt DateTime? @db.Timestamptz(3)
+  createdAt     DateTime @db.Timestamptz(3) @default(now())
+
+  @@unique([accountId, ats, board])
+  @@index([lastCheckedAt])
+}
+
+model AviFind {
+  id        String    @id @default(cuid())
+  accountId String    @db.VarChar(191)
+  /// link | follow | search
+  origin    String    @db.VarChar(8)
+  searchId  String?   @db.VarChar(191)
+  /// The job as the App opens it: "world:<slug>"
+  jobRef    String    @db.VarChar(220)
+  title     String    @db.VarChar(300)
+  company   String    @db.VarChar(160)
+  url       String    @db.VarChar(1000)
+  /// "Porque te serve" line (search) or null
+  why       String?   @db.VarChar(300)
+  /// Match level at the time it was found: strong | good | weak
+  level     String?   @db.VarChar(8)
+  seenAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime @db.Timestamptz(3) @default(now())
+
+  @@unique([accountId, jobRef])
+  @@index([accountId, createdAt])
+}
+
+model AviSearch {
+  id         String    @id @default(cuid())
+  accountId  String    @db.VarChar(191)
+  /// QUEUED | RUNNING | DONE count 2 credits; FAILED | REFUNDED give them back
+  status     String    @db.VarChar(10) @default("QUEUED")
+  weekly     Boolean   @default(false)
+  /// Live progress: steps done of steps planned
+  step       Int       @default(0)
+  steps      Int       @default(4)
+  found      Int       @default(0)
+  good       Int       @default(0)
+  /// technical | few_good | cap | … (why the credits came back)
+  reason     String?   @db.VarChar(40)
+  claimedAt  DateTime? @db.Timestamptz(3)
+  finishedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime @db.Timestamptz(3) @default(now())
+
+  @@index([status, createdAt])
+  @@index([accountId, createdAt])
+}
+
+model AviPrefs {
+  accountId    String    @id @db.VarChar(191)
+  /// "Repetir todas as semanas": a search (2 credits) each week until turned off
+  weeklySearch Boolean   @default(false)
+  nextSearchAt DateTime? @db.Timestamptz(3)
+  updatedAt    DateTime @db.Timestamptz(3) @updatedAt
+
+  @@index([weeklySearch, nextSearchAt])
+}
+
 model JobPrep {
   id              String    @id @default(cuid())
   accountId       String

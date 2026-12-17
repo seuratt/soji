@@ -16,7 +16,9 @@ import {
  *
  * Before 2026-12-13 this was APP-559's weekly pool of uses (`aiPoolCounts`, kept below for older callers and diagnostics).
  */
-type PoolDb = Pick<Prisma.TransactionClient, "jobPrep" | "aiCvRequest" | "proCredit">;
+type PoolDb = Pick<Prisma.TransactionClient, "jobPrep" | "aiCvRequest" | "proCredit" | "aviSearch">;
+/** AviSearch statuses that hold their 2 credits (FAILED and REFUNDED give them back). */
+export const AVI_SEARCH_COUNTED = ["QUEUED", "RUNNING", "DONE"];
 type CreditDb = PoolDb & Pick<Prisma.TransactionClient, "proGrant" | "billingState">;
 
 export type CreditEnt = { paid: boolean; trialLimited: boolean; freePrep?: boolean; readOnly?: boolean; granted?: boolean };
@@ -55,7 +57,8 @@ async function passLeftover(accountId: string, pass: { startsAt: Date; endsAt: D
     db.jobPrep.findMany({ where: { accountId, status: { in: JOB_PREP_COUNTED }, freeRegen: false, pairOf: null, createdAt }, select: { kind: true } }),
     db.aiCvRequest.findMany({ where: { accountId, status: { in: CV_AI_COUNTED }, createdAt }, select: { kind: true } }),
   ]);
-  return Math.max(0, PLAN_CREDITS.pass - [...preps, ...cvs].reduce((s, r) => s + creditCost(r.kind), 0));
+  const searches = await db.aviSearch.count({ where: { accountId, status: { in: AVI_SEARCH_COUNTED }, createdAt } });
+  return Math.max(0, PLAN_CREDITS.pass - [...preps, ...cvs].reduce((s, r) => s + creditCost(r.kind), 0) - searches * creditCost("SEARCH"));
 }
 
 /**
@@ -82,7 +85,8 @@ export async function aiCreditState(accountId: string, ent: CreditEnt, now: Date
     db.aiCvRequest.findMany({ where: { accountId, status: { in: CV_AI_COUNTED }, ...created }, select: { kind: true } }),
     db.proCredit.findMany({ where: { accountId, kind: { in: CREDIT_KINDS } }, select: { kind: true, qty: true, ref: true } }),
   ]);
-  const spent = [...preps, ...cvs].reduce((s, r) => s + creditCost(r.kind), 0);
+  const searches = await db.aviSearch.count({ where: { accountId, status: { in: AVI_SEARCH_COUNTED }, ...created } });
+  const spent = [...preps, ...cvs].reduce((s, r) => s + creditCost(r.kind), 0) + searches * creditCost("SEARCH");
 
   // Granted extras: packs (Stripe session ref "cs_…") and CV_REVIEW/AI_CREDIT grants always; JOB_PREP rewards only while the
   // reward switch is on and not in the free week (APP-554 G7 rule).
@@ -123,7 +127,8 @@ async function countedItemTimes(ids: string[], db: PoolDb): Promise<Map<string, 
     db.jobPrep.findMany({ where: { id: { in: ids }, status: { in: JOB_PREP_COUNTED } }, select: { id: true, createdAt: true } }),
     db.aiCvRequest.findMany({ where: { id: { in: ids }, status: { in: CV_AI_COUNTED } }, select: { id: true, createdAt: true } }),
   ]);
-  return new Map([...a, ...b].map((r) => [r.id, r.createdAt]));
+  const c = await db.aviSearch.findMany({ where: { id: { in: ids }, status: { in: AVI_SEARCH_COUNTED } }, select: { id: true, createdAt: true } });
+  return new Map([...a, ...b, ...c].map((r) => [r.id, r.createdAt]));
 }
 
 /** CV AI rows paid with a CV_REVIEW pack credit (ProCredit qty -1, ref = the row): outside the old weekly pool (M11). */

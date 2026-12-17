@@ -11,11 +11,12 @@ import { costMicroUsd, microUsdToEur, type TokenUsage } from "./pricing";
  * admin totals, the daily e-mail alert and the monthly cap. No CV or message text ever reaches these rows.
  */
 /** "VERIFY" (round 9): the Haiku 5.5 second-pass verifier, recorded separately. */
-export const AI_USAGE_KINDS = ["JOB_PREP", "MESSAGE", "LETTER", "REVIEW", "LANGUAGE", "CREATE", "VERIFY"] as const;
+/** "AVI_PARSE" / "AVI_SEARCH" (2026-12-17): the Avi agent reading a pasted job ad and searching the web (queue "AVI"). */
+export const AI_USAGE_KINDS = ["JOB_PREP", "MESSAGE", "LETTER", "REVIEW", "LANGUAGE", "CREATE", "VERIFY", "AVI_PARSE", "AVI_SEARCH"] as const;
 export type AiUsageKind = (typeof AI_USAGE_KINDS)[number];
 export const AI_USAGE_OUTCOMES = ["ok", "rejected", "refusal", "max_tokens", "error", "injection"] as const;
 export type AiUsageOutcome = (typeof AI_USAGE_OUTCOMES)[number];
-export type AiQueue = "JOB_PREP" | "CV_AI";
+export type AiQueue = "JOB_PREP" | "CV_AI" | "AVI";
 
 /** What the worker sends with a result or a failure. Anything malformed is dropped (a bad report must never block a result). */
 export type WorkerUsage = TokenUsage & { attempt: number; outcome: AiUsageOutcome; /** index of the call inside its claim (every attempt, Codex run, fallback and verifier call; R3-I2) */ call?: number };

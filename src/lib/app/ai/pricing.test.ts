@@ -26,4 +26,10 @@ describe("AI prices (APP-559)", () => {
     expect(costMicroUsd({ model: "codex-default", inputTokens: 50_000, outputTokens: 9_000, cacheReadTokens: 10_000, cacheWriteTokens: 0 }, {})).toBe(0);
     expect(priceFor("codexy", {}).output).toBe(25);
   });
+
+  it("adds $0.01 per web search (Avi agent), never for Codex runs", () => {
+    expect(costMicroUsd({ model: "claude-sonnet-5-5", inputTokens: 1000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, webSearches: 5 }, {})).toBe(2_000 + 50_000);
+    expect(costMicroUsd({ model: "claude-sonnet-5-5", inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, webSearches: 2 }, { AI_PRICE_WEB_SEARCH: "0.02" })).toBe(40_000);
+    expect(costMicroUsd({ model: "codex-default", inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, webSearches: 9 }, {})).toBe(0);
+  });
 });

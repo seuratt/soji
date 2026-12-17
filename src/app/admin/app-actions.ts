@@ -49,7 +49,7 @@ export async function saveAppSettings(fd: FormData) {
     if (Number.isInteger(cap) && cap >= 0 && cap <= 100_000) await setAppSetting("app_seat_cap", String(cap), tx);
     await setAppSetting("pro_early_days", "0", tx);
     // APP-559: AI daily alert and monthly cap, in euros (only valid amounts are stored).
-    for (const [field, key] of [["aiDailyAlertEur", "ai_daily_alert_eur"], ["aiMonthlyCapEur", "ai_monthly_cap_eur"]] as const) {
+    for (const [field, key] of [["aiDailyAlertEur", "ai_daily_alert_eur"], ["aiMonthlyCapEur", "ai_monthly_cap_eur"], ["aviMonthlyCapEur", "avi_monthly_cap_eur"]] as const) {
       if (!fd.has(field)) continue;
       const v = parseEuros(String(fd.get(field)), NaN);
       if (Number.isFinite(v)) await setAppSetting(key, String(v), tx);
@@ -70,6 +70,8 @@ export async function saveAppSettings(fd: FormData) {
     if (fd.has("ondaC")) await setAppSetting("onda_c", parseUiV2Mode(String(fd.get("ondaC"))), tx);
     if (fd.has("ondaCPreview")) await setAppSetting("onda_c_preview", parseUiV2Preview(String(fd.get("ondaCPreview"))).join(","), tx);
     if (fd.has("cvFirst")) await setAppSetting("cv_first", parseUiV2Mode(String(fd.get("cvFirst"))), tx);
+    if (fd.has("aviAgent")) await setAppSetting("avi_agent", parseUiV2Mode(String(fd.get("aviAgent"))), tx);
+    if (fd.has("aviAgentPreview")) await setAppSetting("avi_agent_preview", parseUiV2Preview(String(fd.get("aviAgentPreview"))).join(","), tx);
     if (fd.has("passwordAuth")) await setAppSetting("password_auth", parseUiV2Mode(String(fd.get("passwordAuth"))), tx);
     if (fd.has("cvFirstPreview")) await setAppSetting("cv_first_preview", parseUiV2Preview(String(fd.get("cvFirstPreview"))).join(","), tx);
     if (fd.has("cvFirstIpHour")) await setAppSetting("cv_first_ip_hour", String(parseCount(String(fd.get("cvFirstIpHour")), 5, 1, 100)), tx);

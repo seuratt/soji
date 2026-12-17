@@ -19,8 +19,8 @@ export const APP_ADMISSIONS_KEY = "app_admissions_open";
  */
 export const APP_PUBLIC_LAUNCH_KEY = "app_public_launch";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview" | "onda_b" | "onda_b_preview" | "onda_b_since" | "onda_b_anchor" | "onda_b_moments" | "free_job_details_week" | "onda_c" | "onda_c_preview" | "app_v3" | "app_v3_preview" | "cv_studio_public" | "cv_first" | "cv_first_preview" | "cv_first_ip_hour" | "cv_first_daily_cap" | "prep_letters" | "prep_letters_preview" | "password_auth";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview", "onda_b", "onda_b_preview", "onda_b_since", "onda_b_anchor", "onda_b_moments", "free_job_details_week", "onda_c", "onda_c_preview", "app_v3", "app_v3_preview", "cv_studio_public", "cv_first", "cv_first_preview", "cv_first_ip_hour", "cv_first_daily_cap", "prep_letters", "prep_letters_preview", "password_auth"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview" | "onda_b" | "onda_b_preview" | "onda_b_since" | "onda_b_anchor" | "onda_b_moments" | "free_job_details_week" | "onda_c" | "onda_c_preview" | "app_v3" | "app_v3_preview" | "cv_studio_public" | "cv_first" | "cv_first_preview" | "cv_first_ip_hour" | "cv_first_daily_cap" | "prep_letters" | "prep_letters_preview" | "password_auth" | "avi_agent" | "avi_agent_preview" | "avi_monthly_cap_eur";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview", "onda_b", "onda_b_preview", "onda_b_since", "onda_b_anchor", "onda_b_moments", "free_job_details_week", "onda_c", "onda_c_preview", "app_v3", "app_v3_preview", "cv_studio_public", "cv_first", "cv_first_preview", "cv_first_ip_hour", "cv_first_daily_cap", "prep_letters", "prep_letters_preview", "password_auth", "avi_agent", "avi_agent_preview", "avi_monthly_cap_eur"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -104,6 +104,11 @@ export type AppSettings = {
   prepLettersPreview: string[];
   /** Sign-up and login with a password (Pedro 17/12, fewer auth e-mails): off (e-mail code, as since 13/12) · preview (only pages opened with `?pw=1`) · on (everyone). Sign-up confirms the e-mail with a link. */
   passwordAuth: UiV2Mode;
+  /** Avi agent (SPEC_AVI_AGENTE 2026-12-17): paste a job link, follow companies, web search outside our base, assisted applying (off · preview · on). */
+  aviAgent: UiV2Mode;
+  aviAgentPreview: string[];
+  /** The Avi's own monthly AI budget in euros (Claude fallback + web search), apart from the App's cap. Reached: searches pause until the 1st. 0 = no cap. */
+  aviMonthlyCapEur: number;
   /**
    * Onda B (sales plan 2026-12-13): new prices (7-day pass 6,90 €, 19 €/month, 45 €/3 months, 190 €/year), no free week for
    * accounts created after `ondaBSince`, 1 free AI preparation, the weekly limit of job details opened in the App and the sale
@@ -178,6 +183,7 @@ export const parseAiExecutor = (raw: string | undefined): AiExecutor => (raw?.tr
 
 export const DEFAULT_AI_DAILY_ALERT_EUR = 10;
 export const DEFAULT_AI_MONTHLY_CAP_EUR = 100;
+export const DEFAULT_AVI_MONTHLY_CAP_EUR = 25;
 /** A euro amount from an AppSetting: 0–100 000, two decimals; anything else → the default. */
 export function parseEuros(raw: string | undefined, fallback: number): number {
   const v = raw?.trim().replace(",", ".");
@@ -251,6 +257,9 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     prepLetters: parseUiV2Mode(get("prep_letters")),
     prepLettersPreview: parseUiV2Preview(get("prep_letters_preview")),
     passwordAuth: parseUiV2Mode(get("password_auth")),
+    aviAgent: parseUiV2Mode(get("avi_agent")),
+    aviAgentPreview: parseUiV2Preview(get("avi_agent_preview")),
+    aviMonthlyCapEur: parseEuros(get("avi_monthly_cap_eur"), DEFAULT_AVI_MONTHLY_CAP_EUR),
     ondaB: parseUiV2Mode(get("onda_b")),
     ondaBPreview: parseUiV2Preview(get("onda_b_preview")),
     ondaBSince: parseSince(get("onda_b_since")),

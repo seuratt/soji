@@ -93,7 +93,7 @@ export async function jobPrepUsage(accountId: string, ent: Entitlement, now: Dat
  * @deprecated 2026-12-13: extra (pack/reward) AI credits left, in CREDITS, for a Pro account (`aiCreditState(...).extra`).
  * Kept for older callers and tests.
  */
-export async function extraPrepCredits(accountId: string, db: Pick<Prisma.TransactionClient, "proCredit" | "jobPrep" | "aiCvRequest" | "proGrant" | "billingState"> = appDb(), ent: CreditEnt = { paid: true, trialLimited: false }): Promise<number> {
+export async function extraPrepCredits(accountId: string, db: Pick<Prisma.TransactionClient, "proCredit" | "jobPrep" | "aiCvRequest" | "proGrant" | "billingState" | "aviSearch"> = appDb(), ent: CreditEnt = { paid: true, trialLimited: false }): Promise<number> {
   return (await aiCreditState(accountId, ent, new Date(), db)).extra;
 }
 

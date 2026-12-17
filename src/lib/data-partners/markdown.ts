@@ -39,7 +39,7 @@ export function dataPartnersMarkdown(locale: string): string {
     "",
     ...[c.looks.d1, c.looks.d2, c.looks.d3, c.looks.d4, c.looks.d5, c.looks.d6].map((d) => `- ${d}`),
     "",
-    `## ${c.worth.title} ${c.worth.serif}`,
+    `## ${c.worth.title}`,
     "",
     `- **${range("defunct")}** ${c.worth.a}`,
     `- **${range("video")}** ${c.worth.b}`,

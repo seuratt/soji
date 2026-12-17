@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Instrument_Serif, Noto_Sans_Devanagari } from "next/font/google";
+import { Inter, Noto_Sans_Devanagari } from "next/font/google";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -15,7 +15,6 @@ import "../../globals.css";
  * header, footer, menus, newsletter pop-up or apply prompt. Only consent, analytics and the page-hit counter are shared.
  */
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const serif = Instrument_Serif({ weight: "400", style: "italic", subsets: ["latin"], variable: "--font-dp-serif" });
 const devanagari = Noto_Sans_Devanagari({ variable: "--font-devanagari", subsets: ["devanagari"], display: "swap", preload: false });
 
 export function generateStaticParams() {
@@ -33,7 +32,7 @@ export default async function PartnersLayout({ children, params }: { children: R
   setRequestLocale(locale);
   const all = (await getMessages()) as Record<string, unknown>;
   return (
-    <html lang={locale} className={`${inter.variable} ${serif.variable} ${devanagari.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang={locale} className={`${inter.variable} ${devanagari.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="theme-dark min-h-full bg-[#0d0e14]">
         <PageHitBeacon />
         <AnalyticsScripts />

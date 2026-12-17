@@ -49,12 +49,13 @@ export const Icon = ({ id, className }: { id: string; className?: string }) => (
 export function DirectLink({ label, locale }: { label: string; locale: string }) {
   return (
     <a
+      className="btn btn-g btn-lg"
       href={REFERRAL_LINK}
       target="_blank"
       rel="noopener"
       onClick={() => track("data_partner_link_clicked", { locale, placement: "form" })}
     >
-      {label} <Icon id="arrow" />
+      {label} <Icon id="arrow" className="arr" />
     </a>
   );
 }

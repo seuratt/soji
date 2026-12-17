@@ -157,6 +157,13 @@ export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps)
             <img src="/logos/soji-wordmark-white.png" alt="SOJI" width={74} height={20} />
             <span>{c.header.label}</span>
           </a>
+          <nav className="jump" aria-label={c.who.eyebrow}>
+            {cards.map((card) => (
+              <a key={card.p} href={`#p-${card.p}`}>
+                {c.who[card.p].title}
+              </a>
+            ))}
+          </nav>
           <a className="btn btn-p" href="#check">
             {c.header.cta}
           </a>
@@ -169,10 +176,6 @@ export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps)
           <span className="hero-glow" aria-hidden="true" />
           <div className="wrap">
             <div className="hero-copy">
-              <p className="notice rv">
-                <Icon id="info" />
-                {c.hero.notice}
-              </p>
               <h1 className="rv d1">
                 {c.hero.h1a} <span className="ser">{c.hero.h1b}</span>
               </h1>
@@ -186,6 +189,14 @@ export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps)
                 </a>
               </div>
               <p className="micro rv d4">{c.hero.micro}</p>
+              <nav className="hero-jump rv d4" aria-label={c.who.eyebrow}>
+                {cards.map((card) => (
+                  <a key={card.p} href={`#p-${card.p}`}>
+                    {c.who[card.p].title}
+                    <Icon id="arrow" className="arr" />
+                  </a>
+                ))}
+              </nav>
             </div>
           </div>
         </section>
@@ -197,7 +208,7 @@ export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps)
               {cards.map((card, i) => {
                 const k = c.who[card.p];
                 return (
-                  <article key={card.p} className={`gc in d${i + 1}`}>
+                  <article key={card.p} id={`p-${card.p}`} className={`gc in d${i + 1}`}>
                     <Pic k={card.pic} alt={c.img[card.p]} />
                     <div className="gt">
                       <h3>{k.title}</h3>
@@ -289,7 +300,7 @@ export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps)
                   {c.worth.eyebrow}
                 </span>
                 <h3 style={{ marginTop: 18, fontSize: 30, letterSpacing: "-.03em" }}>
-                  {c.worth.title} <span className="ser">{c.worth.serif}</span>
+                  {c.worth.title}
                 </h3>
                 <div className="figs">
                   <div className="fig">
@@ -368,11 +379,9 @@ export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps)
             <div className="in d1">
               <LeadForm copy={c.form} locale={locale} countries={countries} turnstileKey={turnstileKey} src={src} privacyHref={privacyHref} />
               <div className="direct">
-                <div>
-                  <b>{c.form.directTitle}</b>
-                  <small>{c.form.directNote}</small>
-                </div>
+                <b>{c.form.directTitle}</b>
                 <DirectLink label={c.form.direct} locale={locale} />
+                <small>{c.form.directNote}</small>
               </div>
             </div>
           </div>

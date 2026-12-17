@@ -5,7 +5,7 @@ import { DataPartnersLanding } from "@/components/data-partners/landing";
 import { dpCopy } from "@/lib/data-partners/copy";
 import { srcFromParams } from "@/lib/data-partners/programs";
 import { dpTurnstileSiteKey } from "@/lib/data-partners/turnstile";
-import { jsonLdString, localizedUrl, pageAlternates, socialImages } from "@/lib/seo";
+import { jsonLdString, localizedUrl, pageAlternates } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 /**
@@ -22,7 +22,8 @@ const PAGE_UPDATED = "2026-12-17";
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale } = await params;
   const c = dpCopy(locale);
-  const social = socialImages(c.meta.title, c.meta.ogTag);
+  const og = `${SITE_URL}/data-partners/og.jpg`;
+  const social = { openGraph: { images: [{ url: og, width: 1200, height: 630, alt: c.meta.title }] }, twitter: { images: [og] } };
   return {
     title: { absolute: c.meta.title },
     description: c.meta.description,

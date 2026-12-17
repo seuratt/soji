@@ -7,7 +7,7 @@ import { localizedPath } from "@/lib/seo";
 import { COUNTRY_CODES } from "@/lib/cv/countries";
 import { DP_INTL, dpCopy, formatRange } from "@/lib/data-partners/copy";
 import { DEFUNCT_COUNTRIES, ENTERPRISE_NOW, RANGES, type Program } from "@/lib/data-partners/programs";
-import { DirectLink, DpReveal, Icon, LeadForm, PickProgram } from "./dp-client";
+import { DirectLink, DpReveal, Icon, LeadForm, LoopPic, PickProgram } from "./dp-client";
 import "./dp.css";
 
 /**
@@ -15,33 +15,31 @@ import "./dp.css";
  * Until a file exists the slot shows a quiet gradient (plus its file name and size outside production).
  */
 const PICS = {
-  hero: { file: "hero.webp", w: 1600, h: 1000 },
-  heroMobile: { file: "hero-mobile.webp", w: 1080, h: 1350 },
-  defunct: { file: "card-defunct.webp", w: 1200, h: 900 },
-  enterprise: { file: "card-enterprise.webp", w: 1200, h: 900 },
-  video: { file: "card-video.webp", w: 1200, h: 900 },
-  trust: { file: "trust.webp", w: 1200, h: 900 },
+  hero: { file: "hero.webp", w: 1600, h: 1000, loop: "hero-loop.webp" },
+  heroMobile: { file: "hero-mobile.webp", w: 1080, h: 1350, loop: "hero-mobile-loop.webp" },
+  defunct: { file: "card-defunct-still.webp", w: 1200, h: 900, loop: "card-defunct.webp" },
+  enterprise: { file: "card-enterprise-still.webp", w: 1200, h: 900, loop: "card-enterprise.webp" },
+  video: { file: "card-video-still.webp", w: 1200, h: 900, loop: "card-video.webp" },
+  trust: { file: "trust-still.webp", w: 1200, h: 900, loop: "trust.webp" },
+  how: { file: "how-it-works-still.webp", w: 2400, h: 600, loop: "how-it-works.webp" },
 } as const;
 type PicKey = keyof typeof PICS;
 const has = (k: PicKey) => existsSync(path.join(process.cwd(), "public", "data-partners", PICS[k].file));
 
+/** Each picture is a light still that LoopPic swaps for its animated WebP loop on the client. */
 function Pic({ k, alt, eager, className }: { k: PicKey; alt: string; eager?: boolean; className?: string }) {
   const p = PICS[k];
   if (has(k)) {
-    // The hero has its own portrait crop on phones when Pedro provides it.
-    const mobile = k === "hero" && has("heroMobile") ? PICS.heroMobile : null;
+    // The hero has its own portrait crop on phones.
+    const m = k === "hero" && has("heroMobile") ? PICS.heroMobile : null;
     return (
-      <div className={`pic ${className ?? ""}`}>
-        <picture>
-          {mobile && <source media="(max-width:700px)" srcSet={`/data-partners/${mobile.file}`} width={mobile.w} height={mobile.h} />}
-          { }
-          <img src={`/data-partners/${p.file}`} width={p.w} height={p.h} alt={alt} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding="async" />
-        </picture>
+      <div className={`pic pic-${k} ${className ?? ""}`}>
+        <LoopPic still={p} loop={p.loop} mobile={m ? { still: m, loop: m.loop } : undefined} alt={alt} eager={eager} />
       </div>
     );
   }
   return (
-    <div className={`pic ph ${className ?? ""}`} role="img" aria-label={alt}>
+    <div className={`pic ph pic-${k} ${className ?? ""}`} role="img" aria-label={alt}>
       {process.env.NODE_ENV !== "production" && (
         <span className="phl">
           {p.file} · {p.w}×{p.h}
@@ -232,6 +230,7 @@ export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps)
         <section className="s" id="how" style={{ scrollMarginTop: 40 }}>
           <div className="wrap">
             <Head eyebrow={c.how.eyebrow} title={c.how.title} serif={c.how.serif} />
+            <Pic k="how" alt={c.img.how} className="in" />
             <ol className="steps">
               {([1, 2, 3, 4] as const).map((n) => (
                 <li key={n} className={`in d${Math.min(3, n)}`}>

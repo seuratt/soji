@@ -390,3 +390,74 @@ export function PickProgram({ program, label }: { program: Program; label: strin
     </a>
   );
 }
+
+type Frame = { file: string; w: number; h: number };
+/**
+ * A still picture that turns into its animated loop once it is near the screen (the hero: once the page has
+ * loaded), so the multi-megabyte loops never hold back the first paint. Reduced motion and Save-Data keep the still.
+ */
+export function LoopPic({
+  still,
+  loop,
+  mobile,
+  alt,
+  eager,
+}: {
+  still: Frame;
+  loop: string;
+  mobile?: { still: Frame; loop: string };
+  alt: string;
+  eager?: boolean;
+}) {
+  const ref = React.useRef<HTMLImageElement>(null);
+  const [moving, setMoving] = React.useState(false);
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || conn?.saveData) return;
+    let done = false;
+    const start = () => {
+      if (done) return;
+      done = true;
+      const phone = mobile && window.matchMedia("(max-width:700px)").matches;
+      const pre = new Image();
+      pre.onload = () => setMoving(true);
+      pre.src = `/data-partners/${phone ? mobile.loop : loop}`;
+    };
+    if (eager) {
+      if (document.readyState === "complete") start();
+      else window.addEventListener("load", start, { once: true });
+      return () => window.removeEventListener("load", start);
+    }
+    const io = new IntersectionObserver(
+      (es) => {
+        if (es.some((e) => e.isIntersecting)) {
+          io.disconnect();
+          start();
+        }
+      },
+      { rootMargin: "300px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [eager, loop, mobile]);
+  const src = (f: Frame, l: string) => `/data-partners/${moving ? l : f.file}`;
+  return (
+    <picture>
+      {mobile && (
+        <source media="(max-width:700px)" srcSet={src(mobile.still, mobile.loop)} width={mobile.still.w} height={mobile.still.h} />
+      )}
+      <img
+        ref={ref}
+        src={src(still, loop)}
+        width={still.w}
+        height={still.h}
+        alt={alt}
+        loading={eager ? "eager" : "lazy"}
+        fetchPriority={eager ? "high" : undefined}
+        decoding="async"
+      />
+    </picture>
+  );
+}

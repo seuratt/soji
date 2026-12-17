@@ -383,9 +383,8 @@ export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps)
         <div className="wrap">
           <p className="disc">{c.footer.disclosure}</p>
           <div className="row">
-            {/* TODO(Pedro, D7): door number of the address is still missing. */}
             <span>
-              {c.footer.signed} · Av. da República, 2610-047 Amadora, Portugal · {c.footer.companies}
+              {c.footer.signed} · Avenida da República 11, 2610-047 Amadora, Portugal · {c.footer.companies}
             </span>
             <a href={privacyHref}>{c.footer.privacy}</a>
           </div>

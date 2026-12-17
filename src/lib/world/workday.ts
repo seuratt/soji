@@ -329,7 +329,10 @@ export async function worldWorkdaySlice(budgetMs = 80_000, deps: Deps = defaultD
   }
 
   // Sites taken off the list: their postings leave.
-  const gone = (await db.worldWorkdayPosting.groupBy({ by: ["site"], where: { state: { not: "closed" } } })).map((g) => g.site).filter((k) => !byKey.has(k));
+  // DISTINCT on the site index alone (one entry per site): the old groupBy filtered on state and read every posting, over the
+  // site user's 2 s limit at today's size (2026-12-17). dropSite then reads only the postings of a site that left the list.
+  const sitesStored = await db.$queryRaw<{ site: string }[]>`SELECT DISTINCT site FROM WorldWorkdayPosting`;
+  const gone = sitesStored.map((g) => g.site).filter((k) => !byKey.has(k));
   for (const k of gone) report.closed += await dropSite(k, new Date());
 
   if (Date.now() < deadline) {

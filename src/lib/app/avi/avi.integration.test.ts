@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
  * soji_world_test). No network: the fetch is a fake. Run with scripts/test-integration.sh (pg_dual soji_pg_avi) or:
  * SOJI_AVI_TEST=1 WORLD_DATABASE_URL=mysql://root@127.0.0.1:3306/soji_world_test npx vitest run <this file>
  */
+vi.mock("@/lib/mail/transactional", () => ({ sendTransactional: async () => ({ ok: true, provider: "dev" }) }));
 vi.mock("@/lib/app/settings", async (orig) => {
   const real = await orig<typeof import("@/lib/app/settings")>();
   return { ...real, getAppSettings: async () => ({ ...real.parseAppSettings(() => undefined), aviAgent: "on" }) };
@@ -74,12 +75,62 @@ describe.skipIf(!run)("Avi · paste a job link", () => {
   it("an unrelated role comes back weak; a page without a posting is refused; free accounts are refused", async () => {
     const r = await pasteLink({ id: accountId, email: `${TAG}@example.test` }, pro, `https://careers.example.org/${TAG}/nurse`, now, { fetchImpl, resolve });
     expect(r.ok && r.card.level).toBe("weak");
-    expect(await pasteLink({ id: accountId, email: null }, pro, `https://careers.example.org/${TAG}/about`, now, { fetchImpl, resolve })).toEqual({ ok: false, error: "not_a_job" });
-    expect(await pasteLink({ id: accountId, email: null }, { paid: false, readOnly: false }, `https://careers.example.org/${TAG}/designer`, now, { fetchImpl, resolve })).toEqual({ ok: false, error: "pro_only" });
+    expect(await pasteLink({ id: accountId, email: "" }, pro, `https://careers.example.org/${TAG}/about`, now, { fetchImpl, resolve })).toEqual({ ok: false, error: "not_a_job" });
+    expect(await pasteLink({ id: accountId, email: "" }, { paid: false, readOnly: false }, `https://careers.example.org/${TAG}/designer`, now, { fetchImpl, resolve })).toEqual({ ok: false, error: "pro_only" });
   });
 
   it("stops at 30 links a day", async () => {
     await appDb().aviFind.createMany({ data: Array.from({ length: 30 }, (_, i) => ({ accountId, origin: "link", jobRef: `world:${TAG}-cap-${i}`, title: "x", company: "x", url: "https://x.test", createdAt: now })) });
-    expect(await pasteLink({ id: accountId, email: null }, pro, `https://careers.example.org/${TAG}/designer`, now, { fetchImpl, resolve })).toEqual({ ok: false, error: "daily_cap" });
+    expect(await pasteLink({ id: accountId, email: "" }, pro, `https://careers.example.org/${TAG}/designer`, now, { fetchImpl, resolve })).toEqual({ ok: false, error: "daily_cap" });
+  });
+});
+
+describe.skipIf(!run)("Avi · follow a company", () => {
+  let accountId = "";
+  const board = `${TAG}board`;
+  let jobs: { id: number; title: string }[] = [{ id: 1, title: "Product Designer" }];
+  const gh = (async (input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.endsWith("/robots.txt")) return new Response("", { status: 404 });
+    if (url === `https://boards-api.greenhouse.io/v1/boards/${board}/jobs?content=true`)
+      return new Response(JSON.stringify({ jobs: jobs.map((j) => ({ id: j.id, title: j.title, absolute_url: `https://job-boards.greenhouse.io/${board}/jobs/${j.id}`, location: { name: "Lisbon, Portugal" }, first_published: "2026-12-15T00:00:00Z", content: `<p>${long}</p>`, company_name: `${TAG} Follow Co` })) }), { status: 200 });
+    return new Response("", { status: 404 });
+  }) as typeof fetch;
+  beforeAll(async () => {
+    vi.stubEnv("APP_DB", testAppDb());
+    const a = await prisma.academyLearner.create({ data: { email: `${TAG}f@example.test`, name: "Avi follow", locale: "pt", plan: "ACTIVE", currentPeriodEnd: new Date(Date.now() + 20 * 86_400_000) } });
+    accountId = a.id;
+    await prisma.proProfile.create({ data: { accountId, headline: "Product designer", targetTitles: ["Product Designer"], seniority: "mid" } });
+  });
+  afterAll(async () => {
+    await appDb().aviFind.deleteMany({ where: { accountId } });
+    await appDb().aviFollow.deleteMany({ where: { accountId } });
+    await appDb().appNotification.deleteMany({ where: { accountId } });
+    await prisma.proProfile.deleteMany({ where: { accountId } });
+    await prisma.academyLearner.deleteMany({ where: { id: accountId } });
+    await wdb().worldJob.deleteMany({ where: { company: { startsWith: TAG } } });
+  });
+
+  it("follows, then announces only roles that appear later (bell + e-mail), once", async () => {
+    const { followCompany, checkFollows, FOLLOW_EVERY_MS } = await import("./follow");
+    const f = await followCompany({ id: accountId, email: "" }, pro, { ats: "greenhouse", board }, now, { fetchImpl: gh, resolve });
+    expect(f).toEqual({ ok: true, company: `${TAG} Follow Co`, open: 1 });
+    jobs = [...jobs, { id: 2, title: "Senior Product Designer" }];
+    const later = new Date(now.getTime() + FOLLOW_EVERY_MS + 1000);
+    const r = await checkFollows(later, { deps: { fetchImpl: gh, resolve } });
+    expect(r).toMatchObject({ boards: 1, failed: 0, announced: 1 });
+    const finds = await appDb().aviFind.findMany({ where: { accountId, origin: "follow" } });
+    expect(finds.map((x) => x.title)).toEqual(["Senior Product Designer"]);
+    expect(await appDb().appNotification.count({ where: { accountId, kind: "NEW_JOBS" } })).toBe(1);
+    // Not due again until 6 hours later; and nothing new → nothing announced.
+    expect((await checkFollows(new Date(later.getTime() + 60_000), { deps: { fetchImpl: gh, resolve } })).boards).toBe(0);
+    expect((await checkFollows(new Date(later.getTime() + FOLLOW_EVERY_MS + 1000), { deps: { fetchImpl: gh, resolve } })).announced).toBe(0);
+  });
+
+  it("refuses free accounts and a 26th company", async () => {
+    const { followCompany } = await import("./follow");
+    expect(await followCompany({ id: accountId, email: "" }, { paid: false, readOnly: false }, { ats: "greenhouse", board }, now)).toEqual({ ok: false, error: "pro_only" });
+    await appDb().aviFollow.createMany({ data: Array.from({ length: 24 }, (_, i) => ({ accountId, ats: "lever", board: `${TAG}-${i}`, company: "x", knownIds: [] })) });
+    expect(await followCompany({ id: accountId, email: "" }, pro, { ats: "lever", board: `${TAG}-new` }, now)).toEqual({ ok: false, error: "limit" });
   });
 });

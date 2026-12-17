@@ -71,24 +71,28 @@ function loader(deps: ReadDeps) {
 
 const daysOld = (iso: string | null, now: Date) => (iso ? (now.getTime() - new Date(iso).getTime()) / 86_400_000 : null);
 
+/** Every role on one ATS board, as world inputs (talent pools left out). Throws when the board cannot be read. */
+export async function readAtsBoard(ats: AviAts, board: string, load: (url: string, as?: "json" | "text") => Promise<unknown>): Promise<WorldInput[]> {
+  if (ats === "workable") {
+    const read = await DETAIL_READERS.workable(board, load);
+    return read.jobs.map((j) => ({
+      id: j.id, company: j.company, title: j.title, location: j.location, countries: j.countries, url: j.url, applyUrl: j.applyUrl ?? null, postedAt: j.postedAt ?? null,
+      source: "workable", board: `workable:${board}`, workMode: j.workplace === "remote" ? "remote" : j.workplace === "hybrid" ? "hybrid" : "onsite", salary: j.salary ?? null,
+      description: htmlToStructuredText(read.html.get(j.id.slice("workable:".length)) ?? "") || j.description,
+    }));
+  }
+  const src = TECH_SOURCES.find((s) => s.id === ats);
+  if (!src) throw new Error("unknown ats");
+  return worldInputs(ats, board, await src.read(board, load));
+}
+
+/** A board reader through the public-address guard, with the timeout and size cap (for the follow cron). */
+export const boardLoader = (deps: ReadDeps = {}) => loader(deps);
+
 /** One role of an ATS board by its id. */
 async function readFromAts(ref: AtsRef, load: ReturnType<typeof loader>): Promise<WorldInput | null> {
   if (!ref.jobId) return null;
-  if (ref.ats === "workable") {
-    const read = await DETAIL_READERS.workable(ref.board, load);
-    const j = read.jobs.find((x) => x.id === `workable:${ref.board}:${ref.jobId}`);
-    if (!j) return null;
-    const html = read.html.get(`${ref.board}:${ref.jobId}`) ?? "";
-    return {
-      id: j.id, company: j.company, title: j.title, location: j.location, countries: j.countries, url: j.url, applyUrl: j.applyUrl ?? null, postedAt: j.postedAt ?? null,
-      source: "workable", board: `workable:${ref.board}`, workMode: j.workplace === "remote" ? "remote" : j.workplace === "hybrid" ? "hybrid" : "onsite", salary: j.salary ?? null,
-      description: htmlToStructuredText(html) || j.description,
-    };
-  }
-  const src = TECH_SOURCES.find((s) => s.id === ref.ats) ?? null;
-  const read = src ? await src.read(ref.board, load) : null;
-  if (!read) return null;
-  return worldInputs(ref.ats, ref.board, read).find((i) => i.id === `${ref.ats}:${ref.board}:${ref.jobId}`) ?? null;
+  return (await readAtsBoard(ref.ats, ref.board, load)).find((i) => i.id === `${ref.ats}:${ref.board}:${ref.jobId}`) ?? null;
 }
 
 type Posting = { title: string; company: string; location: string; remote: boolean; description: string; datePosted: string | null; validThrough: string | null };

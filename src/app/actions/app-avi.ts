@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { pasteLink, type AviCard, type PasteError } from "@/lib/app/avi/service";
+import { followCompany, unfollowCompany, type FollowError } from "@/lib/app/avi/follow";
 import { trustedClientIp } from "@/lib/client-ip";
 import { createRateLimiter } from "@/lib/rate-limit";
 
@@ -17,4 +18,18 @@ export async function aviPasteLink(url: string): Promise<{ ok: true; card: AviCa
   const ip = trustedClientIp(await headers());
   if (!perAccount.check(account.id).ok || !perIp.check(ip).ok) return { ok: false, error: "slow_down" };
   return pasteLink(account, ent, url);
+}
+
+/** "Seguir empresa" from an Avi card (the board comes from the card's ATS address). */
+export async function aviFollow(input: { ats: string; board: string }): Promise<{ ok: true; company: string; open: number } | { ok: false; error: FollowError | "signed_out" | "slow_down" }> {
+  const { account, ent } = await currentAccess();
+  if (!account) return { ok: false, error: "signed_out" };
+  if (!perAccount.check(account.id).ok) return { ok: false, error: "slow_down" };
+  return followCompany(account, ent, input);
+}
+
+export async function aviUnfollow(id: string) {
+  const { account } = await currentAccess();
+  if (!account) return { ok: false as const };
+  return unfollowCompany(account, id);
 }

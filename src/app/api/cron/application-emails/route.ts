@@ -18,6 +18,7 @@ import { reconcileDueCheckouts } from "@/lib/app/checkout-reconcile";
 import { sendTrialNotices } from "@/lib/app/trial-notices";
 import { sendOndaCMails } from "@/lib/app/onda-c-mail";
 import { releaseIdleAdminSeats } from "@/lib/pro/idle-seats";
+import { runAviCron } from "@/lib/app/avi/cron";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -81,6 +82,13 @@ async function handle(req: Request) {
         return null;
       })
     : null;
+  // Avi agent: followed companies (no AI) and stuck searches. Short budget; quiet while avi_agent is off.
+  const avi = appOn && appSettings.aviAgent !== "off"
+    ? await runAviCron(new Date(), 25_000).catch((err) => {
+        console.error("runAviCron failed:", err);
+        return null;
+      })
+    : null;
   // Welcome and day-3 emails first (small), then the weekly digest with what is left of the daily limit.
   const lifecycle = await runLifecycle().catch((err) => {
     console.error("runLifecycle failed:", err);
@@ -101,7 +109,7 @@ async function handle(req: Request) {
     console.error("runTelegramAlerts failed:", err);
     return null;
   });
-  return NextResponse.json({ ok: true, ...summary, purged, purgedHits, purgedCv, aiHealth: aiHealth ? { ok: aiHealth.ok, problems: aiHealth.problems } : undefined, early, jobsMirror, dataCleanup, reminders, trialNotices, ondaC, idleSeats, lifecycle, newsletter, campaigns, telegram });
+  return NextResponse.json({ ok: true, ...summary, purged, purgedHits, purgedCv, aiHealth: aiHealth ? { ok: aiHealth.ok, problems: aiHealth.problems } : undefined, early, jobsMirror, dataCleanup, reminders, trialNotices, ondaC, idleSeats, avi, lifecycle, newsletter, campaigns, telegram });
 }
 
 export const GET = handle;

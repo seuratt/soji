@@ -820,6 +820,14 @@ Peças da gamificação "estilo Duolingo, sem culpa" (sequência diária pequena
 - **O que é:** o avião de papel da SOJI, coach caloroso e divertido, sério nas rejeições. `MASCOT_POSES`: celebrar, pensar, consolar, lembrar, acenar, dormir (pausa), chama e bau. `MASCOT_SIZES`: `sm` 48 (notas), `coach` 88 (linha de coach, G1), `md` 80, `lg` 120 px (diálogo do marco); tamanho fixo, sem CLS; `srcset` 160w/320w para ficar nítido em ecrãs 2×. `<picture>` com WebP + PNG de 160 e 320 px em `public/app/mascot/` (`mascotSrc(pose, ext)`).
 - **Quando usar:** linha de coach a 88 px no cartão de missões (pose pelo estado: lembrar, celebrar com o baú aberto, dormir em pausa) e no topo do Progresso (chama com sequência, dormir em pausa, consolar após rejeição, acenar no início); celebrar (diálogo do marco); bau (baú das missões). Nunca como ícone de botão nem acima de 160 px (para maior, vetorizar).
 
+
+#### MascotSay · `v2/ui/mascot-say.tsx` · Avi (trazido da branch de gamificação, 17/12)
+```tsx
+<MascotSay pose="pensar">Estas são as tuas vagas.</MascotSay>
+<MascotSay pose="acenar" layout="stack">A tua conta está pronta!</MascotSay>
+```
+- **O que é:** o Avi (nome da mascote, Pedro 15/12) a falar: `Mascot` decorativo + balão (`p.v2-say-bubble`) com a frase. `layout="side"` (omissão) põe o balão à direita com a ponta virada para o Avi; `stack` põe o balão por cima e o Avi centrado, com um pequeno balançar só sem reduzir movimento. `size` é o de `Mascot` (`xl` 160 px, só no layout empilhado). `live` põe `aria-live="polite"` no balão para frases que mudam; `id` deixa ligar o balão a um título.
+- **Quando usar:** nas boas-vindas do wizard CV primeiro (`/app/start/welcome`: oferta Pro, 3 ecrãs de tutorial, "Agora, a tua vaga"). Uma frase curta por ecrã; o título real continua num `v2-sr-only` para leitores de ecrã. A oferta usa `.v2-cfw-fly` (o Avi entra a voar, depois balança).
 #### StreakFlame · `v2/ui/streak-flame.tsx`
 `<StreakFlame days={5} state={streakState(todayDone, paused)} label="5 dias seguidos, tarefa de hoje feita" freezes={1} freezesLabel="1 congelamento" />`
 - **Estados:** `done` (chama cheia âmbar), `pending` (só contorno), `paused` (lua, cinzento). O estado está na forma do ícone **e** no texto `label` (leitor de ecrã); nunca só na cor. `freezes` junta o floco de neve com quantos congelamentos estão guardados. `size="lg"` para Progresso (fundo `--v2-warn-soft`).

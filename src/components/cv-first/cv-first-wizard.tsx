@@ -663,6 +663,12 @@ export function CvFirstWizard(p: CvFirstProps) {
                         </ul>
                       </div>
                     )}
+                    {/* Pedro 17/12: the other jobs say the message can be written in the App. */}
+                    {i > 0 && (
+                      <p className="v2-meta v2-cf-inapp" data-testid="cv-first-inapp">
+                        <Sparkles aria-hidden="true" /> {t.result.inApp}
+                      </p>
+                    )}
                     {i === 0 && offer?.status === "READY" && (
                       <div className="v2-cf-message" data-testid="cv-first-message">
                         <p className="v2-meta">{fillCf(t.result.messageTitle, { job: j.title })}</p>

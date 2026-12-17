@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils";
  */
 export const MASCOT_POSES = ["celebrar", "pensar", "consolar", "lembrar", "acenar", "dormir", "chama", "bau"] as const;
 export type MascotPose = (typeof MASCOT_POSES)[number];
-/** sm 48 (inline notes), coach 88 (coach lines, G1), md 80, lg 120 (milestone dialog). */
-export const MASCOT_SIZES = { sm: 48, md: 80, coach: 88, lg: 120 } as const;
+/** sm 48 (inline notes), coach 88 (coach lines, G1), md 80, lg 120 (milestone dialog), xl 160 (Avi hero screens, fase 1). */
+export const MASCOT_SIZES = { sm: 48, md: 80, coach: 88, lg: 120, xl: 160 } as const;
 
 /** The two files of a pose (1× and 2× for a size up to 160 px). */
 export function mascotSrc(pose: MascotPose, ext: "webp" | "png") {

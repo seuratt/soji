@@ -17,6 +17,7 @@ import { entryJobRef } from "@/lib/app/preparation";
 import { ondaAFor } from "@/lib/app/onda-a-server";
 import { teaserSplit } from "@/lib/app/onda-a";
 import { profileToPrefs } from "@/lib/app/match-adapter";
+import { PLAN_CREDITS, PRO_CREDITS } from "@/lib/app/ai/credits";
 
 export const dynamic = "force-dynamic";
 
@@ -99,6 +100,7 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         // Funnel wave 0 (F1.1): signed up from this job and the profile is still empty → the panel asks 2 questions + the CV.
         entrySlug={account.entryJobSlug && profileIsEmpty(profile) ? entryJobRef(account.entryJobSlug) : null}
         // Onda A: levels + "Para ti" on the free plan; the match offer after applying (no usable profile yet); weekly alerts.
+        giftNote={giftRefs.length ? { week: ondaB.on ? ondaB.settings.freeJobDetailsWeek : null, credits: PLAN_CREDITS.free, pro: PRO_CREDITS.month } : null}
         ondaB={!ent.paid && ondaB.on ? panelOndaBCopy(l, ondaB.settings.ondaBAnchor, ondaB.settings.ondaBMoments) : null}
         onda={onda ? { teaser, lockedStrong: split?.lockedStrong ?? 0, matchHref: teaser || (fullProfile && profileToPrefs(fullProfile)) ? null : appPath(l, "/onboarding"), alert: pref?.frequency === "WEEKLY" || pref?.frequency === "OFF" ? pref.frequency : null } : null}
         giftRefs={giftRefs}

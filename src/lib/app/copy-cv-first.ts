@@ -26,7 +26,7 @@ export type CvFirstCopy = {
     messageLater: string; messageFailed: string; next: string; done: string; pending: string; running: string;
   };
   result: {
-    title: string; titleNoName: string; none: string; noneBody: string; why: string; origin: string; match: string; messageTitle: string; copy: string; copied: string;
+    title: string; titleNoName: string; none: string; noneBody: string; why: string; origin: string; match: string; messageTitle: string; inApp: string; copy: string; copied: string;
     others: string; cta: string; editAnswers: string; level: string;
   };
   account: { title: string; body: string; name: string; back: string };
@@ -72,7 +72,7 @@ const en: CvFirstCopy = {
   },
   result: {
     title: "{name}, {n} jobs fit you", titleNoName: "{n} jobs fit you", none: "No jobs fit yet", noneBody: "Change your answers or come back tomorrow: new jobs come in every day.",
-    why: "Why you", origin: "The job you came from", match: "{p}% match", messageTitle: "Your message for {job}", copy: "Copy", copied: "Copied",
+    why: "Why you", origin: "The job you came from", match: "{p}% match", messageTitle: "Your message for {job}", inApp: "In the App you can write the message for this job too.", copy: "Copy", copied: "Copied",
     others: "{n} more jobs with their message when you save", cta: "Save and see all", editAnswers: "Change answers", level: "{p}%",
   },
   account: { title: "Save your progress", body: "We send a code to your e-mail. Your account keeps your CV, your answers and the message.", name: "Name", back: "Back" },
@@ -118,7 +118,7 @@ const pt: CvFirstCopy = {
   },
   result: {
     title: "{name}, {n} vagas encaixam contigo", titleNoName: "{n} vagas encaixam contigo", none: "Ainda não há vagas que encaixem", noneBody: "Muda as respostas ou volta amanhã: entram vagas novas todos os dias.",
-    why: "Porque tu", origin: "A vaga de onde vieste", match: "{p}% de match", messageTitle: "A tua mensagem para {job}", copy: "Copiar", copied: "Copiado",
+    why: "Porque tu", origin: "A vaga de onde vieste", match: "{p}% de match", messageTitle: "A tua mensagem para {job}", inApp: "Na App também vais conseguir gerar a mensagem para esta vaga.", copy: "Copiar", copied: "Copiado",
     others: "Mais {n} vagas com a sua mensagem quando guardares", cta: "Guardar e ver todas", editAnswers: "Mudar respostas", level: "{p}%",
   },
   account: { title: "Guarda o teu progresso", body: "Enviamos um código para o teu email. A tua conta fica com o CV, as respostas e a mensagem.", name: "Nome", back: "Voltar" },
@@ -164,7 +164,7 @@ const es: CvFirstCopy = {
   },
   result: {
     title: "{name}, {n} ofertas encajan contigo", titleNoName: "{n} ofertas encajan contigo", none: "Aún no hay ofertas que encajen", noneBody: "Cambia tus respuestas o vuelve mañana: entran ofertas nuevas cada día.",
-    why: "Por qué tú", origin: "La oferta de la que vienes", match: "{p}% de match", messageTitle: "Tu mensaje para {job}", copy: "Copiar", copied: "Copiado",
+    why: "Por qué tú", origin: "La oferta de la que vienes", match: "{p}% de match", messageTitle: "Tu mensaje para {job}", inApp: "En la App también podrás generar el mensaje para esta oferta.", copy: "Copiar", copied: "Copiado",
     others: "{n} ofertas más con su mensaje cuando guardes", cta: "Guardar y ver todas", editAnswers: "Cambiar respuestas", level: "{p}%",
   },
   account: { title: "Guarda tu progreso", body: "Te enviamos un código a tu email. Tu cuenta guarda tu CV, tus respuestas y el mensaje.", name: "Nombre", back: "Volver" },
@@ -210,7 +210,7 @@ const fr: CvFirstCopy = {
   },
   result: {
     title: "{name}, {n} offres vous correspondent", titleNoName: "{n} offres vous correspondent", none: "Aucune offre ne correspond encore", noneBody: "Changez vos réponses ou revenez demain : de nouvelles offres arrivent chaque jour.",
-    why: "Pourquoi vous", origin: "L'offre d'où vous venez", match: "{p} % de match", messageTitle: "Votre message pour {job}", copy: "Copier", copied: "Copié",
+    why: "Pourquoi vous", origin: "L'offre d'où vous venez", match: "{p} % de match", messageTitle: "Votre message pour {job}", inApp: "Dans l'App, vous pourrez aussi générer le message pour cette offre.", copy: "Copier", copied: "Copié",
     others: "{n} autres offres avec leur message en enregistrant", cta: "Enregistrer et tout voir", editAnswers: "Changer les réponses", level: "{p} %",
   },
   account: { title: "Enregistrez votre progression", body: "Nous envoyons un code à votre e-mail. Votre compte garde votre CV, vos réponses et le message.", name: "Nom", back: "Retour" },
@@ -256,7 +256,7 @@ const de: CvFirstCopy = {
   },
   result: {
     title: "{name}, {n} Stellen passen zu dir", titleNoName: "{n} Stellen passen zu dir", none: "Noch keine passenden Stellen", noneBody: "Ändere deine Antworten oder komm morgen wieder: Jeden Tag kommen neue Stellen dazu.",
-    why: "Warum du", origin: "Die Stelle, von der du kommst", match: "{p} % Match", messageTitle: "Deine Nachricht für {job}", copy: "Kopieren", copied: "Kopiert",
+    why: "Warum du", origin: "Die Stelle, von der du kommst", match: "{p} % Match", messageTitle: "Deine Nachricht für {job}", inApp: "In der App kannst du auch die Nachricht für diese Stelle erstellen.", copy: "Kopieren", copied: "Kopiert",
     others: "{n} weitere Stellen mit Nachricht, wenn du speicherst", cta: "Speichern und alle ansehen", editAnswers: "Antworten ändern", level: "{p} %",
   },
   account: { title: "Speichere deinen Fortschritt", body: "Wir schicken dir einen Code per E-Mail. Dein Konto behält Lebenslauf, Antworten und Nachricht.", name: "Name", back: "Zurück" },
@@ -302,7 +302,7 @@ const it: CvFirstCopy = {
   },
   result: {
     title: "{name}, {n} offerte fanno per te", titleNoName: "{n} offerte fanno per te", none: "Ancora nessuna offerta adatta", noneBody: "Cambia le risposte o torna domani: ogni giorno arrivano nuove offerte.",
-    why: "Perché tu", origin: "L'offerta da cui arrivi", match: "{p}% di match", messageTitle: "Il tuo messaggio per {job}", copy: "Copia", copied: "Copiato",
+    why: "Perché tu", origin: "L'offerta da cui arrivi", match: "{p}% di match", messageTitle: "Il tuo messaggio per {job}", inApp: "Nell'App potrai generare anche il messaggio per questa offerta.", copy: "Copia", copied: "Copiato",
     others: "Altre {n} offerte con il loro messaggio quando salvi", cta: "Salva e vedi tutte", editAnswers: "Cambia risposte", level: "{p}%",
   },
   account: { title: "Salva i tuoi progressi", body: "Ti mandiamo un codice via email. Il tuo account tiene CV, risposte e messaggio.", name: "Nome", back: "Indietro" },
@@ -348,7 +348,7 @@ const hi: CvFirstCopy = {
   },
   result: {
     title: "{name}, {n} नौकरियाँ आपके लिए सही हैं", titleNoName: "{n} नौकरियाँ आपके लिए सही हैं", none: "अभी कोई सही नौकरी नहीं", noneBody: "अपने जवाब बदलें या कल फिर आएँ: हर दिन नई नौकरियाँ आती हैं।",
-    why: "आप क्यों", origin: "जिस नौकरी से आप आए", match: "{p}% मैच", messageTitle: "{job} के लिए आपका संदेश", copy: "कॉपी करें", copied: "कॉपी हो गया",
+    why: "आप क्यों", origin: "जिस नौकरी से आप आए", match: "{p}% मैच", messageTitle: "{job} के लिए आपका संदेश", inApp: "ऐप में आप इस नौकरी के लिए भी संदेश बना सकेंगे।", copy: "कॉपी करें", copied: "कॉपी हो गया",
     others: "सहेजने पर {n} और नौकरियाँ उनके संदेश के साथ", cta: "सहेजें और सब देखें", editAnswers: "जवाब बदलें", level: "{p}%",
   },
   account: { title: "अपनी प्रगति सहेजें", body: "हम आपके ईमेल पर एक कोड भेजते हैं। आपके खाते में आपका CV, जवाब और संदेश रहते हैं।", name: "नाम", back: "वापस" },

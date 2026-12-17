@@ -4128,3 +4128,44 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-studio-start-logo:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 3px; }
 .soji-app[data-ui="v2"] .v2-studio-start-logo .v2-logo { display: block; width: 36px; height: 36px; border-radius: 10px; }
 .soji-app[data-ui="v2"] .v2-studio-ai { margin-left: auto; }
+
+/* ── Avi pieces brought from claude/gamificacao-avi-2026-12-15 (Pedro 17/12: only the mascot pieces; same rules) ─────── */
+.soji-app[data-ui="v2"] .v2-mascot--xl { width: 160px; height: 160px; }
+.soji-app[data-ui="v2"] .v2-say { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; }
+.soji-app[data-ui="v2"] .v2-say--stack { flex-direction: column; text-align: center; gap: 18px; margin-top: 24px; }
+.soji-app[data-ui="v2"] .v2-say-bubble { position: relative; margin: 0; padding: 12px 16px; border: 2px solid var(--v2-border); border-radius: var(--v2-r-lg); background: var(--v2-surface); color: var(--v2-fg); font-size: 17px; line-height: 1.4; font-weight: 600; max-width: 420px; }
+.soji-app[data-ui="v2"] .v2-say--side .v2-say-bubble::before { content: ""; position: absolute; left: -9px; top: 50%; width: 14px; height: 14px; background: var(--v2-surface); border-left: 2px solid var(--v2-border); border-bottom: 2px solid var(--v2-border); transform: translateY(-50%) rotate(45deg); }
+.soji-app[data-ui="v2"] .v2-say--stack .v2-say-bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 14px; height: 14px; background: var(--v2-surface); border-right: 2px solid var(--v2-border); border-bottom: 2px solid var(--v2-border); transform: translateX(-50%) rotate(45deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .soji-app[data-ui="v2"] .v2-say--stack .v2-say-mascot { animation: v2-avi-bob 3.2s var(--v2-ease-out) infinite; }
+  @keyframes v2-avi-bob { 50% { transform: translateY(-6px); } }
+}
+.soji-app[data-ui="v2"] .v2-avi { display: flex; flex-direction: column; }
+.soji-app[data-ui="v2"] .v2-avi-offer { margin-top: 24px; padding: 20px; border-radius: var(--v2-r-xl); border: 2px solid var(--v2-brand); background: var(--v2-brand-soft); display: flex; flex-direction: column; gap: 10px; }
+.soji-app[data-ui="v2"] .v2-avi-offer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-avi-offer li { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-avi-offer li svg { width: 18px; height: 18px; color: var(--v2-success); flex: none; }
+.soji-app[data-ui="v2"] .v2-avi-tag { display: inline-flex; gap: 6px; align-items: center; align-self: flex-start; padding: 4px 10px; border-radius: var(--v2-r-pill); background: var(--v2-brand-btn); color: #fff; font-size: 13px; font-weight: 700; }
+.soji-app[data-ui="v2"] .v2-avi-tag svg { width: 14px; height: 14px; }
+.soji-app[data-ui="v2"] .v2-avi-bar2 { display: grid; gap: 8px; width: 100%; }
+
+/* CV-first welcome (Pedro 17/12): Avi flies in on the offer; tour text under the bubble. */
+.soji-app[data-ui="v2"] .v2-cfw { outline: none; }
+.soji-app[data-ui="v2"] .v2-cfw-body { text-align: center; max-width: 420px; margin: 4px auto 0; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-cfw-price { margin: 4px 0 0; display: flex; align-items: baseline; gap: 4px; }
+.soji-app[data-ui="v2"] .v2-cfw-price strong { font-size: 28px; font-weight: 800; color: var(--v2-fg); font-variant-numeric: tabular-nums; }
+.soji-app[data-ui="v2"] .v2-cfw-price span { color: var(--v2-fg-2); font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-cfw-price s { margin-left: 8px; color: var(--v2-fg-3, var(--v2-fg-2)); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .soji-app[data-ui="v2"] .v2-cfw-fly .v2-say-mascot { animation: v2-cfw-fly 900ms var(--v2-ease-out) both, v2-avi-bob 3.2s var(--v2-ease-out) 900ms infinite; }
+  .soji-app[data-ui="v2"] .v2-cfw-fly .v2-say-bubble { animation: v2-cfw-pop 400ms var(--v2-ease-out) 700ms both; }
+  .soji-app[data-ui="v2"] .v2-cfw-body { animation: v2-rise var(--v2-dur-base) var(--v2-ease-out) both; }
+  @keyframes v2-cfw-fly { from { opacity: 0; transform: translate(-120px, 40px) rotate(-18deg) scale(.7); } 70% { opacity: 1; transform: translate(6px, -6px) rotate(4deg) scale(1.03); } to { transform: none; } }
+  @keyframes v2-cfw-pop { from { opacity: 0; transform: scale(.9) translateY(6px); } }
+}
+
+/* Job panel: the offered message is ready, so the Pro card becomes the plan comparison (Pedro 17/12). */
+.soji-app[data-ui="v2"] .v2-cf-ready { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--v2-r-lg); border: 1px solid var(--v2-border); background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-cf-ready p { margin: 0; }
+.soji-app[data-ui="v2"] .v2-cf-inapp { display: flex; gap: 6px; align-items: center; margin: 8px 0 0; }
+.soji-app[data-ui="v2"] .v2-cf-inapp svg { width: 14px; height: 14px; color: var(--v2-brand-text); flex: none; }

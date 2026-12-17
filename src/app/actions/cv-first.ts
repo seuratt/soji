@@ -195,5 +195,6 @@ export async function cvFirstFinish(raw: unknown, dev: string): Promise<{ ok: tr
       if (c.ok) jobRef = c.jobRef;
     }
   }
-  return { ok: true, href: jobRef ? appPath(l, `/jobs?job=${encodeURIComponent(jobRef)}`) : appPath(l, "/jobs") };
+  // Pedro 17/12: the welcome (Pro offer → 3 Avi screens → "now your job") comes before the job panel.
+  return { ok: true, href: jobRef ? appPath(l, `/start/welcome?job=${encodeURIComponent(jobRef)}`) : appPath(l, "/start/welcome") };
 }

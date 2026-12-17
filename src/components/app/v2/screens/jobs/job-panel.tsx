@@ -51,6 +51,8 @@ import { ONDA_A_COPY } from "@/lib/app/copy-onda-a";
 import { ApplyDoneDialog } from "./apply-done";
 import { PRO_CARD_COPY, PRO_CARD_PLAIN } from "@/lib/app/copy-apply-done";
 import { PREP_LETTERS_COPY } from "@/lib/app/copy-prep-letters";
+import { CV_FIRST_APP_COPY, fillCfa } from "@/lib/app/copy-cv-first-app";
+import { PLAN_CREDITS, PRO_CREDITS } from "@/lib/app/ai/credits";
 import type { ChecklistItem } from "@/lib/app/job-cv-checklist";
 import { intlLocale } from "@/lib/app/money";
 import { Panel } from "@/components/app/v2/ui/panel";
@@ -120,6 +122,8 @@ export type JobPanelProps = {
   autoApply?: boolean;
   /** CV-first (2026-12-16): this job holds the free message offered before the account; it shows on any plan. */
   gift?: boolean;
+  /** CV-first (Pedro 17/12): numbers for the plan comparison that replaces the Pro card once the gift message is ready. */
+  giftNote?: { week: number | null; credits: number; pro: number } | null;
 };
 
 /** Onda B texts for the panel, prices already filled on the server ({left} / {used} / {limit} are filled here). */
@@ -188,7 +192,7 @@ export function JobPanel(props: JobPanelProps) {
   );
 }
 
-function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint, entrySlug = null, onda = null, ondaB = null, autoApply = false, gift = false }: JobPanelProps & { job: SojiJob }) {
+function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint, entrySlug = null, onda = null, ondaB = null, autoApply = false, gift = false, giftNote = null }: JobPanelProps & { job: SojiJob }) {
   // Onda B: the free plan has 1 AI preparation, so the preparation state is read like on a paid plan.
   // CV-first: the message offered before the account shows on the free plan too.
   const prepOn = paid || !!ondaB || gift;
@@ -331,6 +335,8 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
   const where = job.where ?? jobWhere(job, locale, c.v2);
   const hours = hoursLabel(detail?.hoursPerWeek, t.hours);
   // QA I1: the same rule as the row (fitPercent): no % and no "Porque te serve" on a role that is not a fit.
+  // CV-first (Pedro 17/12): the offered message is already here, so the "write it with Pro" card would confuse; show the plans instead.
+  const giftReady = gift && prep?.prep?.status === "READY";
   const score = fitPercent(job, paid);
   const why = score !== null ? (job.why ?? []).slice(0, WHY_MAX) : [];
   const notFit = paid && score === null ? job.notFitText : undefined;
@@ -700,7 +706,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
                 </p>
               )}
               {/* Pedro 13/12: the sale comes right after the free analysis — the tailored version, blurred. */}
-              <ProCard l={l} letters={letters} href={billingHref} />
+              {giftReady ? <GiftReadyCard l={l} href={billingHref} note={giftNote} /> : <ProCard l={l} letters={letters} href={billingHref} />}
             </section>
           ) : !paid ? (
             <>
@@ -717,7 +723,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
                 </section>
               )}
               {/* Pedro 14/12: the blurred tailored CV shows on every job, also without a free match level (plain copy). */}
-              <ProCard l={l} letters={letters} href={billingHref} plain />
+              {giftReady ? <GiftReadyCard l={l} href={billingHref} note={giftNote} /> : <ProCard l={l} letters={letters} href={billingHref} plain />}
             </>
           ) : null /* Test 13/12: the free "Podes candidatar-te? · Porque te serve" padlock row is gone (read as a locked job). */}
 
@@ -1310,6 +1316,25 @@ function CvChecklist({ l, locale, checklist, slug }: { l: AppLocale; locale: str
         </>
       )}
     </section>
+  );
+}
+
+/** CV-first (Pedro 17/12): on a job whose offered message is ready, the free plan's limits next to Pro's, instead of the
+ * blurred "write it with Pro" card. `note.week` is null when the weekly job limit (Onda B) is off. */
+function GiftReadyCard({ l, href, note }: { l: AppLocale; href: string; note: { week: number | null; credits: number; pro: number } | null }) {
+  const t = CV_FIRST_APP_COPY[l].ready;
+  const n = note ?? { week: null, credits: PLAN_CREDITS.free, pro: PRO_CREDITS.month };
+  return (
+    <div className="v2-cf-ready" data-testid="panel-gift-ready">
+      <p className="v2-label">{t.title}</p>
+      <p className="v2-meta">{n.week ? fillCfa(t.limits, { week: n.week, credits: n.credits }) : fillCfa(t.limitsNoWeek, { credits: n.credits })}</p>
+      <p className="v2-meta">{fillCfa(t.pro, { pro: n.pro })}</p>
+      <Button size="sm" className="self-start" asChild>
+        <Link href={href}>
+          <Sparkles aria-hidden /> {t.cta}
+        </Link>
+      </Button>
+    </div>
   );
 }
 

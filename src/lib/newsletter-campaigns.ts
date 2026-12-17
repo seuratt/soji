@@ -89,10 +89,9 @@ async function sentToday(now: Date) {
 export async function runCampaigns(now = new Date()): Promise<CampaignRunSummary> {
   const mode = getNewsletterMode();
   const summary: CampaignRunSummary = { mode, sent: 0, failed: 0, finished: [] };
-  summary.synced = await syncRecentCampaignStats(now).catch((err) => {
-    console.error("campaign stats sync failed:", err);
-    return 0;
-  });
+  // 2026-12-17: no automatic Brevo stats sync. Brevo now sends only the App's sign-in e-mails (Pedro), so asking it for
+  // campaign events every 10 minutes found nothing and hit its rate limit (429). The admin "sync" button still works for the
+  // older campaigns Brevo did send.
   if (mode === "off") return summary;
   const queue = await prisma.newsletter.findMany({ where: { startedAt: { not: null }, sentAt: null, pausedAt: null }, orderBy: { startedAt: "asc" } });
   if (queue.length === 0) return summary;
@@ -206,34 +205,6 @@ export async function syncCampaignStats(campaignId: string, now = new Date()) {
     await prisma.newsletter.update({ where: { id: campaignId }, data: { statsSyncedAt: now, ...(events.length > 0 ? { linkStats: linkStats.slice(0, 50) } : {}) } });
   }
   return { events: events.length, recipients: recipients.size };
-}
-
-/** Hourly refresh of campaigns started in the last 30 days (at most 2 per run). */
-async function syncRecentCampaignStats(now: Date) {
-  if (!process.env.BREVO_API_KEY) return 0;
-  const due = await prisma.newsletter.findMany({
-    where: {
-      startedAt: { gte: new Date(now.getTime() - 30 * 86_400_000) },
-      OR: [{ statsSyncedAt: null }, { statsSyncedAt: { lt: new Date(now.getTime() - 3_600_000) } }],
-    },
-    orderBy: { statsSyncedAt: "asc" },
-    take: 2,
-    select: { id: true },
-  });
-  let failed: unknown = null;
-  for (const c of due) {
-    try {
-      await syncCampaignStats(c.id, now);
-    } catch (err) {
-      // 2026-12-17: a Brevo 429 left statsSyncedAt unchanged, so every 10-minute run asked again and hit the limit again.
-      // A failed campaign now waits the normal hour too; the next campaign is not tried in this run.
-      await prisma.newsletter.update({ where: { id: c.id }, data: { statsSyncedAt: now } }).catch(() => undefined);
-      failed = err;
-      break;
-    }
-  }
-  if (failed) throw failed;
-  return due.length;
 }
 
 /** Marks the campaign send behind an unsubscribe (`c` in the link). */

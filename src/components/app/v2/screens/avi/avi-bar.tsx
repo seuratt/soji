@@ -9,7 +9,7 @@ import { Field, Input } from "@/components/app/v2/ui/field";
 import { List } from "@/components/app/v2/ui/list";
 import { MascotSay } from "@/components/app/v2/ui/mascot-say";
 import { MatchLevel } from "@/components/app/v2/ui/match-level";
-import { Row } from "@/components/app/v2/ui/row";
+import { Row, RowIcon } from "@/components/app/v2/ui/row";
 import { Section } from "@/components/app/v2/ui/section";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/app/v2/ui/sheet";
 import { StepProgress, type StepProgressItem } from "@/components/app/v2/ui/step-progress";
@@ -38,11 +38,11 @@ export function AviBar({ data }: { data: AviBarData }) {
   return (
     <Section id="avi" title="Avi" action={<span className="v2-meta">{fillAvi(c.credits, { n: data.credits })}</span>}>
       <MascotSay pose="acenar">{c.hello}</MascotSay>
-      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <ActionButton icon={<Link2 aria-hidden />} label={c.link.action} meta={fillAvi(c.link.count, { n: data.linksLeft })} onClick={() => setOpen("link")} />
-        <ActionButton icon={<Building2 aria-hidden />} label={c.follow.action} meta={fillAvi(c.follow.count, { n: data.follows.length, max: data.followsMax })} onClick={() => setOpen("follow")} />
-        <ActionButton icon={<Search aria-hidden />} label={c.search.action} meta={fillAvi(c.search.cost, { n: data.searchCost })} onClick={() => setOpen("search")} />
-      </div>
+      <List className="mt-3">
+        <Row leading={<RowIcon tone="brand" icon={<Link2 />} />} title={c.link.action} meta={fillAvi(c.link.count, { n: data.linksLeft })} chevron onClick={() => setOpen("link")} />
+        <Row leading={<RowIcon tone="brand" icon={<Building2 />} />} title={c.follow.action} meta={fillAvi(c.follow.count, { n: data.follows.length, max: data.followsMax })} chevron onClick={() => setOpen("follow")} />
+        <Row leading={<RowIcon tone="brand" icon={<Search />} />} title={c.search.action} meta={fillAvi(c.search.cost, { n: data.searchCost })} chevron onClick={() => setOpen("search")} />
+      </List>
       {data.finds.length > 0 && (
         <div className="mt-4 flex flex-col gap-2">
           <span className="v2-label">{c.recent}</span>
@@ -63,17 +63,6 @@ export function AviBar({ data }: { data: AviBarData }) {
         <SearchSheet c={c} data={data} onDone={refresh} />
       </Sheet>
     </Section>
-  );
-}
-
-function ActionButton({ icon, label, meta, onClick }: { icon: React.ReactNode; label: string; meta: string; onClick: () => void }) {
-  return (
-    <Button variant="secondary" className="h-auto flex-col items-start gap-0.5 py-3 text-left" onClick={onClick}>
-      <span className="flex items-center gap-2">
-        {icon} {label}
-      </span>
-      <span className="v2-meta">{meta}</span>
-    </Button>
   );
 }
 

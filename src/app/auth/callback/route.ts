@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
     await importSavedJobs(account).catch(() => console.error("[app] saved import failed"));
   }
   const next = flow === "oauth" && safeAuthNext(params.get("next"));
-  const res = redirect(next || authAreaPath(locale, area, area === "academy" ? "/me" : flow === "signup" ? (account.entryJobSlug ? "/prepare" : "/onboarding") : ""));
+  const res = redirect(next || authAreaPath(locale, area, area === "academy" ? "/me" : flow === "signup" ? (account.signupSrc === "cv-first" ? "/start/finish" : account.entryJobSlug ? "/prepare" : "/onboarding") : ""));
   if (attributed) res.cookies.delete(REFERRAL_COOKIE);
   return res;
 }

@@ -16,6 +16,7 @@ import { currentJobPrepConsentVersion } from "@/lib/app/job-prep/core";
 import { verifyTurnstile } from "@/lib/app/cv-first/turnstile";
 import { cleanupGuestOffers, claimGuestOffer, createGuestOffer, guestOfferState, type OfferRefusal, type OfferState } from "@/lib/app/cv-first/guest-offer";
 import { guestMatch, type GuestMatch } from "@/lib/app/cv-first/match";
+import { cleanupServerDrafts, finishSchema, takeServerDraft } from "@/lib/app/cv-first/draft-store";
 import { countryOfText, cvFirstAnswersSchema, cvFirstOn, cvFirstProfileSchema, suggestedRoles, type CvFirstProfile } from "@/lib/app/cv-first/core";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appDb } from "@/lib/app/db";
@@ -133,6 +134,7 @@ export async function cvFirstOffer(input: { profile: unknown; jobRef: string; de
   if (!(await verifyTurnstile(input.token, ip))) return { ok: false, error: "captcha" };
   const now = new Date();
   await cleanupGuestOffers(now).catch(() => 0);
+  await cleanupServerDrafts(new Date()).catch(() => 0);
   const r = await createGuestOffer(
     { doc: docOf(p.data), jobRef: input.jobRef, deviceHash: signupDeviceHash(input.dev) ?? "", ipHash: ipHash(ip, now), uiLocale: appLocale(input.locale) },
     { ipHour: settings.cvFirstIpHour, dailyCap: settings.cvFirstDailyCap },
@@ -149,17 +151,8 @@ export async function cvFirstOfferState(id: string, dev: string): Promise<OfferS
   return guestOfferState(id, signupDeviceHash(dev) ?? "", new Date());
 }
 
-const finishSchema = (raw: unknown) => {
-  const o = (raw ?? {}) as Record<string, unknown>;
-  const p = cvFirstProfileSchema.safeParse(o.profile);
-  const a = o.answers == null ? null : cvFirstAnswersSchema.safeParse(o.answers);
-  if (!p.success || (a && !a.success)) return null;
-  const shown = Array.isArray(o.shown) ? o.shown.filter((s): s is string => typeof s === "string" && s.length <= 200).slice(0, 3) : [];
-  return { profile: p.data, answers: a?.success ? a.data : null, shown, offerId: typeof o.offerId === "string" ? o.offerId.slice(0, 40) : null, origin: typeof o.origin === "string" ? o.origin.slice(0, 200) : null };
-};
-
 /**
- * After the e-mail code, on the new account: the draft becomes the profile (CV, answers), the 3 result jobs open free, the
+ * After the e-mail code (or the confirmation link of a password sign-up), on the new account: the draft becomes the profile (CV, answers), the 3 result jobs open free, the
  * offered message moves to the account, and the App opens on that job's panel (decision 10). Only for accounts made by
  * the wizard in the last hour (old accounts: nothing changes).
  */
@@ -169,8 +162,13 @@ export async function cvFirstFinish(raw: unknown, dev: string): Promise<{ ok: tr
   const l = appLocale(account.locale);
   const acc = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { createdAt: true, signupSrc: true } });
   if (!acc || acc.signupSrc !== "cv-first" || Date.now() - acc.createdAt.getTime() > 3_600_000) return { ok: false, error: "not_new" };
-  const d = finishSchema(raw);
+  // Pedro 17/12: with a password sign-up the link may open on another device, where the browser has no draft; the draft
+  // kept on the server at sign-up (7 days) takes its place. The kept copy goes either way.
+  const local = raw == null ? null : finishSchema(raw);
+  const kept = account.email ? await takeServerDraft(account.email.toLowerCase(), new Date()).catch(() => null) : null;
+  const d = local ?? kept?.draft ?? null;
   if (!d) return { ok: false, error: "invalid" };
+  const offerDevice = local ? signupDeviceHash(dev) : (kept?.deviceHash ?? null);
   const p = d.profile;
   await applyProfileDraft({
     headline: p.headline, summary: p.summary, experiences: p.experiences, education: p.education.map((e) => ({ ...e, startDate: null, endDate: null })), skills: p.skills,
@@ -191,7 +189,7 @@ export async function cvFirstFinish(raw: unknown, dev: string): Promise<{ ok: tr
   if (d.offerId) {
     const versionId = (await ensureCvFromProfile(account, appLocale(account.locale))) ?? (await appDb().cvVersion.findFirst({ where: { accountId: account.id }, orderBy: { updatedAt: "desc" }, select: { id: true } }))?.id ?? null;
     if (versionId) {
-      const c = await claimGuestOffer(d.offerId, signupDeviceHash(dev) ?? "", account, versionId, new Date()).catch(() => ({ ok: false as const }));
+      const c = await claimGuestOffer(d.offerId, offerDevice ?? "", account, versionId, new Date()).catch(() => ({ ok: false as const }));
       if (c.ok) jobRef = c.jobRef;
     }
   }

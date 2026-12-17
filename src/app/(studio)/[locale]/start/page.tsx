@@ -1,3 +1,4 @@
+import { passwordAuthOn } from "@/lib/app/password-auth";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CvFirstWizard } from "@/components/cv-first/cv-first-wizard";
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: c.metaTitle, description: c.metaDesc, robots: { index: false, follow: false } };
 }
 
-export default async function CvFirstPage({ params, searchParams }: { params: Params; searchParams: Promise<{ job?: string; cvfirst?: string }> }) {
+export default async function CvFirstPage({ params, searchParams }: { params: Params; searchParams: Promise<{ job?: string; cvfirst?: string; pw?: string }> }) {
   const { locale } = await params;
   const sp = await searchParams;
   const settings = await getAppSettings().catch(() => null);
@@ -42,7 +43,7 @@ export default async function CvFirstPage({ params, searchParams }: { params: Pa
         locale={locale}
         appLocale={l}
         copy={cvFirstCopy(locale)}
-        auth={{ c: APP_AUTH_COPY[l], v: AUTH_V2_COPY[l], termsHref: `${appPrefix}/terms`, privacyHref: `${appPrefix}/privacy`, forgotHref: appPath(l, "/forgot") }}
+        auth={{ c: APP_AUTH_COPY[l], v: AUTH_V2_COPY[l], termsHref: `${appPrefix}/terms`, privacyHref: `${appPrefix}/privacy`, forgotHref: appPath(l, "/forgot"), passwords: passwordAuthOn(settings, { query: sp.pw ?? null }) }}
         origin={job}
         siteKey={turnstileSiteKey()}
         consentVersion={currentJobPrepConsentVersion(settings.aiCodexConsent)}

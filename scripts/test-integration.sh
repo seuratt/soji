@@ -89,7 +89,7 @@ if [ "${SKIP_POSTGRES:-0}" != 1 ]; then
   pg_dual soji_founder_047_test SOJI_FOUNDER_MYSQL_TEST src/lib/app/founder-launch.integration.test.ts src/lib/app/account-export.integration.test.ts
   pg_dual soji_app555_test SOJI_APP555_MYSQL_TEST src/lib/pro/founders-launch.integration.test.ts src/lib/app/founder-invite.integration.test.ts
   pg_dual soji_pg_apps SOJI_APPS_MYSQL_TEST src/lib/app/gamification/service.integration.test.ts src/lib/app/gamification/phase2.integration.test.ts \
-    src/app/actions/app-celebrations.integration.test.ts src/lib/app/ai/ai-ui.integration.test.ts src/lib/app/ai/ai-ui-r1.integration.test.ts src/lib/app/job-prep/prep-letters.integration.test.ts src/lib/app/cv-first/guest-offer.integration.test.ts \
+    src/app/actions/app-celebrations.integration.test.ts src/lib/app/ai/ai-ui.integration.test.ts src/lib/app/ai/ai-ui-r1.integration.test.ts src/lib/app/job-prep/prep-letters.integration.test.ts src/lib/app/cv-first/guest-offer.integration.test.ts src/lib/app/cv-first/draft-store.integration.test.ts \
     src/lib/app/ai/worker-routes.integration.test.ts src/app/actions/app-applications-panel.integration.test.ts \
     src/app/actions/app-applications.integration.test.ts src/app/actions/app-cv.integration.test.ts src/app/actions/app-finance.integration.test.ts \
     src/app/actions/app-platforms-v2.integration.test.ts src/app/actions/app-profile-onboarding.integration.test.ts \

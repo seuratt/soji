@@ -184,6 +184,15 @@ export async function ConfigTab({ params }: { params: Record<string, string | st
               <Input id="cvFirstDailyCap" name="cvFirstDailyCap" type="number" min={0} max={100000} defaultValue={settings.cvFirstDailyCap} className="max-w-32" />
             </Field>
             <Field>
+              <Label htmlFor="passwordAuth">Password sign-up and login (password_auth)</Label>
+              <select id="passwordAuth" name="passwordAuth" defaultValue={settings.passwordAuth} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
+                <option value="off">Off: e-mail code, as now</option>
+                <option value="preview">Preview: only pages opened with ?pw=1</option>
+                <option value="on">On: everyone</option>
+              </select>
+              <span className="text-sm text-muted-foreground">On: sign-up with name, e-mail and password, confirmed by a link (1 e-mail); login with e-mail and password (0 e-mails); &quot;Created your account with a code? Create your password&quot; sends one link. The CV-first wizard keeps its draft on the server 7 days until the link is opened. Supabase must confirm e-mails and its &quot;Confirm signup&quot; template must carry the link.</span>
+            </Field>
+            <Field>
               <Label htmlFor="prepLetters">Letter + message per job (prep_letters)</Label>
               <select id="prepLetters" name="prepLetters" defaultValue={settings.prepLetters} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
                 <option value="off">Off: tailored CV per job, as before</option>

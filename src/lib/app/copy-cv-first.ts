@@ -29,7 +29,8 @@ export type CvFirstCopy = {
     title: string; titleNoName: string; none: string; noneBody: string; why: string; origin: string; match: string; messageTitle: string; inApp: string; copy: string; copied: string;
     others: string; cta: string; editAnswers: string; level: string;
   };
-  account: { title: string; body: string; name: string; back: string };
+  /** `bodyPw`: the same line for the password sign-up (one confirmation link, Pedro 17/12). */
+  account: { title: string; body: string; bodyPw: string; name: string; back: string };
   finish: { title: string; body: string; failed: string; open: string };
   areas: Record<string, string>;
   words: { about: string; years: string; year: string; lessYear: string };
@@ -75,7 +76,7 @@ const en: CvFirstCopy = {
     why: "Why you", origin: "The job you came from", match: "{p}% match", messageTitle: "Your message for {job}", inApp: "In the App you can write the message for this job too.", copy: "Copy", copied: "Copied",
     others: "{n} more jobs with their message when you save", cta: "Save and see all", editAnswers: "Change answers", level: "{p}%",
   },
-  account: { title: "Save your progress", body: "We send a code to your e-mail. Your account keeps your CV, your answers and the message.", name: "Name", back: "Back" },
+  account: { title: "Save your progress", body: "We send a code to your e-mail. Your account keeps your CV, your answers and the message.", bodyPw: "Choose a password and confirm your e-mail with the link we send. Your account keeps your CV, your answers and the message.", name: "Name", back: "Back" },
   finish: { title: "Setting up your account…", body: "Bringing your CV, answers and message into the App.", failed: "We could not bring everything in. Your account is ready.", open: "Open the App" },
   areas: { annotation: "Data annotation", rlhf: "AI evaluation (RLHF)", domain_expert: "Expert for AI", language: "Languages & translation", writing_review: "Writing review", data_qa: "Data QA", support: "Customer support", writing: "Writing & content", software_it: "Software & IT", design: "Design", admin_va: "Admin & assistant", sales_marketing: "Sales & marketing", operations: "Operations" },
   words: { about: "about", years: "years", year: "year", lessYear: "less than a year" },
@@ -121,7 +122,7 @@ const pt: CvFirstCopy = {
     why: "Porque tu", origin: "A vaga de onde vieste", match: "{p}% de match", messageTitle: "A tua mensagem para {job}", inApp: "Na App também vais conseguir gerar a mensagem para esta vaga.", copy: "Copiar", copied: "Copiado",
     others: "Mais {n} vagas com a sua mensagem quando guardares", cta: "Guardar e ver todas", editAnswers: "Mudar respostas", level: "{p}%",
   },
-  account: { title: "Guarda o teu progresso", body: "Enviamos um código para o teu email. A tua conta fica com o CV, as respostas e a mensagem.", name: "Nome", back: "Voltar" },
+  account: { title: "Guarda o teu progresso", body: "Enviamos um código para o teu email. A tua conta fica com o CV, as respostas e a mensagem.", bodyPw: "Escolhe uma password e confirma o teu email no link que enviamos. A tua conta fica com o CV, as respostas e a mensagem.", name: "Nome", back: "Voltar" },
   finish: { title: "A preparar a tua conta…", body: "A trazer o teu CV, as respostas e a mensagem para a App.", failed: "Não conseguimos trazer tudo. A tua conta está pronta.", open: "Abrir a App" },
   areas: { annotation: "Anotação de dados", rlhf: "Avaliação de IA (RLHF)", domain_expert: "Especialista para IA", language: "Línguas e tradução", writing_review: "Revisão de texto", data_qa: "QA de dados", support: "Apoio ao cliente", writing: "Escrita e conteúdo", software_it: "Software e TI", design: "Design", admin_va: "Administração e assistência", sales_marketing: "Vendas e marketing", operations: "Operações" },
   words: { about: "cerca de", years: "anos", year: "ano", lessYear: "menos de um ano" },
@@ -167,7 +168,7 @@ const es: CvFirstCopy = {
     why: "Por qué tú", origin: "La oferta de la que vienes", match: "{p}% de match", messageTitle: "Tu mensaje para {job}", inApp: "En la App también podrás generar el mensaje para esta oferta.", copy: "Copiar", copied: "Copiado",
     others: "{n} ofertas más con su mensaje cuando guardes", cta: "Guardar y ver todas", editAnswers: "Cambiar respuestas", level: "{p}%",
   },
-  account: { title: "Guarda tu progreso", body: "Te enviamos un código a tu email. Tu cuenta guarda tu CV, tus respuestas y el mensaje.", name: "Nombre", back: "Volver" },
+  account: { title: "Guarda tu progreso", body: "Te enviamos un código a tu email. Tu cuenta guarda tu CV, tus respuestas y el mensaje.", bodyPw: "Elige una contraseña y confirma tu email con el enlace que te enviamos. Tu cuenta guarda tu CV, tus respuestas y el mensaje.", name: "Nombre", back: "Volver" },
   finish: { title: "Preparando tu cuenta…", body: "Llevando tu CV, tus respuestas y el mensaje a la App.", failed: "No pudimos llevarlo todo. Tu cuenta está lista.", open: "Abrir la App" },
   areas: { annotation: "Anotación de datos", rlhf: "Evaluación de IA (RLHF)", domain_expert: "Experto para IA", language: "Idiomas y traducción", writing_review: "Revisión de textos", data_qa: "QA de datos", support: "Atención al cliente", writing: "Redacción y contenido", software_it: "Software y TI", design: "Diseño", admin_va: "Administración y asistencia", sales_marketing: "Ventas y marketing", operations: "Operaciones" },
   words: { about: "unos", years: "años", year: "año", lessYear: "menos de un año" },
@@ -213,7 +214,7 @@ const fr: CvFirstCopy = {
     why: "Pourquoi vous", origin: "L'offre d'où vous venez", match: "{p} % de match", messageTitle: "Votre message pour {job}", inApp: "Dans l'App, vous pourrez aussi générer le message pour cette offre.", copy: "Copier", copied: "Copié",
     others: "{n} autres offres avec leur message en enregistrant", cta: "Enregistrer et tout voir", editAnswers: "Changer les réponses", level: "{p} %",
   },
-  account: { title: "Enregistrez votre progression", body: "Nous envoyons un code à votre e-mail. Votre compte garde votre CV, vos réponses et le message.", name: "Nom", back: "Retour" },
+  account: { title: "Enregistrez votre progression", body: "Nous envoyons un code à votre e-mail. Votre compte garde votre CV, vos réponses et le message.", bodyPw: "Choisissez un mot de passe et confirmez votre e-mail avec le lien envoyé. Votre compte garde votre CV, vos réponses et le message.", name: "Nom", back: "Retour" },
   finish: { title: "Préparation de votre compte…", body: "Nous apportons votre CV, vos réponses et le message dans l'App.", failed: "Nous n'avons pas pu tout importer. Votre compte est prêt.", open: "Ouvrir l'App" },
   areas: { annotation: "Annotation de données", rlhf: "Évaluation d'IA (RLHF)", domain_expert: "Expert pour l'IA", language: "Langues et traduction", writing_review: "Relecture", data_qa: "QA de données", support: "Support client", writing: "Rédaction et contenu", software_it: "Logiciel et IT", design: "Design", admin_va: "Administration et assistance", sales_marketing: "Ventes et marketing", operations: "Opérations" },
   words: { about: "environ", years: "ans", year: "an", lessYear: "moins d'un an" },
@@ -259,7 +260,7 @@ const de: CvFirstCopy = {
     why: "Warum du", origin: "Die Stelle, von der du kommst", match: "{p} % Match", messageTitle: "Deine Nachricht für {job}", inApp: "In der App kannst du auch die Nachricht für diese Stelle erstellen.", copy: "Kopieren", copied: "Kopiert",
     others: "{n} weitere Stellen mit Nachricht, wenn du speicherst", cta: "Speichern und alle ansehen", editAnswers: "Antworten ändern", level: "{p} %",
   },
-  account: { title: "Speichere deinen Fortschritt", body: "Wir schicken dir einen Code per E-Mail. Dein Konto behält Lebenslauf, Antworten und Nachricht.", name: "Name", back: "Zurück" },
+  account: { title: "Speichere deinen Fortschritt", body: "Wir schicken dir einen Code per E-Mail. Dein Konto behält Lebenslauf, Antworten und Nachricht.", bodyPw: "Wähle ein Passwort und bestätige deine E-Mail über den Link, den wir schicken. Dein Konto behält Lebenslauf, Antworten und Nachricht.", name: "Name", back: "Zurück" },
   finish: { title: "Dein Konto wird eingerichtet…", body: "Lebenslauf, Antworten und Nachricht kommen in die App.", failed: "Wir konnten nicht alles übernehmen. Dein Konto ist bereit.", open: "App öffnen" },
   areas: { annotation: "Datenannotation", rlhf: "KI-Bewertung (RLHF)", domain_expert: "Fachexperte für KI", language: "Sprachen & Übersetzung", writing_review: "Textprüfung", data_qa: "Daten-QA", support: "Kundensupport", writing: "Texten & Content", software_it: "Software & IT", design: "Design", admin_va: "Verwaltung & Assistenz", sales_marketing: "Vertrieb & Marketing", operations: "Operations" },
   words: { about: "etwa", years: "Jahre", year: "Jahr", lessYear: "unter einem Jahr" },
@@ -305,7 +306,7 @@ const it: CvFirstCopy = {
     why: "Perché tu", origin: "L'offerta da cui arrivi", match: "{p}% di match", messageTitle: "Il tuo messaggio per {job}", inApp: "Nell'App potrai generare anche il messaggio per questa offerta.", copy: "Copia", copied: "Copiato",
     others: "Altre {n} offerte con il loro messaggio quando salvi", cta: "Salva e vedi tutte", editAnswers: "Cambia risposte", level: "{p}%",
   },
-  account: { title: "Salva i tuoi progressi", body: "Ti mandiamo un codice via email. Il tuo account tiene CV, risposte e messaggio.", name: "Nome", back: "Indietro" },
+  account: { title: "Salva i tuoi progressi", body: "Ti mandiamo un codice via email. Il tuo account tiene CV, risposte e messaggio.", bodyPw: "Scegli una password e conferma la tua email con il link che ti mandiamo. Il tuo account tiene CV, risposte e messaggio.", name: "Nome", back: "Indietro" },
   finish: { title: "Prepariamo il tuo account…", body: "Portiamo CV, risposte e messaggio nell'App.", failed: "Non siamo riusciti a portare tutto. Il tuo account è pronto.", open: "Apri l'App" },
   areas: { annotation: "Annotazione dati", rlhf: "Valutazione IA (RLHF)", domain_expert: "Esperto per l'IA", language: "Lingue e traduzione", writing_review: "Revisione testi", data_qa: "QA dati", support: "Assistenza clienti", writing: "Scrittura e contenuti", software_it: "Software e IT", design: "Design", admin_va: "Amministrazione e assistenza", sales_marketing: "Vendite e marketing", operations: "Operazioni" },
   words: { about: "circa", years: "anni", year: "anno", lessYear: "meno di un anno" },
@@ -351,7 +352,7 @@ const hi: CvFirstCopy = {
     why: "आप क्यों", origin: "जिस नौकरी से आप आए", match: "{p}% मैच", messageTitle: "{job} के लिए आपका संदेश", inApp: "ऐप में आप इस नौकरी के लिए भी संदेश बना सकेंगे।", copy: "कॉपी करें", copied: "कॉपी हो गया",
     others: "सहेजने पर {n} और नौकरियाँ उनके संदेश के साथ", cta: "सहेजें और सब देखें", editAnswers: "जवाब बदलें", level: "{p}%",
   },
-  account: { title: "अपनी प्रगति सहेजें", body: "हम आपके ईमेल पर एक कोड भेजते हैं। आपके खाते में आपका CV, जवाब और संदेश रहते हैं।", name: "नाम", back: "वापस" },
+  account: { title: "अपनी प्रगति सहेजें", body: "हम आपके ईमेल पर एक कोड भेजते हैं। आपके खाते में आपका CV, जवाब और संदेश रहते हैं।", bodyPw: "एक पासवर्ड चुनें और हमारे भेजे लिंक से अपना ईमेल पुष्टि करें। आपके खाते में आपका CV, आपके जवाब और संदेश रहेंगे।", name: "नाम", back: "वापस" },
   finish: { title: "आपका खाता तैयार हो रहा है…", body: "आपका CV, जवाब और संदेश App में ला रहे हैं।", failed: "हम सब कुछ नहीं ला सके। आपका खाता तैयार है।", open: "App खोलें" },
   areas: { annotation: "डेटा एनोटेशन", rlhf: "AI मूल्यांकन (RLHF)", domain_expert: "AI के लिए विशेषज्ञ", language: "भाषाएँ और अनुवाद", writing_review: "लेखन समीक्षा", data_qa: "डेटा QA", support: "ग्राहक सहायता", writing: "लेखन और कंटेंट", software_it: "सॉफ़्टवेयर और IT", design: "डिज़ाइन", admin_va: "प्रशासन और सहायक", sales_marketing: "बिक्री और मार्केटिंग", operations: "संचालन" },
   words: { about: "लगभग", years: "साल", year: "साल", lessYear: "एक साल से कम" },

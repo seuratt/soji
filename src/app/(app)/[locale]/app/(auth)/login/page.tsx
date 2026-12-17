@@ -1,4 +1,6 @@
-import { isAppAdmissionsOpen } from "@/lib/app/settings";
+import { getAppSettings, isAppAdmissionsOpen } from "@/lib/app/settings";
+import { passwordAuthOn, pwQuery } from "@/lib/app/password-auth";
+import { PASSWORD_AUTH_COPY } from "@/lib/app/copy-password-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { appLocale, appPath } from "@/lib/app/copy";
@@ -20,9 +22,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return { title: { absolute: c.login.title } };
 }
 
-export default async function LoginPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ next?: string; reset?: string; auth?: string }> }) {
+export default async function LoginPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ next?: string; reset?: string; auth?: string; pw?: string }> }) {
   const { locale } = await params;
-  const { next, reset, auth } = await searchParams;
+  const { next, reset, auth, pw } = await searchParams;
   const l = appLocale(locale);
   if (await getLearner()) redirect(safeNext(next) ?? appPath(l));
   const c = APP_AUTH_COPY[l];
@@ -32,7 +34,9 @@ export default async function LoginPage({ params, searchParams }: { params: Prom
   const nextSafe = safeNext(next) ?? undefined;
   const notice = reset ? c.login.resetDone : auth === "confirmed" ? c.login.confirmed : undefined;
   // Code sign-in (Pedro 2026-12-13): the default with Supabase Auth; "Use password" keeps the password form one tap away.
-  if (usingSupabaseAuth()) {
+  // Password login (Pedro 17/12, switch password_auth): e-mail + password, no code.
+  const passwords = passwordAuthOn(await getAppSettings(), { query: pwQuery(pw) });
+  if (usingSupabaseAuth() && !passwords) {
     const prefix = l === "en" ? "" : `/${l}`;
     return (
       <>
@@ -68,10 +72,18 @@ export default async function LoginPage({ params, searchParams }: { params: Prom
         <Link className="v2-btn v2-btn--link" href={appPath(l, "/forgot")}>
           {c.login.forgot}
         </Link>
+        {passwords ? (
+          <p className="v2-meta" data-testid="login-create-password">
+            {PASSWORD_AUTH_COPY[l].noPassword}{" "}
+            <Link className="v2-btn v2-btn--link" href={appPath(l, "/forgot?create=1")}>
+              {PASSWORD_AUTH_COPY[l].createLink}
+            </Link>
+          </p>
+        ) : null}
         {intakeOpen ? (
           <p className="v2-meta">
             {c.login.none}{" "}
-            <Link className="v2-btn v2-btn--link" href={appPath(l, "/register")}>
+            <Link className="v2-btn v2-btn--link" href={appPath(l, passwords && pw ? "/register?pw=1" : "/register")}>
               {c.login.signup}
             </Link>
           </p>

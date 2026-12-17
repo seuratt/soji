@@ -1,5 +1,6 @@
 "use server";
 
+import { storeServerDraft } from "@/lib/app/cv-first/draft-store";
 import { signupSrc } from "@/lib/app/signup-src";
 import { clearInviteCookie, inviteCodeFromCookie, recordReferralSignup, signupDeviceHash } from "@/lib/app/invites/service";
 
@@ -69,7 +70,12 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
     // with the form's device id as its HMAC only (invite device fix 2026-12-07: same hash as the legacy path below).
     const ref = clean(fd.get("ref"), 16) || (await inviteCodeFromCookie());
     const deviceHash = ref ? signupDeviceHash(fd.get("dev")) : null;
-    const sent = await signUpWithSupabase({ email, password, name, locale, entryJobSlug, signupSrc: signupSrc(fd.get("src")), area: "app", ref, deviceHash });
+    // CV-first wizard with a password (Pedro 17/12): its draft waits on the server for the link, on any device (7 days).
+    const src = signupSrc(fd.get("src"));
+    if (src === "cv-first" && typeof fd.get("cvDraft") === "string") {
+      await storeServerDraft(email, String(fd.get("cvDraft")), signupDeviceHash(fd.get("dev")), new Date()).catch(() => false);
+    }
+    const sent = await signUpWithSupabase({ email, password, name, locale, entryJobSlug, signupSrc: src, area: "app", ref, deviceHash });
     if (sent) await countLandingConversionFromRequest("app_signup");
     return sent ? { ok: true, message: (await import("@/lib/academy/copy-auth")).AUTH_COPY[locale].verify.sent, values: { email } } : { error: "generic", values };
   }

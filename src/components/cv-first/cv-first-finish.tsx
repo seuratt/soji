@@ -21,8 +21,8 @@ export function CvFirstFinish({ copy, fallback }: { copy: CvFirstCopy; fallback:
     } catch {
       draft = null;
     }
-    if (!draft) return window.location.replace(fallback);
-    void cvFirstFinish(draft, deviceId() ?? "")
+    // No draft in this browser (the confirmation link opened on another device): the server's kept copy is used.
+    void cvFirstFinish(draft ?? null, deviceId() ?? "")
       .then((r) => {
         try {
           window.localStorage.removeItem(DRAFT_KEY);
@@ -30,7 +30,7 @@ export function CvFirstFinish({ copy, fallback }: { copy: CvFirstCopy; fallback:
           /* ignore */
         }
         if (r.ok) window.location.replace(r.href);
-        else if (r.error === "not_new") window.location.replace(fallback);
+        else if (r.error === "not_new" || (r.error === "invalid" && !draft)) window.location.replace(fallback);
         else setFailed(true);
       })
       .catch(() => setFailed(true));

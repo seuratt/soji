@@ -239,7 +239,11 @@ function CheckEmailPanel({ v, email, locale, onBack }: { v: AuthV2Copy; email: s
   );
 }
 
-export function RegisterFormV2({ c, v, locale, legalHref, job, refCode, plan, src }: { c: AppAuthCopy; v: AuthV2Copy; locale: string; legalHref: string; job?: string | null; refCode?: string | null; plan?: "year" | "month" | null; src?: string | null }) {
+/**
+ * `defaults`, `extra` and `device` (CV-first wizard, Pedro 17/12): the name and e-mail read from the CV pre-filled, the
+ * wizard's draft as a hidden field (kept on the server until the link is opened) and the device id (for the offered message).
+ */
+export function RegisterFormV2({ c, v, locale, legalHref, job, refCode, plan, src, defaults, extra, device = false }: { c: AppAuthCopy; v: AuthV2Copy; locale: string; legalHref: string; job?: string | null; refCode?: string | null; plan?: "year" | "month" | null; src?: string | null; defaults?: { name?: string; email?: string }; extra?: Record<string, string>; device?: boolean }) {
   const [state, action, pending] = useActionState(appSignup, {});
   const f = useAuthForm("register", state, c, v, { name: c.register.name, email: c.register.email, password: c.register.password });
   const id = (k: AuthField) => `register-${k}`;
@@ -253,15 +257,16 @@ export function RegisterFormV2({ c, v, locale, legalHref, job, refCode, plan, sr
       {job ? <input type="hidden" name="job" value={job} /> : null}
       {plan ? <input type="hidden" name="plan" value={plan} /> : null}
       {src ? <input type="hidden" name="src" value={src} /> : null}
-      {refCode ? <InviteFields code={refCode} /> : null}
+      {refCode ? <InviteFields code={refCode} /> : device ? <DeviceField /> : null}
+      {extra ? Object.entries(extra).map(([k, val]) => <input key={k} type="hidden" name={k} value={val} />) : null}
       <input type="hidden" name="locale" value={locale} />
       {/* Honeypot: hidden from people, filled by bots (same as v1). */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
       <Field id={id("name")} label={c.register.name} error={f.fieldError("name")} required>
-        <Input name="name" autoComplete="name" defaultValue={state.values?.name} />
+        <Input name="name" autoComplete="name" defaultValue={state.values?.name ?? defaults?.name} />
       </Field>
       <Field id={id("email")} label={c.register.email} error={f.fieldError("email")} required>
-        <Input name="email" autoComplete="email" {...emailProps} defaultValue={state.values?.email} />
+        <Input name="email" autoComplete="email" {...emailProps} defaultValue={state.values?.email ?? defaults?.email} />
       </Field>
       <Field id={id("password")} label={c.register.password} hint={c.register.passwordHint} error={f.fieldError("password")} required>
         <PasswordInput v={v} name="password" autoComplete="new-password" />

@@ -19,8 +19,8 @@ export const APP_ADMISSIONS_KEY = "app_admissions_open";
  */
 export const APP_PUBLIC_LAUNCH_KEY = "app_public_launch";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview" | "onda_b" | "onda_b_preview" | "onda_b_since" | "onda_b_anchor" | "onda_b_moments" | "free_job_details_week" | "onda_c" | "onda_c_preview" | "app_v3" | "app_v3_preview" | "cv_studio_public" | "cv_first" | "cv_first_preview" | "cv_first_ip_hour" | "cv_first_daily_cap" | "prep_letters" | "prep_letters_preview";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview", "onda_b", "onda_b_preview", "onda_b_since", "onda_b_anchor", "onda_b_moments", "free_job_details_week", "onda_c", "onda_c_preview", "app_v3", "app_v3_preview", "cv_studio_public", "cv_first", "cv_first_preview", "cv_first_ip_hour", "cv_first_daily_cap", "prep_letters", "prep_letters_preview"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent" | "pro_landing_v3" | "onda_a" | "onda_a_preview" | "onda_b" | "onda_b_preview" | "onda_b_since" | "onda_b_anchor" | "onda_b_moments" | "free_job_details_week" | "onda_c" | "onda_c_preview" | "app_v3" | "app_v3_preview" | "cv_studio_public" | "cv_first" | "cv_first_preview" | "cv_first_ip_hour" | "cv_first_daily_cap" | "prep_letters" | "prep_letters_preview" | "password_auth";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent", "pro_landing_v3", "onda_a", "onda_a_preview", "onda_b", "onda_b_preview", "onda_b_since", "onda_b_anchor", "onda_b_moments", "free_job_details_week", "onda_c", "onda_c_preview", "app_v3", "app_v3_preview", "cv_studio_public", "cv_first", "cv_first_preview", "cv_first_ip_hour", "cv_first_daily_cap", "prep_letters", "prep_letters_preview", "password_auth"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -102,6 +102,8 @@ export type AppSettings = {
   /** Part 2 of the same spec: no new AI-tailored CV per job; letter + message 1 credit (off · preview · on). */
   prepLetters: UiV2Mode;
   prepLettersPreview: string[];
+  /** Sign-up and login with a password (Pedro 17/12, fewer auth e-mails): off (e-mail code, as since 13/12) · preview (only pages opened with `?pw=1`) · on (everyone). Sign-up confirms the e-mail with a link. */
+  passwordAuth: UiV2Mode;
   /**
    * Onda B (sales plan 2026-12-13): new prices (7-day pass 6,90 €, 19 €/month, 45 €/3 months, 190 €/year), no free week for
    * accounts created after `ondaBSince`, 1 free AI preparation, the weekly limit of job details opened in the App and the sale
@@ -248,6 +250,7 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     cvFirstDailyCap: parseCount(get("cv_first_daily_cap"), 300, 0, 100000),
     prepLetters: parseUiV2Mode(get("prep_letters")),
     prepLettersPreview: parseUiV2Preview(get("prep_letters_preview")),
+    passwordAuth: parseUiV2Mode(get("password_auth")),
     ondaB: parseUiV2Mode(get("onda_b")),
     ondaBPreview: parseUiV2Preview(get("onda_b_preview")),
     ondaBSince: parseSince(get("onda_b_since")),

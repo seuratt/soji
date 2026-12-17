@@ -23,6 +23,7 @@ import { invitesOn } from "@/lib/app/invites/service";
 import { PRO_NORMAL } from "@/lib/pro/waves";
 import { planPriceText } from "@/lib/pro/account-price";
 import { parsePlanIntent } from "@/lib/pro/plan-intent";
+import { passwordAuthOn } from "@/lib/app/password-auth";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
@@ -45,7 +46,7 @@ function registerOndaB(l: "en" | "pt" | "es", anchor: boolean): RegisterOndaB {
   };
 }
 
-export default async function RegisterPage({ params, searchParams }: { searchParams: Promise<{ job?: string; ref?: string; plan?: string; src?: string }>; params: Promise<{ locale: string }> }) {
+export default async function RegisterPage({ params, searchParams }: { searchParams: Promise<{ job?: string; ref?: string; plan?: string; src?: string; pw?: string }>; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const l = appLocale(locale);
   const sp = await searchParams;
@@ -67,12 +68,15 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
   const intakeOpen = await isAppAdmissionsOpen();
   // The site terms carry the SOJI App subscription section (Onda 1, 2026-12-08; draft pending Pedro's approval).
   const legalHref = `${l === "en" ? "" : `/${l}`}/terms`;
-  const loginHref = job ? appPath(l, `/login?next=${encodeURIComponent(next)}`) : appPath(l, "/login");
+  const pwq = sp.pw === "1" ? "pw=1" : "";
+  const loginHref = job ? appPath(l, `/login?next=${encodeURIComponent(next)}${pwq ? `&${pwq}` : ""}`) : appPath(l, `/login${pwq ? `?${pwq}` : ""}`);
   // APP-534: v2 card, no upsell (the intro says what the account is for). Same action and honeypot.
   const v = AUTH_V2_COPY[l];
   // Code sign-in (Pedro 2026-12-13): the same e-mail → code form as the login (the code creates the account); the plan only
   // as one line, and only when coming from /pro with a plan picked.
-  if (usingSupabaseAuth() && intakeOpen) {
+  // Password sign-up (Pedro 17/12, switch password_auth): name, e-mail, password, confirmed by a link.
+  const passwords = passwordAuthOn(await getAppSettings(), { query: sp.pw ?? null });
+  if (usingSupabaseAuth() && intakeOpen && !passwords) {
     const prefix = l === "en" ? "" : `/${l}`;
     const b = plan ? await ondaBSite() : null;
     const from = b ? (b.on ? eur(ONDA_B_PRICE.pass, intlOf(l)) : planPriceText(PRO_NORMAL.month, l, "perMonth")) : null;

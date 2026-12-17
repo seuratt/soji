@@ -1018,6 +1018,20 @@ model GuestOffer {
   @@index([createdAt])
 }
 
+/// CV-first wizard with a confirmation link (Pedro 2026-12-17): the wizard's draft (profile read from the CV, answers,
+/// jobs; never the CV file), kept 7 days with the pending account and imported when the link is opened, on any device.
+model CvFirstDraft {
+  id         String   @id @default(cuid())
+  email      String   @unique @db.VarChar(190)
+  draft      Json
+  /// Hashed device id of the browser that ran the wizard (claims the offered message from another device)
+  deviceHash String?  @db.VarChar(64)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
 model JobPrep {
   id              String    @id @default(cuid())
   accountId       String

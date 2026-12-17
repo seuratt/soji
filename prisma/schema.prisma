@@ -2362,3 +2362,49 @@ model SubscriptionLock {
   updatedAt      DateTime @updatedAt
 }
 
+
+/// /data-partners (brief micro1-empresas/LANDING_PAGE_BRIEF_2026-12-17.md §11–12): a company that asked SOJI whether it fits
+/// one of the AI-training-data programmes. B2B only: never joined with NewsletterSubscriber, User or any SOJI App account.
+/// Retention: a lead with no follow-up is deleted 12 months after its last change (src/lib/data-partners/store.ts).
+model DataPartnerLead {
+  id              String    @id @default(cuid())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  /// Page language, also the language of the confirmation e-mail.
+  locale          String    @db.VarChar(8)
+  /// defunct | enterprise | video
+  program         String    @db.VarChar(16)
+  name            String    @db.VarChar(120)
+  email           String    @db.VarChar(191)
+  company         String    @db.VarChar(160)
+  role            String    @db.VarChar(120)
+  /// Optional step 2. ISO 3166-1 alpha-2.
+  country         String?   @db.VarChar(2)
+  /// closed | closing | active
+  companyStatus   String?   @db.VarChar(16)
+  /// Bucket: 1-9 | 10-29 | 30-99 | 100-499 | 500+
+  peakHeadcount   String?   @db.VarChar(16)
+  /// Comma-separated: slack,teams,google,other
+  tools           String?   @db.VarChar(64)
+  /// What the form said about the country at submission: eligible | later | not_yet | unknown
+  eligibility     String    @default("unknown") @db.VarChar(16)
+  /// Checkbox "I have authority to decide about this company's data, or I'll involve whoever does".
+  authorityAt     DateTime
+  privacyAt       DateTime
+  /// Separate, optional "send me updates" list (never the candidates' newsletter).
+  updatesOptInAt  DateTime?
+  /// utm_source/utm_medium/utm_campaign of the landing visit, "source|medium|campaign".
+  src             String?   @db.VarChar(191)
+  /// new | eligible | not_eligible | link_sent | registered | contract | data_approved | paid | lost
+  status          String    @default("new") @db.VarChar(16)
+  statusChangedAt DateTime  @default(now())
+  notes           String?   @db.Text
+  /// Next follow-up date (rule: at most 2 follow-ups).
+  followUpAt      DateTime?
+  followUpsDone   Int       @default(0)
+  linkSentAt      DateTime?
+
+  @@index([createdAt])
+  @@index([status])
+  @@index([email])
+}

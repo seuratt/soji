@@ -1,0 +1,187 @@
+{
+  "meta": {
+    "title": "Turn your company's work data into value | SOJI Data Partners",
+    "description": "AI labs license internal company data (Slack, Teams, docs, project history, recorded work) to train models. If your company closed or has years of documented work, find out at no cost whether it fits.",
+    "ogTag": "Data Partners"
+  },
+  "header": { "label": "Data Partners", "cta": "Check if you qualify" },
+  "hero": {
+    "notice": "This page is for companies, not job seekers.",
+    "h1a": "Your company's work data may be worth",
+    "h1b": "more than you think.",
+    "lede": "AI labs license internal company data, like Slack and Teams history, documentation and project records, to train their models. If your company has closed, or has years of well-documented work, the AI training-data company we partner with may make an offer. We help you find out, at no cost.",
+    "cta": "Check if you qualify",
+    "how": "How it works",
+    "micro": "Free · a human reply within 24 hours · we never see your data"
+  },
+  "who": {
+    "eyebrow": "Who this is for",
+    "title": "Three kinds of company,",
+    "serif": "three programmes.",
+    "basedIn": "Based in",
+    "any": "Any country",
+    "usFirst": "United States now; Western markets next",
+    "defunct": {
+      "title": "Closed companies",
+      "body": "For liquidators, administrators and former founders of a company that has shut down. The workspace you archived may still have value for the creditors or the investors.",
+      "c1": "30+ people at its peak",
+      "c2": "Lots of Slack or Microsoft Teams history",
+      "c3": "Data mostly in English"
+    },
+    "enterprise": {
+      "title": "Established companies",
+      "body": "For operating companies with years of documented work. Licensing, not selling: you decide what is in scope.",
+      "c1": "30+ employees, 2+ years operating",
+      "c2": "70%+ of the data in English",
+      "c3": "Good internal documentation: SOPs, knowledge bases, CRM metadata, project history"
+    },
+    "video": {
+      "title": "Small teams",
+      "body": "For small businesses whose people can record their real work for a few hours a week, with consent and no clients on camera.",
+      "c1": "3+ people, a few hours a week",
+      "c2": "iPhone 12+, Pixel 6+ or Galaxy S22+",
+      "c3": "Sign-up with a company-domain e-mail"
+    },
+    "perDeal": "per approved deal",
+    "perHour": "per approved hour of video",
+    "range": "Partner's published range, not guaranteed."
+  },
+  "how": {
+    "eyebrow": "How it works",
+    "title": "Four steps.",
+    "serif": "You decide each one.",
+    "s1t": "Answer a few questions",
+    "s1b": "Five fields, one minute. A second step is optional.",
+    "s2t": "We tell you honestly if it fits",
+    "s2b": "A human reply within 24 hours, in plain words. If it doesn't fit, we say so.",
+    "s3t": "You register with the partner",
+    "s3b": "If you want to go ahead, we send you the sign-up link. Nothing happens without you.",
+    "s4t": "The partner evaluates and makes an offer",
+    "s4b": "Contract, compliance and data transfer are handled directly between you and the partner.",
+    "never": "We never see or touch your data."
+  },
+  "looks": {
+    "eyebrow": "What the partner looks for",
+    "title": "Real work,",
+    "serif": "in volume.",
+    "body": "Training data has to show how people actually work: conversations, decisions, documents and the history behind them. Volume and English-language content matter most.",
+    "d1": "Slack and Teams messages",
+    "d2": "Internal docs and wikis",
+    "d3": "Project and ticket history",
+    "d4": "CRM metadata",
+    "d5": "SOPs and QA records",
+    "d6": "Recorded work (video)"
+  },
+  "worth": {
+    "eyebrow": "What it could be worth",
+    "title": "Published ranges,",
+    "serif": "not promises.",
+    "a": "per approved deal, closed or established companies",
+    "b": "per approved hour of video, small teams",
+    "note": "Partner's published range, not guaranteed. The final value depends on the volume and quality of the data and on the partner's own evaluation."
+  },
+  "worry": {
+    "q": "You may be thinking this sounds like selling your team out.",
+    "a": "That's a fair worry. It's why nothing happens without your decision and your lawyer's view. Compliance and data handling are agreed directly between you and the partner. Check with your lawyer."
+  },
+  "why": {
+    "eyebrow": "Why talk to us first",
+    "title": "A plain answer",
+    "serif": "before anything else.",
+    "w1t": "Plain-English explanation",
+    "w1b": "What the programmes are, who can decide and what to ask, without jargon.",
+    "w2t": "An honest pre-check",
+    "w2b": "We look at size, data and country and tell you if it is worth your time.",
+    "w3t": "A human reply in 24 hours",
+    "w3b": "From Pedro Serra, not a bot. No cost, no obligation."
+  },
+  "faq": {
+    "eyebrow": "Questions people ask",
+    "title": "Before you",
+    "serif": "decide.",
+    "items": [
+      { "q": "Is this legal?", "a": "That depends on your contracts and your jurisdiction. Compliance terms are agreed directly between you and the partner. Check with your lawyer before you agree to anything." },
+      { "q": "What about employees' privacy?", "a": "The partner explains its own process for personal data. We make no claims about it: ask the partner directly and involve your lawyer." },
+      { "q": "Who can decide for a closed company?", "a": "Usually the liquidator or administrator, or the former directors, depending on the country and the stage of the wind-down." },
+      { "q": "Who makes the offer?", "a": "micro1, an AI training-data company. SOJI is an independent referral partner, not micro1." },
+      { "q": "How does SOJI get paid?", "a": "SOJI receives a referral bonus from the partner if a deal completes. You never pay us anything." },
+      { "q": "Do I pay anything?", "a": "No." },
+      { "q": "Can I just register with the partner directly?", "a": "Yes. If you'd like our help, please use our link so the referral is attributed to SOJI." },
+      { "q": "What happens to the details I send?", "a": "We use them only to reply to you. We do not pass them to the partner: if you go ahead, you register yourself. Details with no follow-up are deleted after 12 months." }
+    ]
+  },
+  "form": {
+    "eyebrow": "Check if you qualify",
+    "title": "Tell us about",
+    "serif": "the company.",
+    "sub": "One minute. A human reply within 24 hours.",
+    "step1": "Step 1 of 2",
+    "step2": "Step 2 of 2 · optional",
+    "name": "Your name",
+    "email": "Work e-mail",
+    "emailHint": "Use your company address, not Gmail or Outlook.",
+    "company": "Company",
+    "role": "Your role",
+    "rolePh": "e.g. Liquidator, former CEO, COO",
+    "program": "Which fits best?",
+    "programs": { "defunct": "Closed company", "enterprise": "Established company", "video": "Small team (video)" },
+    "next": "Continue",
+    "back": "Back",
+    "more": "A few details help us answer faster. All optional.",
+    "country": "Country where the company is (or was) based",
+    "countryPh": "Choose a country",
+    "status": "Company status",
+    "statuses": { "closed": "Closed", "closing": "Closing", "active": "Active" },
+    "headcount": "Peak headcount",
+    "headcountPh": "Choose",
+    "tools": "Main tools",
+    "toolNames": { "slack": "Slack", "teams": "Microsoft Teams", "google": "Google Workspace", "other": "Other" },
+    "authority": "I have authority to decide about this company's data, or I'll involve whoever does.",
+    "privacy": "I agree that SOJI uses these details to reply to me, as described in the privacy notice.",
+    "privacyLink": "Privacy notice",
+    "updates": "Send me occasional updates about these programmes (optional, unsubscribe any time).",
+    "send": "Send",
+    "sending": "Sending…",
+    "notYet": "Not eligible yet: this programme does not list that country. Send it anyway and we'll tell you if that changes.",
+    "later": "The partner starts with the United States; other Western markets come next. Send it anyway and we'll tell you where it stands.",
+    "eligible": "That country is on the programme's list.",
+    "doneTitle": "Received. Thank you.",
+    "doneBody": "I'll reply within 24 hours from my own address. Pedro Serra, SOJI",
+    "errors": {
+      "name": "Please write your name.",
+      "email": "Please check the e-mail address.",
+      "free_email": "Please use your work e-mail (company domain), not a free mailbox.",
+      "company": "Please write the company name.",
+      "role": "Please write your role.",
+      "program": "Please choose one.",
+      "authority": "Please confirm this to continue.",
+      "privacy": "Please accept the privacy notice to continue.",
+      "rate": "Too many attempts. Please try again in a few minutes.",
+      "captcha": "Please complete the check and send again.",
+      "server": "Something went wrong. Please try again, or write to pedro.serra@sojistudio.com."
+    },
+    "directTitle": "Already sure?",
+    "direct": "Register directly",
+    "directNote": "Opens the partner's sign-up page in a new tab."
+  },
+  "footer": {
+    "disclosure": "SOJI is an independent referral partner of the AI data company that makes the offer, and receives a referral bonus if a deal completes.",
+    "signed": "Pedro Serra, SOJI Studio",
+    "privacy": "Privacy notice",
+    "companies": "This page is for companies, not job seekers."
+  },
+  "mail": {
+    "subject": "Received: your question about {company}",
+    "hi": "Hi {name},",
+    "body": "Thank you for your message about {company}. I've received it and I'll reply within 24 hours from this address.",
+    "sign": "Pedro Serra, SOJI",
+    "foot": "You are receiving this because this address was entered on the SOJI Data Partners form. If it wasn't you, reply and I'll delete it."
+  },
+  "img": {
+    "hero": "An archive of work turning into value",
+    "defunct": "An empty office after a company has closed",
+    "enterprise": "A company's knowledge base as a library",
+    "video": "Hands recording real work with a phone",
+    "trust": "Data going straight from the owner to the buyer"
+  }
+}

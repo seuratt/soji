@@ -1,0 +1,187 @@
+{
+  "meta": {
+    "title": "Trasformi in valore i dati di lavoro della sua azienda | SOJI Data Partners",
+    "description": "I laboratori di IA danno in licenza dati aziendali interni (Slack, Teams, documenti, storico dei progetti, lavoro registrato) per addestrare i modelli. Se la sua azienda ha chiuso o ha anni di lavoro documentato, scopra gratuitamente se può rientrare nel programma.",
+    "ogTag": "Data Partners"
+  },
+  "header": { "label": "Data Partners", "cta": "Verifichi l'idoneità" },
+  "hero": {
+    "notice": "Questa pagina è per le aziende, non per chi cerca lavoro.",
+    "h1a": "I dati di lavoro della sua azienda potrebbero valere",
+    "h1b": "più di quanto pensa.",
+    "lede": "I laboratori di IA danno in licenza dati aziendali interni, come lo storico di Slack e Teams, la documentazione e i registri dei progetti, per addestrare i propri modelli. Se la sua azienda ha chiuso, o ha anni di lavoro ben documentato, l'azienda di dati per l'addestramento dell'IA con cui collaboriamo potrebbe fare un'offerta. La aiutiamo a scoprirlo, senza alcun costo.",
+    "cta": "Verifichi l'idoneità",
+    "how": "Come funziona",
+    "micro": "Gratuito · risposta di una persona entro 24 ore · non vediamo mai i suoi dati"
+  },
+  "who": {
+    "eyebrow": "A chi è rivolto",
+    "title": "Tre tipi di azienda,",
+    "serif": "tre programmi.",
+    "basedIn": "Con sede in",
+    "any": "Qualsiasi paese",
+    "usFirst": "Stati Uniti ora; mercati occidentali in seguito",
+    "defunct": {
+      "title": "Aziende chiuse",
+      "body": "Per liquidatori, amministratori e ex fondatori di un'azienda che ha cessato l'attività. Il workspace archiviato può ancora avere valore per i creditori o per gli investitori.",
+      "c1": "Oltre 30 persone al picco",
+      "c2": "Molto storico di Slack o Microsoft Teams",
+      "c3": "Dati in prevalenza in inglese"
+    },
+    "enterprise": {
+      "title": "Aziende consolidate",
+      "body": "Per aziende operative con anni di lavoro documentato. Licenza, non vendita: è lei a decidere cosa rientra nell'ambito.",
+      "c1": "Oltre 30 dipendenti, almeno 2 anni di attività",
+      "c2": "Oltre il 70% dei dati in inglese",
+      "c3": "Buona documentazione interna: SOP, knowledge base, metadati CRM, storico dei progetti"
+    },
+    "video": {
+      "title": "Piccoli team",
+      "body": "Per piccole imprese le cui persone possono registrare il proprio lavoro reale per alcune ore a settimana, con consenso e senza clienti in video.",
+      "c1": "3+ persone, alcune ore a settimana",
+      "c2": "iPhone 12+, Pixel 6+ o Galaxy S22+",
+      "c3": "Iscrizione con un indirizzo e-mail del dominio aziendale"
+    },
+    "perDeal": "per accordo approvato",
+    "perHour": "per ora di video approvata",
+    "range": "Intervallo pubblicato dal partner, non garantito."
+  },
+  "how": {
+    "eyebrow": "Come funziona",
+    "title": "Quattro passaggi.",
+    "serif": "Ognuno è una sua decisione.",
+    "s1t": "Risponda ad alcune domande",
+    "s1b": "Cinque campi, un minuto. Un secondo passaggio è facoltativo.",
+    "s2t": "Le diciamo con onestà se è adatto",
+    "s2b": "Una risposta di una persona entro 24 ore, in parole semplici. Se non è adatto, glielo diciamo.",
+    "s3t": "Si registra presso il partner",
+    "s3b": "Se desidera procedere, le inviamo il link di iscrizione. Senza di lei non succede nulla.",
+    "s4t": "Il partner valuta e fa un'offerta",
+    "s4b": "Contratto, conformità e trasferimento dei dati sono gestiti direttamente tra lei e il partner.",
+    "never": "Non vediamo né tocchiamo mai i suoi dati."
+  },
+  "looks": {
+    "eyebrow": "Cosa cerca il partner",
+    "title": "Lavoro reale,",
+    "serif": "in volume.",
+    "body": "I dati di addestramento devono mostrare come le persone lavorano davvero: conversazioni, decisioni, documenti e la storia che li accompagna. Contano soprattutto il volume e i contenuti in lingua inglese.",
+    "d1": "Messaggi di Slack e Teams",
+    "d2": "Documenti interni e wiki",
+    "d3": "Storico di progetti e ticket",
+    "d4": "Metadati CRM",
+    "d5": "SOP e registri QA",
+    "d6": "Lavoro registrato (video)"
+  },
+  "worth": {
+    "eyebrow": "Quanto potrebbe valere",
+    "title": "Intervalli pubblicati,",
+    "serif": "non promesse.",
+    "a": "per accordo approvato, aziende chiuse o consolidate",
+    "b": "per ora di video approvata, piccoli team",
+    "note": "Intervallo pubblicato dal partner, non garantito. Il valore finale dipende dal volume e dalla qualità dei dati e dalla valutazione del partner stesso."
+  },
+  "worry": {
+    "q": "Potrebbe pensare che sia come svendere il suo team.",
+    "a": "È una preoccupazione legittima. Per questo non accade nulla senza la sua decisione e il parere del suo legale. Conformità e gestione dei dati sono concordate direttamente tra lei e il partner. Si confronti con il suo legale."
+  },
+  "why": {
+    "eyebrow": "Perché parlare prima con noi",
+    "title": "Una risposta chiara",
+    "serif": "prima di tutto.",
+    "w1t": "Spiegazione in parole semplici",
+    "w1b": "Cosa sono i programmi, chi può decidere e cosa chiedere, senza gergo.",
+    "w2t": "Una verifica preliminare onesta",
+    "w2b": "Guardiamo dimensioni, dati e paese e le diciamo se vale il suo tempo.",
+    "w3t": "Una risposta di una persona in 24 ore",
+    "w3b": "Da Pedro Serra, non da un bot. Nessun costo, nessun obbligo."
+  },
+  "faq": {
+    "eyebrow": "Domande frequenti",
+    "title": "Prima di",
+    "serif": "decidere.",
+    "items": [
+      { "q": "È legale?", "a": "Dipende dai suoi contratti e dalla sua giurisdizione. I termini di conformità sono concordati direttamente tra lei e il partner. Si confronti con il suo legale prima di accettare qualsiasi cosa." },
+      { "q": "E la privacy dei dipendenti?", "a": "Il partner illustra il proprio processo per i dati personali. Noi non facciamo affermazioni in merito: lo chieda direttamente al partner e coinvolga il suo legale." },
+      { "q": "Chi può decidere per un'azienda chiusa?", "a": "Di solito il liquidatore o l'amministratore, oppure gli ex amministratori, a seconda del paese e della fase della liquidazione." },
+      { "q": "Chi fa l'offerta?", "a": "micro1, un'azienda di dati per l'addestramento dell'IA. SOJI è un partner di segnalazione indipendente, non è micro1." },
+      { "q": "Come viene pagata SOJI?", "a": "SOJI riceve dal partner un bonus di segnalazione se l'accordo si conclude. Lei non ci paga mai nulla." },
+      { "q": "Devo pagare qualcosa?", "a": "No." },
+      { "q": "Posso registrarmi direttamente presso il partner?", "a": "Sì. Se desidera il nostro aiuto, usi il nostro link, in modo che la segnalazione sia attribuita a SOJI." },
+      { "q": "Cosa succede ai dati che invio?", "a": "Li usiamo solo per risponderle. Non li trasmettiamo al partner: se procede, si registra lei stesso. I dati senza seguito vengono eliminati dopo 12 mesi." }
+    ]
+  },
+  "form": {
+    "eyebrow": "Verifichi l'idoneità",
+    "title": "Ci parli della",
+    "serif": "sua azienda.",
+    "sub": "Un minuto. Risposta di una persona entro 24 ore.",
+    "step1": "Passaggio 1 di 2",
+    "step2": "Passaggio 2 di 2 · facoltativo",
+    "name": "Il suo nome",
+    "email": "E-mail di lavoro",
+    "emailHint": "Usi l'indirizzo aziendale, non Gmail o Outlook.",
+    "company": "Azienda",
+    "role": "Il suo ruolo",
+    "rolePh": "es. liquidatore, ex CEO, COO",
+    "program": "Quale si adatta meglio?",
+    "programs": { "defunct": "Azienda chiusa", "enterprise": "Azienda consolidata", "video": "Piccolo team (video)" },
+    "next": "Continua",
+    "back": "Indietro",
+    "more": "Qualche dettaglio ci aiuta a rispondere più in fretta. Tutto facoltativo.",
+    "country": "Paese in cui l'azienda ha (o aveva) la sede",
+    "countryPh": "Scelga un paese",
+    "status": "Stato dell'azienda",
+    "statuses": { "closed": "Chiusa", "closing": "In chiusura", "active": "Attiva" },
+    "headcount": "Organico massimo",
+    "headcountPh": "Scelga",
+    "tools": "Strumenti principali",
+    "toolNames": { "slack": "Slack", "teams": "Microsoft Teams", "google": "Google Workspace", "other": "Altro" },
+    "authority": "Ho l'autorità di decidere sui dati di questa azienda, oppure coinvolgerò chi ce l'ha.",
+    "privacy": "Acconsento a che SOJI utilizzi questi dati per rispondermi, come descritto nell'informativa sulla privacy.",
+    "privacyLink": "Informativa sulla privacy",
+    "updates": "Desidero ricevere aggiornamenti occasionali su questi programmi (facoltativo, annullabile in qualsiasi momento).",
+    "send": "Invia",
+    "sending": "Invio in corso…",
+    "notYet": "Non ancora idonea: questo programma non include quel paese. La invii comunque e le diremo se la situazione cambia.",
+    "later": "Il partner parte dagli Stati Uniti; gli altri mercati occidentali seguiranno. La invii comunque e le diremo a che punto siamo.",
+    "eligible": "Quel paese è nell'elenco del programma.",
+    "doneTitle": "Ricevuto. Grazie.",
+    "doneBody": "Le risponderò entro 24 ore dal mio indirizzo personale. Pedro Serra, SOJI",
+    "errors": {
+      "name": "Inserisca il suo nome.",
+      "email": "Controlli l'indirizzo e-mail.",
+      "free_email": "Usi la sua e-mail di lavoro (dominio aziendale), non una casella gratuita.",
+      "company": "Inserisca il nome dell'azienda.",
+      "role": "Inserisca il suo ruolo.",
+      "program": "Ne scelga uno.",
+      "authority": "Lo confermi per continuare.",
+      "privacy": "Accetti l'informativa sulla privacy per continuare.",
+      "rate": "Troppi tentativi. Riprovi tra qualche minuto.",
+      "captcha": "Completi la verifica e invii di nuovo.",
+      "server": "Qualcosa è andato storto. Riprovi oppure scriva a pedro.serra@sojistudio.com."
+    },
+    "directTitle": "Ha già deciso?",
+    "direct": "Si registri direttamente",
+    "directNote": "Apre la pagina di iscrizione del partner in una nuova scheda."
+  },
+  "footer": {
+    "disclosure": "SOJI è un partner di segnalazione indipendente dell'azienda di dati per l'IA che fa l'offerta e riceve un bonus di segnalazione se l'accordo si conclude.",
+    "signed": "Pedro Serra, SOJI Studio",
+    "privacy": "Informativa sulla privacy",
+    "companies": "Questa pagina è per le aziende, non per chi cerca lavoro."
+  },
+  "mail": {
+    "subject": "Ricevuto: la sua richiesta su {company}",
+    "hi": "Buongiorno {name},",
+    "body": "grazie per il suo messaggio riguardo a {company}. L'ho ricevuto e le risponderò entro 24 ore da questo indirizzo.",
+    "sign": "Pedro Serra, SOJI",
+    "foot": "Riceve questo messaggio perché questo indirizzo è stato inserito nel modulo di SOJI Data Partners. Se non è stato lei, risponda e lo eliminerò."
+  },
+  "img": {
+    "hero": "Un archivio di lavoro che diventa valore",
+    "defunct": "Un ufficio vuoto dopo la chiusura di un'azienda",
+    "enterprise": "La knowledge base di un'azienda come una biblioteca",
+    "video": "Mani che registrano lavoro reale con un telefono",
+    "trust": "Dati che vanno direttamente dal proprietario all'acquirente"
+  }
+}

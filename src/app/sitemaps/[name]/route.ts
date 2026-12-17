@@ -4,6 +4,7 @@ import { localizedUrl } from "@/lib/seo";
 import { worldEnabled } from "@/lib/world/db";
 import { worldSitemapPage } from "@/lib/world/queries";
 import { rolePagesNoindex } from "@/lib/role-pages-noindex";
+import { partnersSitemapEntries } from "@/lib/data-partners/sitemap";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,12 @@ export async function GET(_req: Request, ctx: { params: Promise<{ name: string }
     if (!rows.length) return new Response("Not found", { status: 404 });
     const entries = rows.map((r) => ({ url: localizedUrl("en", `jobs/worldwide/${r.slug}`), lastModified: r.lastSeenAt, changeFrequency: "daily" as const, priority: 0.5 }));
     return new Response(renderUrlset(entries), {
+      headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400" },
+    });
+  }
+  // /data-partners (B2B) has its own file, never listed in the main index (brief micro1-empresas §12): submit it on its own.
+  if (name === "partners") {
+    return new Response(renderUrlset(partnersSitemapEntries()), {
       headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400" },
     });
   }

@@ -22,6 +22,7 @@ const LABELS: Record<string, string> = {
   emails: "Emails",
   analytics: "Analytics",
   experiments: "Experiments",
+  partners: "Data partners",
   cv: "CV Review",
   new: "New",
   edit: "Edit",

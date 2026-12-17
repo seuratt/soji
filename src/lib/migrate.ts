@@ -176,6 +176,12 @@ export async function runMigrations(): Promise<MigrationResult> {
       () => tableExists("PayReport"),
       "CREATE TABLE `PayReport` (`month` VARCHAR(7) NOT NULL, `data` JSON NOT NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), PRIMARY KEY (`month`)) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
     );
+    // /data-partners leads (prisma/migrations/20261217160000_data_partner_leads). B2B, never joined with subscribers or App accounts.
+    await step(
+      "DataPartnerLead",
+      () => tableExists("DataPartnerLead"),
+      "CREATE TABLE `DataPartnerLead` ( `id` VARCHAR(191) NOT NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), `updatedAt` DATETIME(3) NOT NULL, `locale` VARCHAR(8) NOT NULL, `program` VARCHAR(16) NOT NULL, `name` VARCHAR(120) NOT NULL, `email` VARCHAR(191) NOT NULL, `company` VARCHAR(160) NOT NULL, `role` VARCHAR(120) NOT NULL, `country` VARCHAR(2) NULL, `companyStatus` VARCHAR(16) NULL, `peakHeadcount` VARCHAR(16) NULL, `tools` VARCHAR(64) NULL, `eligibility` VARCHAR(16) NOT NULL DEFAULT 'unknown', `authorityAt` DATETIME(3) NOT NULL, `privacyAt` DATETIME(3) NOT NULL, `updatesOptInAt` DATETIME(3) NULL, `src` VARCHAR(191) NULL, `status` VARCHAR(16) NOT NULL DEFAULT 'new', `statusChangedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), `notes` TEXT NULL, `followUpAt` DATETIME(3) NULL, `followUpsDone` INTEGER NOT NULL DEFAULT 0, `linkSentAt` DATETIME(3) NULL, INDEX `DataPartnerLead_createdAt_idx`(`createdAt`), INDEX `DataPartnerLead_status_idx`(`status`), INDEX `DataPartnerLead_email_idx`(`email`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+    );
     // QA FINAL_2 F-1: Tech & Startups rows saved with old ISO codes (FX for France, SU, YU…) get the current ones. Idempotent:
     // once no row has an old code this is one scan that changes nothing.
     if (await tableExists("TechJob")) {

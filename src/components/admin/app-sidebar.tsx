@@ -15,7 +15,7 @@ import {
   LogOut,
   Mail,
   Send,
-  Smartphone, MessageSquareText } from "lucide-react";
+  Smartphone, MessageSquareText, Building2 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -59,6 +59,10 @@ const NAV_GROUPS = [
       { href: "/admin/app", label: "SOJI App", icon: Smartphone },
       { href: "/admin/human-reviews", label: "Human reviews", icon: MessageSquareText },
     ],
+  },
+  {
+    label: "B2B",
+    items: [{ href: "/admin/partners", label: "Data partners", icon: Building2 }],
   },
   {
     label: "Insights",

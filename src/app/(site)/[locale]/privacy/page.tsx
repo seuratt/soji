@@ -4,6 +4,7 @@ import { Container } from "@/components/container";
 import { pageAlternates } from "@/lib/seo";
 import { codexConsentOn } from "@/lib/app/settings";
 import { privacyText } from "@/lib/privacy-codex";
+import { dpPrivacy } from "@/lib/data-partners/copy";
 
 /** Codex provider · the OpenAI wording follows the admin switch "ai_codex_consent", read again at most every 5 minutes. */
 export const revalidate = 300;
@@ -51,6 +52,16 @@ export default async function PrivacyPage({
               <h2 key={i}>{p.slice(3)}</h2>
             ) : (
               <p key={i}>{renderInline(p)}</p>
+            ),
+          )}
+          {/* B2B /data-partners leads (2026-12-17): their own section, anchored for the form's privacy link. */}
+          {dpPrivacy(locale).map((p, i) =>
+            p.startsWith("## ") ? (
+              <h2 key={`dp${i}`} id="data-partners">
+                {p.slice(3)}
+              </h2>
+            ) : (
+              <p key={`dp${i}`}>{renderInline(p)}</p>
             ),
           )}
         </div>

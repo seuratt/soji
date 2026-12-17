@@ -1,0 +1,403 @@
+import "server-only";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { routing } from "@/i18n/routing";
+import { LOCALE_NAMES, type Locale } from "@/i18n/config";
+import { localizedPath } from "@/lib/seo";
+import { COUNTRY_CODES } from "@/lib/cv/countries";
+import { DP_INTL, dpCopy, formatRange } from "@/lib/data-partners/copy";
+import { DEFUNCT_COUNTRIES, ENTERPRISE_NOW, RANGES, type Program } from "@/lib/data-partners/programs";
+import { DirectLink, DpReveal, Icon, LeadForm, PickProgram } from "./dp-client";
+import "./dp.css";
+
+/**
+ * Pictures Pedro generates from micro1-empresas/PROMPTS_IMAGENS_DATA_PARTNERS.md and drops in public/data-partners/.
+ * Until a file exists the slot shows a quiet gradient (plus its file name and size outside production).
+ */
+const PICS = {
+  hero: { file: "hero.webp", w: 1600, h: 1000 },
+  heroMobile: { file: "hero-mobile.webp", w: 1080, h: 1350 },
+  defunct: { file: "card-defunct.webp", w: 1200, h: 900 },
+  enterprise: { file: "card-enterprise.webp", w: 1200, h: 900 },
+  video: { file: "card-video.webp", w: 1200, h: 900 },
+  trust: { file: "trust.webp", w: 1200, h: 900 },
+} as const;
+type PicKey = keyof typeof PICS;
+const has = (k: PicKey) => existsSync(path.join(process.cwd(), "public", "data-partners", PICS[k].file));
+
+function Pic({ k, alt, eager, className }: { k: PicKey; alt: string; eager?: boolean; className?: string }) {
+  const p = PICS[k];
+  if (has(k)) {
+    // The hero has its own portrait crop on phones when Pedro provides it.
+    const mobile = k === "hero" && has("heroMobile") ? PICS.heroMobile : null;
+    return (
+      <div className={`pic ${className ?? ""}`}>
+        <picture>
+          {mobile && <source media="(max-width:700px)" srcSet={`/data-partners/${mobile.file}`} width={mobile.w} height={mobile.h} />}
+          { }
+          <img src={`/data-partners/${p.file}`} width={p.w} height={p.h} alt={alt} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding="async" />
+        </picture>
+      </div>
+    );
+  }
+  return (
+    <div className={`pic ph ${className ?? ""}`} role="img" aria-label={alt}>
+      {process.env.NODE_ENV !== "production" && (
+        <span className="phl">
+          {p.file} · {p.w}×{p.h}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Sprite() {
+  return (
+    <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
+      <symbol id="dp-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+      <symbol id="dp-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></symbol>
+      <symbol id="dp-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="dp-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></symbol>
+      <symbol id="dp-chat" viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z" /></symbol>
+      <symbol id="dp-doc" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z" /><path d="M14 3.5v4h4" /></symbol>
+      <symbol id="dp-board" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M9.5 4v16M14.5 4v10" /></symbol>
+      <symbol id="dp-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.5" /><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" /></symbol>
+      <symbol id="dp-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></symbol>
+      <symbol id="dp-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2" /><path d="M16 10.5l5-3v9l-5-3z" /></symbol>
+      <symbol id="dp-talk" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7" /></symbol>
+      <symbol id="dp-scale" viewBox="0 0 24 24"><path d="M12 4v16M5 8h14M7 8l-3 6a3 3 0 0 0 6 0zM17 8l-3 6a3 3 0 0 0 6 0z" /></symbol>
+      <symbol id="dp-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></symbol>
+      <symbol id="dp-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17h.01" /></symbol>
+    </svg>
+  );
+}
+
+function Head({ eyebrow, title, serif, sub, center }: { eyebrow: string; title: string; serif: string; sub?: string; center?: boolean }) {
+  return (
+    <div className={`head in${center ? " c" : ""}`}>
+      <span className="eyebrow">
+        <i aria-hidden="true" />
+        {eyebrow}
+      </span>
+      <h2 className="big">
+        {title} <span className="ser">{serif}</span>
+      </h2>
+      {sub && <p className="sub">{sub}</p>}
+    </div>
+  );
+}
+
+export type LandingProps = { locale: string; src: string | null; turnstileKey: string | null };
+
+/** The /data-partners page body (server). Everything visible is in the page language; the buyer is named only in one FAQ. */
+export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps) {
+  const c = dpCopy(locale);
+  const intl = DP_INTL[locale] ?? "en-US";
+  const region = new Intl.DisplayNames([intl], { type: "region" });
+  const name = (code: string) => region.of(code) ?? code;
+  const countries = COUNTRY_CODES.map((code) => ({ code, name: name(code) }))
+    .sort((a, b) => a.name.localeCompare(b.name, intl));
+  const range = (p: Program) => formatRange(locale, RANGES[p].min, RANGES[p].max, RANGES[p].plus);
+  const privacyHref = `${localizedPath(locale, "privacy")}#data-partners`;
+  const self = (l: string) => localizedPath(l, "data-partners");
+
+  const cards: { p: Program; pic: PicKey; crit: string[]; where: React.ReactNode; per: string }[] = [
+    {
+      p: "defunct",
+      pic: "defunct",
+      crit: [c.who.defunct.c1, c.who.defunct.c2, c.who.defunct.c3],
+      where: (
+        <div className="chips">
+          {DEFUNCT_COUNTRIES.map((x) => (
+            <span key={x} className="chip">
+              {name(x)}
+            </span>
+          ))}
+        </div>
+      ),
+      per: c.who.perDeal,
+    },
+    {
+      p: "enterprise",
+      pic: "enterprise",
+      crit: [c.who.enterprise.c1, c.who.enterprise.c2, c.who.enterprise.c3],
+      where: (
+        <>
+          <div className="chips">
+            {ENTERPRISE_NOW.map((x) => (
+              <span key={x} className="chip in">
+                {name(x)}
+              </span>
+            ))}
+          </div>
+          <small style={{ marginTop: 8, marginBottom: 0 }}>{c.who.usFirst}</small>
+        </>
+      ),
+      per: c.who.perDeal,
+    },
+    {
+      p: "video",
+      pic: "video",
+      crit: [c.who.video.c1, c.who.video.c2, c.who.video.c3],
+      where: (
+        <div className="chips">
+          <span className="chip in">{c.who.any}</span>
+        </div>
+      ),
+      per: c.who.perHour,
+    },
+  ];
+
+  return (
+    <div className="dp" id="top">
+      <Sprite />
+      <DpReveal />
+      <header className="top">
+        <div className="wrap">
+          <a className="brand" href="#top" aria-label="SOJI Data Partners">
+            {/* eslint-disable-next-line @next/next/no-img-element -- small static wordmark */}
+            <img src="/logos/soji-wordmark-white.png" alt="SOJI" width={74} height={20} />
+            <span>{c.header.label}</span>
+          </a>
+          <a className="btn btn-p" href="#check">
+            {c.header.cta}
+          </a>
+        </div>
+      </header>
+
+      <main>
+        <section className="hero">
+          <div className="wrap">
+            <p className="notice rv">
+              <Icon id="info" />
+              {c.hero.notice}
+            </p>
+            <h1 className="rv d1">
+              {c.hero.h1a} <span className="ser">{c.hero.h1b}</span>
+            </h1>
+            <p className="lede rv d2">{c.hero.lede}</p>
+            <div className="ctas rv d3">
+              <a className="btn btn-p" href="#check">
+                {c.hero.cta} <Icon id="arrow" className="arr" />
+              </a>
+              <a className="btn btn-g" href="#how">
+                {c.hero.how}
+              </a>
+            </div>
+            <p className="micro rv d4">{c.hero.micro}</p>
+            <div className="stage rv d5">
+              <Pic k="hero" alt={c.img.hero} eager />
+            </div>
+          </div>
+        </section>
+
+        <section className="s" id="who">
+          <div className="wrap">
+            <Head eyebrow={c.who.eyebrow} title={c.who.title} serif={c.who.serif} />
+            <div className="cards">
+              {cards.map((card, i) => {
+                const k = c.who[card.p];
+                return (
+                  <article key={card.p} className={`gc in d${i + 1}`}>
+                    <Pic k={card.pic} alt={c.img[card.p]} />
+                    <div className="gt">
+                      <h3>{k.title}</h3>
+                      <p>{k.body}</p>
+                      <ul className="crit">
+                        {card.crit.map((t) => (
+                          <li key={t}>
+                            <Icon id="check" />
+                            {t}
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="ctry">
+                        <small>{c.who.basedIn}</small>
+                        {card.where}
+                      </div>
+                      <div className="val">
+                        <b>{range(card.p)}</b>
+                        <span>{card.per}</span>
+                        <small>{c.who.range}</small>
+                      </div>
+                      <PickProgram program={card.p} label={c.hero.cta} />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section className="s" id="how" style={{ scrollMarginTop: 40 }}>
+          <div className="wrap">
+            <Head eyebrow={c.how.eyebrow} title={c.how.title} serif={c.how.serif} />
+            <ol className="steps">
+              {([1, 2, 3, 4] as const).map((n) => (
+                <li key={n} className={`in d${Math.min(3, n)}`}>
+                  <span className="n">{n}</span>
+                  <h3>{c.how[`s${n}t`]}</h3>
+                  <p>{c.how[`s${n}b`]}</p>
+                </li>
+              ))}
+            </ol>
+            <div className="trust">
+              <Pic k="trust" alt={c.img.trust} className="in" />
+              <div className="in d1">
+                <blockquote>
+                  <span className="ser">{c.how.never}</span>
+                </blockquote>
+                <p>{c.how.s4b}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="s">
+          <div className="wrap">
+            <div className="two">
+              <div className="well in">
+                <span className="eyebrow">
+                  <i aria-hidden="true" />
+                  {c.looks.eyebrow}
+                </span>
+                <h3 style={{ marginTop: 18, fontSize: 30, letterSpacing: "-.03em" }}>
+                  {c.looks.title} <span className="ser">{c.looks.serif}</span>
+                </h3>
+                <p>{c.looks.body}</p>
+                <div className="dtypes">
+                  {(
+                    [
+                      ["chat", c.looks.d1],
+                      ["doc", c.looks.d2],
+                      ["board", c.looks.d3],
+                      ["db", c.looks.d4],
+                      ["list", c.looks.d5],
+                      ["video", c.looks.d6],
+                    ] as const
+                  ).map(([icon, label]) => (
+                    <div key={icon}>
+                      <Icon id={icon} />
+                      {label}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="well lilac in d1">
+                <span className="eyebrow" style={{ borderColor: "rgba(20,22,51,.2)", color: "#3d4170", background: "rgba(255,255,255,.35)" }}>
+                  <i aria-hidden="true" style={{ background: "#4b4fd6", boxShadow: "none" }} />
+                  {c.worth.eyebrow}
+                </span>
+                <h3 style={{ marginTop: 18, fontSize: 30, letterSpacing: "-.03em" }}>
+                  {c.worth.title} <span className="ser">{c.worth.serif}</span>
+                </h3>
+                <div className="figs">
+                  <div className="fig">
+                    <b>{range("defunct")}</b>
+                    <span>{c.worth.a}</span>
+                  </div>
+                  <div className="fig">
+                    <b>{range("video")}</b>
+                    <span>{c.worth.b}</span>
+                  </div>
+                </div>
+                <p className="fine">{c.worth.note}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="s">
+          <div className="wrap worry in">
+            <q>{c.worry.q}</q>
+            <p>{c.worry.a}</p>
+          </div>
+        </section>
+
+        <section className="s">
+          <div className="wrap">
+            <Head eyebrow={c.why.eyebrow} title={c.why.title} serif={c.why.serif} />
+            <div className="why">
+              {(
+                [
+                  ["talk", c.why.w1t, c.why.w1b],
+                  ["scale", c.why.w2t, c.why.w2b],
+                  ["clock", c.why.w3t, c.why.w3b],
+                ] as const
+              ).map(([icon, t, b], i) => (
+                <div key={icon} className={`in d${i + 1}`}>
+                  <Icon id={icon} />
+                  <h3>{t}</h3>
+                  <p>{b}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="s" id="faq">
+          <div className="wrap faq">
+            <Head eyebrow={c.faq.eyebrow} title={c.faq.title} serif={c.faq.serif} />
+            <div className="in d1">
+              {c.faq.items.map((f) => (
+                <details key={f.q}>
+                  <summary>
+                    {f.q}
+                    <Icon id="plus" />
+                  </summary>
+                  <p>{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="s" id="check" style={{ scrollMarginTop: 72 }}>
+          <div className="wrap formsec">
+            <div className="in">
+              <Head eyebrow={c.form.eyebrow} title={c.form.title} serif={c.form.serif} sub={c.form.sub} />
+              <ul className="crit" style={{ marginTop: 28 }}>
+                {c.hero.micro.split(" · ").map((t) => (
+                  <li key={t}>
+                    <Icon id="check" />
+                    {t.charAt(0).toLocaleUpperCase(intl) + t.slice(1)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="in d1">
+              <LeadForm copy={c.form} locale={locale} countries={countries} turnstileKey={turnstileKey} src={src} privacyHref={privacyHref} />
+              <div className="direct">
+                <div>
+                  <b>{c.form.directTitle}</b>
+                  <small>{c.form.directNote}</small>
+                </div>
+                <DirectLink label={c.form.direct} locale={locale} />
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <div className="wrap">
+          <p className="disc">{c.footer.disclosure}</p>
+          <div className="row">
+            {/* TODO(Pedro, D7): door number of the address is still missing. */}
+            <span>
+              {c.footer.signed} · Av. da República, 2610-047 Amadora, Portugal · {c.footer.companies}
+            </span>
+            <a href={privacyHref}>{c.footer.privacy}</a>
+          </div>
+          <nav className="langs" aria-label="Language">
+            {routing.locales.map((l) => (
+              <a key={l} href={self(l)} hrefLang={l} lang={l} aria-current={l === locale ? "page" : undefined}>
+                {LOCALE_NAMES[l as Locale]}
+              </a>
+            ))}
+          </nav>
+        </div>
+      </footer>
+    </div>
+  );
+}

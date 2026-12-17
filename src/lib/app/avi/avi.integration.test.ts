@@ -134,3 +134,74 @@ describe.skipIf(!run)("Avi · follow a company", () => {
     expect(await followCompany({ id: accountId, email: "" }, pro, { ats: "lever", board: `${TAG}-new` }, now)).toEqual({ ok: false, error: "limit" });
   });
 });
+
+describe.skipIf(!run)("Avi · web search (fake AI)", () => {
+  let accountId = "";
+  const titles = ["Product Designer", "Senior Product Designer", "UX Product Designer", "Product Designer (Mobile)", "Enfermeiro"];
+  const searchFetch = (async (input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.endsWith("/robots.txt")) return new Response("", { status: 404 });
+    const m = url.match(/\/s(\d)$/);
+    if (m) return new Response(page(titles[Number(m[1])], `${TAG} S${m[1]}`), { status: 200 });
+    return new Response("<html>nothing</html>", { status: 200 });
+  }) as typeof fetch;
+  const cands = (n: number[]) => n.map((i) => ({ url: `https://jobs.example.org/${TAG}/s${i}`, title: titles[i], company: `${TAG} S${i}`, why: "Serve-te" }));
+  const call = (n: number[]) => async () => ({ ok: true as const, candidates: cands(n), calls: [{ model: "claude-sonnet-5-5", attempt: 1, call: 0, outcome: "ok" as const, inputTokens: 1000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0, webSearches: 3 }] });
+  const ent = { paid: true, trialLimited: false, readOnly: false };
+  const acc = () => ({ id: accountId, email: "", locale: "pt" });
+  beforeAll(async () => {
+    vi.stubEnv("APP_DB", testAppDb());
+    const a = await prisma.academyLearner.create({ data: { email: `${TAG}s@example.test`, name: "Avi search", locale: "pt", plan: "ACTIVE", currentPeriodEnd: new Date(Date.now() + 20 * 86_400_000) } });
+    accountId = a.id;
+    await prisma.proProfile.create({ data: { accountId, headline: "Product designer", targetTitles: ["Product Designer"], seniority: "mid", country: "PT" } });
+  });
+  afterAll(async () => {
+    await appDb().aviFind.deleteMany({ where: { accountId } });
+    await appDb().aviSearch.deleteMany({ where: { accountId } });
+    await appDb().aviPrefs.deleteMany({ where: { accountId } });
+    await appDb().appNotification.deleteMany({ where: { accountId } });
+    await appDb().aiUsage.deleteMany({ where: { learnerId: accountId } });
+    await prisma.proProfile.deleteMany({ where: { accountId } });
+    await prisma.academyLearner.deleteMany({ where: { id: accountId } });
+    await wdb().worldJob.deleteMany({ where: { company: { startsWith: TAG } } });
+  });
+
+  it("3+ good matches: DONE, 2 credits spent, finds with the reason, usage recorded with the web searches", async () => {
+    const { requestSearch, runSearch } = await import("./search");
+    const { aiCreditState } = await import("@/lib/app/ai/quota");
+    const before = (await aiCreditState(accountId, ent, new Date())).left;
+    const r = await requestSearch(acc(), ent, { weekly: true });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(await runSearch(r.id, { call: call([0, 1, 2, 3, 4]), read: { fetchImpl: searchFetch, resolve } })).toBe("done");
+    const row = await appDb().aviSearch.findUniqueOrThrow({ where: { id: r.id } });
+    expect(row).toMatchObject({ status: "DONE", step: 4 });
+    expect(row.good).toBeGreaterThanOrEqual(3);
+    expect((await aiCreditState(accountId, ent, new Date())).left).toBe(before - 2);
+    const finds = await appDb().aviFind.findMany({ where: { accountId, searchId: r.id } });
+    expect(finds.every((f) => f.why === "Serve-te" && f.origin === "search")).toBe(true);
+    expect(finds.some((f) => f.title === "Enfermeiro")).toBe(false);
+    const usage = await appDb().aiUsage.findMany({ where: { itemId: r.id } });
+    expect(usage).toHaveLength(1);
+    expect(usage[0]).toMatchObject({ kind: "AVI_SEARCH", queue: "AVI" });
+    expect(usage[0].costMicroUsd).toBe(2_000 + 1_000 + 30_000);
+    expect(await appDb().aviPrefs.findUnique({ where: { accountId } })).toMatchObject({ weeklySearch: true });
+    // A second run of the same row does nothing.
+    expect(await runSearch(r.id, { call: call([0]) })).toBe("skipped");
+  });
+
+  it("fewer than 3 good: REFUNDED and the credits come back; a technical failure: FAILED, credits back", async () => {
+    const { requestSearch, runSearch } = await import("./search");
+    const { aiCreditState } = await import("@/lib/app/ai/quota");
+    const before = (await aiCreditState(accountId, ent, new Date())).left;
+    const r = await requestSearch(acc(), ent);
+    if (!r.ok) throw new Error(r.error);
+    expect(await runSearch(r.id, { call: call([4]), read: { fetchImpl: searchFetch, resolve } })).toBe("refunded");
+    expect((await aiCreditState(accountId, ent, new Date())).left).toBe(before);
+    const f = await requestSearch(acc(), ent);
+    if (!f.ok) throw new Error(f.error);
+    expect(await runSearch(f.id, { call: async () => ({ ok: false, retry: true, error: "api_529", calls: [] }) })).toBe("failed");
+    expect(await appDb().aviSearch.findUniqueOrThrow({ where: { id: f.id } })).toMatchObject({ status: "FAILED", reason: "api_529" });
+    expect((await aiCreditState(accountId, ent, new Date())).left).toBe(before);
+  });
+});

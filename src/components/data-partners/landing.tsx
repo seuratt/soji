@@ -165,26 +165,27 @@ export function DataPartnersLanding({ locale, src, turnstileKey }: LandingProps)
 
       <main>
         <section className="hero">
+          <Pic k="hero" alt={c.img.hero} eager className="hero-art" />
+          <span className="hero-glow" aria-hidden="true" />
           <div className="wrap">
-            <p className="notice rv">
-              <Icon id="info" />
-              {c.hero.notice}
-            </p>
-            <h1 className="rv d1">
-              {c.hero.h1a} <span className="ser">{c.hero.h1b}</span>
-            </h1>
-            <p className="lede rv d2">{c.hero.lede}</p>
-            <div className="ctas rv d3">
-              <a className="btn btn-p" href="#check">
-                {c.hero.cta} <Icon id="arrow" className="arr" />
-              </a>
-              <a className="btn btn-g" href="#how">
-                {c.hero.how}
-              </a>
-            </div>
-            <p className="micro rv d4">{c.hero.micro}</p>
-            <div className="stage rv d5">
-              <Pic k="hero" alt={c.img.hero} eager />
+            <div className="hero-copy">
+              <p className="notice rv">
+                <Icon id="info" />
+                {c.hero.notice}
+              </p>
+              <h1 className="rv d1">
+                {c.hero.h1a} <span className="ser">{c.hero.h1b}</span>
+              </h1>
+              <p className="lede rv d2">{c.hero.lede}</p>
+              <div className="ctas rv d3">
+                <a className="btn btn-p" href="#check">
+                  {c.hero.cta} <Icon id="arrow" className="arr" />
+                </a>
+                <a className="btn btn-g" href="#how">
+                  {c.hero.how}
+                </a>
+              </div>
+              <p className="micro rv d4">{c.hero.micro}</p>
             </div>
           </div>
         </section>

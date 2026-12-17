@@ -30,7 +30,7 @@ import { JobMatchSlot } from "@/components/job-match/match-slot";
 import { TrustBlock } from "@/components/job-extras/trust-block";
 import { JobFaq } from "@/components/job-extras/job-faq";
 import { PayVsMarket } from "@/components/job-extras/pay-vs-market";
-import { roleIndexable, rolePagesNoindex, roleRobots } from "@/lib/role-pages-noindex";
+import { roleIndexable, rolePagesNoindex, roleRobots, sourceIndexable } from "@/lib/role-pages-noindex";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +59,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!job || job.techSlug) return { robots: { index: false } };
   // Role pages: English only, open, with a real description (spec §9/§15); other languages are noindex with their own canonical.
   // Switch role_pages_noindex on: every role page is noindex, follow (plan 2026-12-14, phase 1).
-  const index = roleIndexable(locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS, await rolePagesNoindex());
+  const index = roleIndexable(locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS && sourceIndexable(job.source), await rolePagesNoindex());
   return {
     title: `${job.title} · ${job.company}`,
     // SEO-06: built from the stored summary, never the raw posting ("About the Role\n\n…").
@@ -148,7 +148,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
 
   return (
     <Container className="pb-28 pt-10 lg:pb-20">
-      {jsonLd && roleIndexable(job.words >= MIN_INDEX_WORDS && locale === "en", noindex) && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
+      {jsonLd && roleIndexable(job.words >= MIN_INDEX_WORDS && locale === "en" && sourceIndexable(job.source), noindex) && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
       <Link href={WORLD_LIST} className="text-sm font-medium text-text-muted hover:text-text">← {c.listTitle}</Link>
       {limit === "anon" || limit === "free" ? (
         <section role="status" className="mt-6 rounded-2xl border border-accent/40 bg-accent-soft p-6">

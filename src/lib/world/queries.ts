@@ -1,3 +1,4 @@
+import { UNVALIDATED_SOURCES } from "@/lib/role-pages-noindex";
 import { createHash } from "node:crypto";
 import { boardCountry, boardCountryCache, companyCountryOf } from "@/lib/geo/company-country";
 import { visibleCountries } from "@/lib/geo/guard";
@@ -405,7 +406,8 @@ export async function getWorldJob(slug: string) {
 export const WORLD_SITEMAP_SIZE = 40_000;
 /** The last file also takes roles added since the starts were computed, up to the sitemap protocol's 50,000 URLs. */
 const WORLD_SITEMAP_LAST_MAX = 50_000;
-const sitemapWhere = { closedAt: null, techSlug: null } satisfies Prisma.WorldJobWhereInput;
+/** Avi "web" roles are never in the sitemap (role-pages-noindex UNVALIDATED_SOURCES). */
+const sitemapWhere = { closedAt: null, techSlug: null, source: { notIn: [...UNVALIDATED_SOURCES] } } satisfies Prisma.WorldJobWhereInput;
 
 /**
  * The first id of every sitemap file, computed on the VPS by scripts/world-snapshots.ts (snapshot `sitemapStarts`). With it a

@@ -98,6 +98,13 @@ if [ "${SKIP_POSTGRES:-0}" != 1 ]; then
     src/app/actions/app-cv-deduce.integration.test.ts
   # The wizard compares against the local world copy (soji_world, read only); SOJI_TEST_WORLD_URL points elsewhere if needed.
   pg_dual soji_pg_wizard SOJI_APPS_MYSQL_TEST src/app/actions/app-onboarding-wizard.integration.test.ts
+  # Avi agent (2026-12-17): writes roles to the world base, so it runs against the isolated soji_world_test.
+  $MYSQL -e "CREATE DATABASE IF NOT EXISTS soji_world_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+  WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_world_test" ./node_modules/.bin/prisma db push --skip-generate --schema prisma/world/schema.prisma >/dev/null 2>&1
+  SOJI_TEST_WORLD_URL_SAVED="${SOJI_TEST_WORLD_URL:-}"
+  SOJI_TEST_WORLD_URL="mysql://root@127.0.0.1:$PORT/soji_world_test"
+  pg_dual soji_pg_avi SOJI_AVI_TEST src/lib/app/avi/avi.integration.test.ts
+  SOJI_TEST_WORLD_URL="$SOJI_TEST_WORLD_URL_SAVED"
   # Cutover rehearsal (option B): empty Supabase, MySQL source with fixtures, copy, verify, first login.
   echo "== Cutover rehearsal (MySQL soji_migration_source -> fresh local Supabase)"
   supabase db reset >/dev/null 2>&1

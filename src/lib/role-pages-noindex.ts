@@ -33,6 +33,13 @@ export function forgetRoleNoindexSetting() {
 /** A role page is indexable (and carries JobPosting) only if its own rules allow it and the switch is off. */
 export const roleIndexable = (ownRules: boolean, noindexOn: boolean) => ownRules && !noindexOn;
 
+/**
+ * Avi agent (2026-12-17): roles the Avi read from a pasted link or a web search ("web" source) join the base but are
+ * never indexed, carry no JobPosting and stay out of the sitemap until they are validated (Pedro's poll 17/12).
+ */
+export const UNVALIDATED_SOURCES: readonly string[] = ["web"];
+export const sourceIndexable = (source: string) => !UNVALIDATED_SOURCES.includes(source);
+
 /** Robots for a role page: nothing (index) or `noindex, follow`, so links on the page are still followed. */
 export const roleRobots = (indexable: boolean) => (indexable ? undefined : { index: false, follow: true });
 

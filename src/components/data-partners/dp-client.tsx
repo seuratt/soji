@@ -384,7 +384,7 @@ export function PickProgram({ program, label }: { program: Program; label: strin
     <a
       href="#check"
       className="btn btn-g"
-      style={{ marginTop: 18, height: 42, fontSize: 14.5 }}
+      style={{ marginTop: 18, height: 44, fontSize: 14.5 }}
       onClick={() => window.dispatchEvent(new CustomEvent("dp-program", { detail: program }))}
     >
       {label} <Icon id="arrow" className="arr" />

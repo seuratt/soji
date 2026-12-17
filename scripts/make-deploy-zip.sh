@@ -28,6 +28,9 @@ for f in [".env", ".env.local", ".env.production", ".env.stripe-test"]:
         if not m or m.group(1).startswith("NEXT_PUBLIC_"):
             continue
         k, v = m.groups()
+        # A database on this machine (local Supabase/MySQL with their default passwords) is not a secret.
+        if re.search(r"@(127\.0\.0\.1|localhost)([:/]|$)", v):
+            continue
         if len(v) >= 12 and re.search(r"KEY|SECRET|PASS|TOKEN|DATABASE_URL|DB_URL|DSN|PRIVATE", k):
             secrets.append((k, v))
             pw = re.search(r"://[^:/]+:([^@]{8,})@", v)

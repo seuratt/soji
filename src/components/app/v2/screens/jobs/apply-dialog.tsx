@@ -30,6 +30,8 @@ import { CV_DOC_LOCALES } from "@/lib/cv/cv-options";
 import { intlLocale } from "@/lib/app/money";
 import { LetterBlock, MessageEditor, PrepCvReview, useFlags } from "./apply-review-ai";
 import { FlagNote, FlagNotice, NotVerifiedLine } from "@/components/app/v2/ui/flag-note";
+import { AviApplyKit } from "@/components/app/v2/screens/avi/apply-kit";
+import { AVI_APPLY, fillAvi } from "@/lib/app/copy-avi";
 
 type T = (typeof APPLY_V2_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
@@ -447,7 +449,7 @@ function ChooseStep(
           // QA I4: no review step without AI; the listing opens straight from here.
           <Button asChild {...openFb.bind}>
             <a href={listingHref} target="_blank" rel="noopener" onClick={() => record(pickedKey)}>
-              <ExternalLink aria-hidden /> {t.review.openListing}
+              <ExternalLink aria-hidden /> {prepRow?.answers ? fillAvi(AVI_APPLY[appLocale(p.locale)].open, { company: p.job.company }) : t.review.openListing}
             </a>
           </Button>
         ) : (
@@ -670,6 +672,8 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
           onRequested={p.onRequested}
         />
       )}
+
+      {prepRow?.answers && tab === "message" && <AviApplyKit answers={prepRow.answers} locale={p.locale} jobRef={p.job.slug} />}
 
       {showEmail && mail ? (
         <div className="flex flex-col gap-2">

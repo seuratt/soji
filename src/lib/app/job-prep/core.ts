@@ -167,6 +167,20 @@ export const GAP_KINDS = ["experience", "yesno", "availability", "link"] as cons
 export type GapKind = (typeof GAP_KINDS)[number];
 export const gapKindOf = (k: unknown): GapKind => (typeof k === "string" && (GAP_KINDS as readonly string[]).includes(k) ? (k as GapKind) : "experience");
 
+/**
+ * Avi agent · assisted applying (SPEC_AVI_AGENTE 2026-12-17): pre-written answers to the usual form questions, written in
+ * the same letter/message call (same credit) while avi_agent is on. Optional: older executors and the Codex worker omit them.
+ */
+export const prepAnswersSchema = z.object({ salary: z.string().max(400), availability: z.string().max(400), workAuth: z.string().max(400), whyUs: z.string().max(700) });
+export type PrepAnswers = z.infer<typeof prepAnswersSchema>;
+/** An answer with a number that is in neither the CV, the confirmed facts nor the ad is dropped (never invent a salary or a date). */
+export function cleanAnswers(a: PrepAnswers | undefined, known: Set<string>): PrepAnswers | undefined {
+  if (!a) return undefined;
+  const ok = (t: string) => (numbersIn(t).every((n) => known.has(n)) ? t.trim() : "");
+  const out = { salary: ok(a.salary), availability: ok(a.availability), workAuth: ok(a.workAuth), whyUs: ok(a.whyUs) };
+  return Object.values(out).some(Boolean) ? out : undefined;
+}
+
 export const jobPrepOutputSchema = z.object({
   // F0.2 · the SAME limits as the CV document the answer becomes (CV_DOC_LIMITS): headline 120, summary 600. They were 160 and 900
   // here, so a longer headline or summary passed this schema and then failed the CV document schema as an unexplained "schema".
@@ -188,6 +202,7 @@ export const jobPrepOutputSchema = z.object({
    * older executors; ignored in "message" and "letter" modes (the CV is not touched).
    */
   changes: z.array(cvChangeSchema).max(CHANGES_MAX).optional(),
+  answers: prepAnswersSchema.optional(),
   injectionSuspected: z.boolean(),
 });
 export type JobPrepOutput = z.infer<typeof jobPrepOutputSchema>;
@@ -204,6 +219,8 @@ export const jobPrepApiSchema = z.object({
   changes: z.array(z.object({ field: z.enum(["headline", "summary", "skills", "bullet"]), role: z.number().int(), bullet: z.number().int(), before: z.string(), after: z.string(), why: z.string() })),
   injectionSuspected: z.boolean(),
 });
+/** Avi on: the same call also writes the pre-written answers. */
+export const jobPrepApiSchemaWithAnswers = jobPrepApiSchema.extend({ answers: z.object({ salary: z.string(), availability: z.string(), workAuth: z.string(), whyUs: z.string() }) });
 
 /** The source version with only the rewritten text replaced. */
 export function mergeJobPrep(source: CvDoc, out: JobPrepOutput): CvDoc {
@@ -285,7 +302,7 @@ export function unknownNames(message: string, known: string, allow: string[] = [
   return unsupportedFacts(message, known, allow, { strict: true, message: true });
 }
 export type JobPrepValidation =
-  | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[]; changes: CvChange[]; flags: FactFlag[]; injection: boolean }
+  | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[]; changes: CvChange[]; flags: FactFlag[]; injection: boolean; answers?: PrepAnswers }
   | { ok: false; issues: JobPrepIssue[]; injection: boolean; /** F0.2 · field:rule of a schema failure (no text). */ problems?: string[] };
 
 const URL_RE = /https?:\/\/\S+|www\.\S+/i;
@@ -345,7 +362,7 @@ export function validateJobPrep(
     // Round 8 (RF-I2) · the "hard" switch rejects every name still to confirm (organisations and names alike).
     if (opts.softFlags !== "soft" && mflags.length) issues.add("message_new_name");
     if (issues.size) return { ok: false, issues: [...issues], injection };
-    return { ok: true, cv: source, message, notes: out.notes, gaps, changes: [], flags: mflags, injection };
+    return { ok: true, cv: source, message, notes: out.notes, gaps, changes: [], flags: mflags, injection, answers: cleanAnswers(out.answers, known) };
   }
   // A2 + Lead (fix round 1): bullets may be reworded, reordered or left out, never added; no role that had bullets ends with none.
   if (out.bullets.length !== source.experience.length || out.bullets.some((b, i) => (b.length === 0 && (source.experience[i]?.bullets.length ?? 0) > 0) || b.length > (source.experience[i]?.bullets.length ?? 0))) {
@@ -395,7 +412,7 @@ export function validateJobPrep(
   const flags = softFactFlags([message, ...changes.map((c) => c.why)].join("\n"), knownForNames, opts.allowNames, { message: true });
   // Round 8 (RF-I2) · the "hard" switch rejects every name still to confirm (organisations and names alike).
   if (opts.softFlags !== "soft" && flags.length) return { ok: false, issues: ["message_new_name"], injection };
-  return { ok: true, cv: review.ok ? { ...review.cv, links: [...new Set([...(source.links ?? []), ...linkFacts(opts.facts)])].slice(0, 6) } : cv, message, notes: out.notes, gaps, changes, flags, injection };
+  return { ok: true, cv: review.ok ? { ...review.cv, links: [...new Set([...(source.links ?? []), ...linkFacts(opts.facts)])].slice(0, 6) } : cv, message, notes: out.notes, gaps, changes, flags, injection, answers: cleanAnswers(out.answers, known) };
 }
 
 /** Rules the executor (Claude routine today, API worker later) follows. The server checks the blocking ones again. */

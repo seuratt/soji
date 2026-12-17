@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { appDb, usingAppPostgres } from "@/lib/app/db";
 import { getAppSettings } from "@/lib/app/settings";
+import { aviOn } from "@/lib/app/avi/core";
 import { getEntitlement, type Entitlement } from "@/lib/app/entitlements";
 import { prepEntFor } from "@/lib/pro/onda-b-server";
 import { appLocale, appPath } from "@/lib/app/copy";
@@ -23,6 +24,7 @@ import { sendTransactional } from "@/lib/mail/transactional";
 import { absoluteUrl } from "@/lib/site";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
+import { prepAnswersSchema } from "./core";
 import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, consentProviders, requestProviders, keepsCv, prepCredits, prepKind, validateJobPrep, schemaProblemReasons, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, IN_APP_WORST_CALL_MS, jobPrepConfigured } from "./ai";
 import { extendLease, issueClaimToken, paidUsageInClaim } from "@/lib/app/ai/worker-ops";
@@ -525,7 +527,7 @@ export async function storeJobPrepResult(
         });
     await tx.jobPrep.update({
       where: { id },
-      data: { status: "READY", resultVersionId: version.id, message: v.message, report: { notes: v.notes, gaps: v.gaps, changes: v.changes, flags: allFlags, ...(injectionRec ? { injection: injectionRec } : {}) } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: new Date(), ...tokens },
+      data: { status: "READY", resultVersionId: version.id, message: v.message, report: { notes: v.notes, gaps: v.gaps, changes: v.changes, flags: allFlags, ...(v.answers ? { answers: v.answers } : {}), ...(injectionRec ? { injection: injectionRec } : {}) } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: new Date(), ...tokens },
     });
     // A cover letter stays on its own row: the application keeps the short message (APP-552) and its CV.
     if (row.applicationId && kind !== "LETTER") {
@@ -572,7 +574,7 @@ export async function runJobPrep(id: string, now = new Date()): Promise<JobPrepS
   // Heartbeat before the call, like the worker: any failure means another executor has it, so nothing is spent.
   const ext = await extendLease("JOB_PREP", id, new Date(), LEASE_MS);
   if (!ext.ok) return "skipped";
-  const call = await callJobPrep({ doc: { ...loaded.source, ...item.cv } as CvDoc, docLanguage: item.docLanguage, messageLanguage: item.messageLanguage, uiLanguage: item.uiLanguage, job: item.job, note: item.note, mode: item.mode });
+  const call = await callJobPrep({ doc: { ...loaded.source, ...item.cv } as CvDoc, docLanguage: item.docLanguage, messageLanguage: item.messageLanguage, uiLanguage: item.uiLanguage, job: item.job, note: item.note, mode: item.mode, answers: item.mode !== "full" && aviOn(await getAppSettings(), await appDb().academyLearner.findUnique({ where: { id: row.accountId }, select: { email: true } })) });
   // Cost first, whatever happens next (same rule as the worker's /usage call).
   const attempt = row.attempts + 1;
   const calls: WorkerUsage[] = call.calls.map((c, i) => ({ ...c, attempt, call: i, outcome: call.ok && i === call.calls.length - 1 ? "ok" : "error" }));
@@ -623,6 +625,8 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
     message: row.message,
     notes,
     changes,
+    /** Avi agent · pre-written form answers (avi_agent on, letter/message calls of the in-app executor); null otherwise. */
+    answers: prepAnswersSchema.safeParse((row.report as { answers?: unknown } | null)?.answers).data ?? null,
     /** Round 6 · SOFT facts to confirm: [{ text, reason: "unknown_name" | "unknown_org" }] (never a rejection). */
     /** APP-557 · names to confirm (worker soft flags) with the person's confirmations. */
     flags: flagViews("prep", (row.report as { flags?: unknown } | null)?.flags, row.confirmedFlags),

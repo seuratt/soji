@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { CvDoc } from "@/lib/cv/render";
-import { jobPrepApiSchema } from "./core";
+import { jobPrepApiSchema, jobPrepApiSchemaWithAnswers } from "./core";
 
 /**
  * In-app executor, used only when the admin setting says "app" (APP-559 I3). One Messages API call per preparation (audit 2026-11-25 step 4). Pedro 2026-11-25: the Claude routine does the work until there
@@ -29,6 +29,15 @@ gaps: each clear requirement of the ad the CV does not show, with why and one sh
 notes: at most 6 short, practical tips in messageLanguage. Never promise results.
 mode "message" and "letter": the person applies with their CV as it is: return headline, summary, skills and bullets unchanged from the CV.`;
 
+/** Avi agent (assisted applying): only when the request asks for answers. */
+const ANSWERS = `
+answers: short ready-to-paste replies to the usual application form questions, in messageLanguage, first person, from the CV, the note and the confirmed facts only:
+- salary: one polite sentence that the person is open to discussing pay within the role's range; a figure only if the note or the ad gives one.
+- availability: when the person can start and how they prefer to work, only from the note or the CV; otherwise a neutral sentence that they can discuss a start date.
+- workAuth: whether the person can work where the role is, only from the CV or the note; otherwise an empty string.
+- whyUs: 2 to 3 sentences on why this company and role, tied to facts in the ad and the CV.
+Never invent a number, date, permit or fact.`;
+
 export type JobPrepInput = {
   doc: CvDoc;
   docLanguage: string;
@@ -39,6 +48,8 @@ export type JobPrepInput = {
   note: string | null;
   /** APP-552: "message" = only the message (the CV fields come back unchanged). */
   mode?: "full" | "message" | "letter";
+  /** Avi agent: also write the pre-written form answers. */
+  answers?: boolean;
 };
 /** One billed attempt (with server-side fallback a single request can carry several, in usage.iterations). */
 export type CallUsage = { model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };
@@ -80,8 +91,8 @@ export async function callJobPrep(input: JobPrepInput): Promise<JobPrepCall> {
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: { effort: EFFORT, format: betaZodOutputFormat(jobPrepApiSchema) },
-      system: SYSTEM,
+      output_config: { effort: EFFORT, format: input.answers ? betaZodOutputFormat(jobPrepApiSchemaWithAnswers) : betaZodOutputFormat(jobPrepApiSchema) },
+      system: input.answers ? SYSTEM + ANSWERS : SYSTEM,
       messages: [{ role: "user", content: user }],
     });
     const calls = callsOf(res as unknown as Parameters<typeof callsOf>[0]);

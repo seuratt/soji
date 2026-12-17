@@ -1,6 +1,8 @@
 "use client";
 
 import { LockedStrong } from "@/components/app/v2/screens/jobs/locked-strong";
+import { AviBar } from "@/components/app/v2/screens/avi/avi-bar";
+import type { AviBarData } from "@/lib/app/avi/bar";
 import { MatchRingLocked } from "@/components/app/v2/ui/match-ring";
 import * as React from "react";
 import Link from "next/link";
@@ -117,7 +119,7 @@ function NextStep({ next }: { next: TodayNext }) {
  * Academy and the invite card wait until the person has at least one application. Gone: the "Para fazer" list, the
  * numbers (Resumo), the empty agenda, the Pro invite row and the right column.
  */
-export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (typeof JOBS_COPY)["en"] }) {
+export function TodayScreen({ data, jobsCopy, avi }: { data: TodayData; jobsCopy: (typeof JOBS_COPY)["en"]; /** Avi agent (avi_agent switch): the bar sits under the next step. */ avi?: AviBarData | null }) {
   const { locale } = data;
   const later = data.hasApplications;
   const t3 = data.today3?.jobs.length ? data.today3 : null;
@@ -125,6 +127,7 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
     <div className="mx-auto flex w-full max-w-[640px] min-w-0 flex-col">
       <PageHeader variant="greeting" title={data.greeting} />
       <NextStep next={data.next} />
+      {avi && <AviBar data={avi} />}
       {t3 ? (
         <Section
           id="today3"

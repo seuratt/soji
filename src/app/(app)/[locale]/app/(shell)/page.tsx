@@ -3,6 +3,7 @@ import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { TodayScreen } from "@/components/app/v2/screens/today/today-screen";
 import { loadTodayV2 } from "@/lib/app/today-v2";
+import { loadAviBar } from "@/lib/app/avi/bar";
 import { ondaAFor } from "@/lib/app/onda-a-server";
 import { ondaCFor } from "@/lib/app/onda-c-server";
 import { gameView } from "@/lib/app/gamification/service";
@@ -37,5 +38,5 @@ export default async function AppHome({
   // Invites (spec 2026-12-07): the closable card while invites are live; nothing at all with the switch off.
   const invite = inviteCardVisible(await invitesModeNow().catch(() => "off" as const), account.uiTips) ? { href: appPath(l, "/referrals") } : null;
   const withGame = game ? { ...data, gameLinks: { progress: appPath(l, "/progress"), applications: appPath(l, "/applications"), base: appPath(l) } } : data;
-  return <TodayScreen data={invite ? { ...withGame, invite } : withGame} jobsCopy={JOBS_COPY[l]} />;
+  return <TodayScreen data={invite ? { ...withGame, invite } : withGame} jobsCopy={JOBS_COPY[l]} avi={await loadAviBar(account, ent, l).catch(() => null)} />;
 }

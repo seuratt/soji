@@ -16,8 +16,8 @@
   },
   "who": {
     "eyebrow": "Für wen das gedacht ist",
-    "title": "Geschlossene Startups, aktive Unternehmen",
-    "serif": "und kleine Teams.",
+    "title": "Fünf Programme, von geschlossenen Startups",
+    "serif": "bis zu Codebasen und CAD-Dateien.",
     "basedIn": "Sitz in",
     "any": "Jedes Land",
     "usFirst": "Derzeit USA; westliche Märkte folgen",
@@ -42,6 +42,10 @@
       "c2": "iPhone 12+, Pixel 6+ oder Galaxy S22+",
       "c3": "Anmeldung mit einer E-Mail-Adresse der Unternehmensdomain"
     },
+    "codebase": { "title": "Software- und Gamestudios", "body": "Für Softwareunternehmen und Gamestudios. Der Partner lizenziert Codebasen, aus Games und anderen Bereichen, zusammen mit den Entwicklungsdaten dazu.", "c1": "5+ Mitarbeitende", "c2": "Codebasen und die zugehörigen SDLC-Daten", "c3": "Daten überwiegend auf Englisch" },
+    "design": { "title": "Design- und Ingenieurbüros", "body": "Für Unternehmen aus Fertigung, Maschinenbau, Architektur, Ingenieurwesen, Bau und Elektronik.", "c1": "Jede Unternehmensgröße", "c2": "CAD-, BIM- und CAM-Dateien, Zeichnungen, Spezifikationen, Stücklisten, Werkstatt- und Prüfprotokolle, PCB-Designs, Firmware und Steuerungscode", "c3": "Englisch bevorzugt" },
+    "short": { "defunct": "Geschlossene Firmen", "enterprise": "Aktive Firmen", "video": "Kleine Teams", "codebase": "Software", "design": "Engineering" },
+    "globalExcept": "Weltweit, außer sanktionierten Ländern und China",
     "perDeal": "pro genehmigtem Abschluss",
     "perHour": "pro genehmigter Videostunde",
     "range": "Vom Partner veröffentlichte Spanne, nicht garantiert."
@@ -70,13 +74,17 @@
     "d3": "Projekt- und Ticket-Historie",
     "d4": "CRM-Metadaten",
     "d5": "SOPs und QA-Aufzeichnungen",
-    "d6": "Aufgezeichnete Arbeit (Video)"
+    "d6": "Aufgezeichnete Arbeit (Video)",
+    "d7": "Codebasen und Entwicklungshistorie",
+    "d8": "CAD-, BIM- und Konstruktionsdateien"
   },
   "worth": {
     "eyebrow": "Was es wert sein könnte",
     "title": "Veröffentlichte Spannen",
     "a": "pro genehmigtem Abschluss, geschlossene oder etablierte Unternehmen",
     "b": "pro genehmigter Videostunde, kleine Teams",
+    "c": "pro genehmigtem Deal, Codebasen",
+    "d": "pro genehmigtem Deal, Design- und Engineering-Daten",
     "note": "Vom Partner veröffentlichte Spanne, nicht garantiert. Der endgültige Wert hängt vom Umfang und der Qualität der Daten sowie von der eigenen Bewertung des Partners ab."
   },
   "worry": {
@@ -134,7 +142,9 @@
     "role": "Ihre Position",
     "rolePh": "z. B. Liquidator, ehemaliger CEO, COO",
     "program": "Was passt am besten?",
-    "programs": { "defunct": "Geschlossenes Unternehmen", "enterprise": "Etabliertes Unternehmen", "video": "Kleines Team (Video)" },
+    "programs": { "defunct": "Geschlossenes Unternehmen", "enterprise": "Etabliertes Unternehmen", "video": "Kleines Team (Video)",
+ "codebase": "Software- oder Gamestudio (Code)",
+ "design": "Design oder Engineering (CAD, BIM)" },
     "next": "Weiter",
     "back": "Zurück",
     "more": "Einige Angaben helfen uns, schneller zu antworten. Alles optional.",
@@ -145,7 +155,7 @@
     "headcount": "Höchste Mitarbeiterzahl",
     "headcountPh": "Auswählen",
     "tools": "Wichtigste Tools",
-    "toolNames": { "slack": "Slack", "teams": "Microsoft Teams", "google": "Google Workspace", "other": "Sonstige" },
+    "toolNames": { "slack": "Slack", "teams": "Microsoft Teams", "google": "Google Workspace", "git": "GitHub / GitLab", "cad": "CAD / BIM", "other": "Sonstige" },
     "authority": "Ich bin befugt, über die Daten dieses Unternehmens zu entscheiden, oder ich beziehe die zuständige Person ein.",
     "privacy": "Ich bin einverstanden, dass SOJI diese Angaben verwendet, um mir zu antworten, wie in der Datenschutzerklärung beschrieben.",
     "privacyLink": "Datenschutzerklärung",

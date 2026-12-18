@@ -15,6 +15,12 @@ const ok = { name: "Ana Lima", email: "ana@acme.io", company: "Acme", role: "Liq
 describe("data partners rules", () => {
   it("eligibility follows the published country lists", () => {
     expect(eligibilityFor("defunct", "gb")).toBe("eligible");
+    // Codebase License: North America only. Design & Engineering: global except sanctioned countries and China.
+    expect(eligibilityFor("codebase", "CA")).toBe("eligible");
+    expect(eligibilityFor("codebase", "GB")).toBe("not_yet");
+    expect(eligibilityFor("design", "PT")).toBe("eligible");
+    expect(eligibilityFor("design", "CN")).toBe("not_yet");
+    expect(eligibilityFor("design", "IR")).toBe("not_yet");
     expect(eligibilityFor("defunct", "PT")).toBe("not_yet");
     expect(eligibilityFor("enterprise", "US")).toBe("eligible");
     expect(eligibilityFor("enterprise", "PT")).toBe("later");

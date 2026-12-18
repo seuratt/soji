@@ -16,8 +16,8 @@
   },
   "who": {
     "eyebrow": "A quién va dirigido",
-    "title": "Startups cerradas, empresas activas",
-    "serif": "y equipos pequeños.",
+    "title": "Cinco programas, de startups cerradas",
+    "serif": "a bases de código y archivos CAD.",
     "basedIn": "Con sede en",
     "any": "Cualquier país",
     "usFirst": "Estados Unidos por ahora; los mercados occidentales después",
@@ -42,6 +42,10 @@
       "c2": "iPhone 12+, Pixel 6+ o Galaxy S22+",
       "c3": "Registro con un correo electrónico del dominio de la empresa"
     },
+    "codebase": { "title": "Estudios de software y videojuegos", "body": "Para empresas de software y estudios de videojuegos. El socio licencia bases de código, de videojuegos o no, junto con los datos de desarrollo que las acompañan.", "c1": "5+ empleados", "c2": "Bases de código y los datos del ciclo de desarrollo (SDLC)", "c3": "Datos sobre todo en inglés" },
+    "design": { "title": "Empresas de diseño e ingeniería", "body": "Para empresas de fabricación, maquinaria industrial, arquitectura, ingeniería, construcción y electrónica.", "c1": "Cualquier tamaño", "c2": "Archivos CAD, BIM y CAM, planos, especificaciones, BOM, registros de taller e inspección, diseños de PCB, firmware y código de control", "c3": "Inglés preferible" },
+    "short": { "defunct": "Empresas cerradas", "enterprise": "Empresas activas", "video": "Equipos pequeños", "codebase": "Software", "design": "Ingeniería" },
+    "globalExcept": "Todo el mundo, salvo países sancionados y China",
     "perDeal": "por acuerdo aprobado",
     "perHour": "por hora de vídeo aprobada",
     "range": "Rango publicado por el socio, no garantizado."
@@ -70,13 +74,17 @@
     "d3": "Historial de proyectos y tickets",
     "d4": "Metadatos de CRM",
     "d5": "SOP y registros de calidad",
-    "d6": "Trabajo grabado (vídeo)"
+    "d6": "Trabajo grabado (vídeo)",
+    "d7": "Bases de código e historial de desarrollo",
+    "d8": "Archivos CAD, BIM y de ingeniería"
   },
   "worth": {
     "eyebrow": "Cuánto podría valer",
     "title": "Rangos publicados",
     "a": "por acuerdo aprobado, empresas cerradas o consolidadas",
     "b": "por hora de vídeo aprobada, equipos pequeños",
+    "c": "por acuerdo aprobado, bases de código",
+    "d": "por acuerdo aprobado, datos de diseño e ingeniería",
     "note": "Rango publicado por el socio, no garantizado. El valor final depende del volumen y la calidad de los datos y de la propia evaluación del socio."
   },
   "worry": {
@@ -134,7 +142,9 @@
     "role": "Su cargo",
     "rolePh": "p. ej. Liquidador, antiguo CEO, COO",
     "program": "¿Cuál encaja mejor?",
-    "programs": { "defunct": "Empresa cerrada", "enterprise": "Empresa consolidada", "video": "Equipo pequeño (vídeo)" },
+    "programs": { "defunct": "Empresa cerrada", "enterprise": "Empresa consolidada", "video": "Equipo pequeño (vídeo)",
+ "codebase": "Estudio de software o videojuegos (código)",
+ "design": "Diseño o ingeniería (CAD, BIM)" },
     "next": "Continuar",
     "back": "Atrás",
     "more": "Unos cuantos detalles nos ayudan a responder más rápido. Todos son opcionales.",
@@ -145,7 +155,7 @@
     "headcount": "Plantilla máxima",
     "headcountPh": "Elija",
     "tools": "Herramientas principales",
-    "toolNames": { "slack": "Slack", "teams": "Microsoft Teams", "google": "Google Workspace", "other": "Otra" },
+    "toolNames": { "slack": "Slack", "teams": "Microsoft Teams", "google": "Google Workspace", "git": "GitHub / GitLab", "cad": "CAD / BIM", "other": "Otra" },
     "authority": "Tengo autoridad para decidir sobre los datos de esta empresa, o involucraré a quien la tenga.",
     "privacy": "Acepto que SOJI utilice estos datos para responderme, tal como se describe en el aviso de privacidad.",
     "privacyLink": "Aviso de privacidad",

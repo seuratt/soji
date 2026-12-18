@@ -19,8 +19,8 @@
   },
   "who": {
     "eyebrow": "A quem se destina",
-    "title": "Startups encerradas, empresas ativas",
-    "serif": "e pequenas equipas.",
+    "title": "Cinco programas, de startups encerradas",
+    "serif": "a bases de código e ficheiros CAD.",
     "basedIn": "Sediada em",
     "any": "Qualquer país",
     "usFirst": "Estados Unidos neste momento; mercados ocidentais a seguir",
@@ -45,6 +45,10 @@
       "c2": "iPhone 12+, Pixel 6+ ou Galaxy S22+",
       "c3": "Registo com um e-mail de domínio da empresa"
     },
+    "codebase": { "title": "Estúdios de software e jogos", "body": "Para empresas de software e estúdios de jogos. O parceiro licencia bases de código, de jogos ou não, juntamente com os dados de desenvolvimento à sua volta.", "c1": "5+ colaboradores", "c2": "Bases de código e os dados do ciclo de desenvolvimento (SDLC)", "c3": "Dados sobretudo em inglês" },
+    "design": { "title": "Empresas de design e engenharia", "body": "Para empresas de indústria, maquinaria industrial, arquitetura, engenharia, construção e eletrónica.", "c1": "Qualquer dimensão", "c2": "Ficheiros CAD, BIM e CAM, desenhos, especificações, BOM, registos de oficina e de inspeção, desenhos de PCB, firmware e código de controlo", "c3": "Inglês preferencial" },
+    "short": { "defunct": "Empresas encerradas", "enterprise": "Empresas ativas", "video": "Equipas pequenas", "codebase": "Software", "design": "Engenharia" },
+    "globalExcept": "Todo o mundo, exceto países sancionados e a China",
     "perDeal": "por acordo aprovado",
     "perHour": "por hora de vídeo aprovada",
     "range": "Intervalo publicado pelo parceiro, não garantido."
@@ -73,13 +77,17 @@
     "d3": "Histórico de projetos e tickets",
     "d4": "Metadados de CRM",
     "d5": "SOP e registos de qualidade",
-    "d6": "Trabalho gravado (vídeo)"
+    "d6": "Trabalho gravado (vídeo)",
+    "d7": "Bases de código e histórico de desenvolvimento",
+    "d8": "Ficheiros CAD, BIM e de engenharia"
   },
   "worth": {
     "eyebrow": "Quanto poderá valer",
     "title": "Intervalos publicados",
     "a": "por acordo aprovado, empresas encerradas ou estabelecidas",
     "b": "por hora de vídeo aprovada, equipas pequenas",
+    "c": "por acordo aprovado, bases de código",
+    "d": "por acordo aprovado, dados de design e engenharia",
     "note": "Intervalo publicado pelo parceiro, não garantido. O valor final depende do volume e da qualidade dos dados e da avaliação do próprio parceiro."
   },
   "worry": {
@@ -164,7 +172,9 @@
     "programs": {
       "defunct": "Empresa encerrada",
       "enterprise": "Empresa estabelecida",
-      "video": "Equipa pequena (vídeo)"
+      "video": "Equipa pequena (vídeo)",
+      "codebase": "Estúdio de software ou jogos (código)",
+      "design": "Design ou engenharia (CAD, BIM)"
     },
     "next": "Continuar",
     "back": "Voltar",
@@ -184,7 +194,7 @@
       "slack": "Slack",
       "teams": "Microsoft Teams",
       "google": "Google Workspace",
-      "other": "Outra"
+      "git": "GitHub / GitLab", "cad": "CAD / BIM", "other": "Outra"
     },
     "authority": "Tenho autoridade para decidir sobre os dados desta empresa, ou envolverei quem a tenha.",
     "privacy": "Aceito que a SOJI utilize estes dados para me responder, conforme descrito no aviso de privacidade.",

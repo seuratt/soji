@@ -16,8 +16,8 @@
   },
   "who": {
     "eyebrow": "Who this is for",
-    "title": "Startup shutdowns, active companies",
-    "serif": "and small teams.",
+    "title": "Five programs, from startup shutdowns",
+    "serif": "to codebases and CAD files.",
     "basedIn": "Based in",
     "any": "Any country",
     "usFirst": "United States now; Western markets next",
@@ -42,6 +42,10 @@
       "c2": "iPhone 12+, Pixel 6+ or Galaxy S22+",
       "c3": "Sign-up with a company-domain e-mail"
     },
+    "codebase": { "title": "Software and game studios", "body": "For software companies and game studios. The partner licenses codebases, gaming and non-gaming, together with the development data around them.", "c1": "5+ employees", "c2": "Codebases and the supporting SDLC data", "c3": "Data mostly in English" },
+    "design": { "title": "Design and engineering firms", "body": "For manufacturing, industrial machinery, architecture, engineering, construction and electronics companies.", "c1": "Any company size", "c2": "CAD, BIM and CAM files, drawings, specs, BOMs, shop and inspection records, PCB designs, firmware and controls code", "c3": "English preferred" },
+    "short": { "defunct": "Closed companies", "enterprise": "Active companies", "video": "Small teams", "codebase": "Software", "design": "Engineering" },
+    "globalExcept": "Worldwide, except sanctioned countries and China",
     "perDeal": "per approved deal",
     "perHour": "per approved hour of video",
     "range": "Partner's published range, not guaranteed."
@@ -70,13 +74,17 @@
     "d3": "Project and ticket history",
     "d4": "CRM metadata",
     "d5": "SOPs and QA records",
-    "d6": "Recorded work (video)"
+    "d6": "Recorded work (video)",
+    "d7": "Codebases and development history",
+    "d8": "CAD, BIM and engineering files"
   },
   "worth": {
     "eyebrow": "What it could be worth",
     "title": "Published ranges",
     "a": "per approved deal, closed or established companies",
     "b": "per approved hour of video, small teams",
+    "c": "per approved deal, codebases",
+    "d": "per approved deal, design and engineering data",
     "note": "Partner's published range, not guaranteed. The final value depends on the volume and quality of the data and on the partner's own evaluation."
   },
   "worry": {
@@ -134,7 +142,9 @@
     "role": "Your role",
     "rolePh": "e.g. Liquidator, former CEO, COO",
     "program": "Which fits best?",
-    "programs": { "defunct": "Closed company", "enterprise": "Established company", "video": "Small team (video)" },
+    "programs": { "defunct": "Closed company", "enterprise": "Established company", "video": "Small team (video)",
+ "codebase": "Software or game studio (code)",
+ "design": "Design or engineering (CAD, BIM)" },
     "next": "Continue",
     "back": "Back",
     "more": "A few details help us answer faster. All optional.",
@@ -145,7 +155,7 @@
     "headcount": "Peak headcount",
     "headcountPh": "Choose",
     "tools": "Main tools",
-    "toolNames": { "slack": "Slack", "teams": "Microsoft Teams", "google": "Google Workspace", "other": "Other" },
+    "toolNames": { "slack": "Slack", "teams": "Microsoft Teams", "google": "Google Workspace", "git": "GitHub / GitLab", "cad": "CAD / BIM", "other": "Other" },
     "authority": "I have authority to decide about this company's data, or I'll involve whoever does.",
     "privacy": "I agree that SOJI uses these details to reply to me, as described in the privacy notice.",
     "privacyLink": "Privacy notice",

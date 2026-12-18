@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { sendMailStrict, smtpDailyCapacity } from "@/lib/mailer";
 import { dpCopy } from "./copy";
-import { eligibilityFor, type LeadInput } from "./programs";
+import { REFERRAL_REWARDS, eligibilityFor, type LeadInput } from "./programs";
 
 /**
  * /data-partners e-mails (brief §11–12), through the site's Hostinger mailboxes (src/lib/mailer.ts):
@@ -34,7 +34,8 @@ export function confirmationMail(lead: Pick<LeadInput, "locale" | "name" | "comp
 export function noticeMail(lead: LeadInput, id: string, origin: string) {
   const elig = eligibilityFor(lead.program, lead.country);
   const rows: [string, string][] = [
-    ["Programme", lead.program],
+    ["Program", lead.program],
+    ["SOJI referral reward", REFERRAL_REWARDS[lead.program]],
     ["Name", lead.name],
     ["E-mail", lead.email],
     ["Company", lead.company],

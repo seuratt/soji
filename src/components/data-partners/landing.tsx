@@ -6,7 +6,7 @@ import { LOCALE_NAMES, type Locale } from "@/i18n/config";
 import { localizedPath } from "@/lib/seo";
 import { COUNTRY_CODES } from "@/lib/cv/countries";
 import { DP_INTL, dpCopy, formatRange } from "@/lib/data-partners/copy";
-import { DEFUNCT_COUNTRIES, ENTERPRISE_NOW, RANGES, type Program } from "@/lib/data-partners/programs";
+import { CODEBASE_COUNTRIES, DEFUNCT_COUNTRIES, ENTERPRISE_NOW, RANGES, type Program } from "@/lib/data-partners/programs";
 import { FOUNDER_LINKEDIN } from "@/lib/site-entity";
 import { DirectLink, DpReveal, Icon, LeadForm, LoopPic, PickProgram } from "./dp-client";
 import "./dp.css";
@@ -68,6 +68,8 @@ function Sprite() {
       <symbol id="dp-board" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M9.5 4v16M14.5 4v10" /></symbol>
       <symbol id="dp-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.5" /><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" /></symbol>
       <symbol id="dp-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></symbol>
+      <symbol id="dp-code" viewBox="0 0 24 24"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15" /></symbol>
+      <symbol id="dp-cad" viewBox="0 0 24 24"><path d="M12 3.5l7.5 4.25v8.5L12 20.5l-7.5-4.25v-8.5z" /><path d="M4.5 7.75L12 12l7.5-4.25M12 12v8.5" /></symbol>
       <symbol id="dp-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2" /><path d="M16 10.5l5-3v9l-5-3z" /></symbol>
       <symbol id="dp-talk" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7" /></symbol>
       <symbol id="dp-scale" viewBox="0 0 24 24"><path d="M12 4v16M5 8h14M7 8l-3 6a3 3 0 0 0 6 0zM17 8l-3 6a3 3 0 0 0 6 0z" /></symbol>
@@ -106,7 +108,8 @@ export function DataPartnersLanding({ locale, src, refSlug, turnstileKey }: Land
   const privacyHref = `${localizedPath(locale, "privacy")}#data-partners`;
   const self = (l: string) => localizedPath(l, "data-partners");
 
-  const cards: { p: Program; pic: PicKey; crit: string[]; where: React.ReactNode; per: string }[] = [
+  // The three original programs carry a picture; the two added on 2026-12-18 have none yet and show an icon instead.
+  const cards: { p: Program; pic?: PicKey; icon?: string; crit: string[]; where: React.ReactNode; per: string }[] = [
     {
       p: "defunct",
       pic: "defunct",
@@ -151,6 +154,32 @@ export function DataPartnersLanding({ locale, src, refSlug, turnstileKey }: Land
       ),
       per: c.who.perHour,
     },
+    {
+      p: "codebase",
+      icon: "code",
+      crit: [c.who.codebase.c1, c.who.codebase.c2, c.who.codebase.c3],
+      where: (
+        <div className="chips">
+          {CODEBASE_COUNTRIES.map((x) => (
+            <span key={x} className="chip">
+              {name(x)}
+            </span>
+          ))}
+        </div>
+      ),
+      per: c.who.perDeal,
+    },
+    {
+      p: "design",
+      icon: "cad",
+      crit: [c.who.design.c1, c.who.design.c2, c.who.design.c3],
+      where: (
+        <div className="chips">
+          <span className="chip in long">{c.who.globalExcept}</span>
+        </div>
+      ),
+      per: c.who.perDeal,
+    },
   ];
 
   return (
@@ -167,7 +196,7 @@ export function DataPartnersLanding({ locale, src, refSlug, turnstileKey }: Land
           <nav className="jump" aria-label={c.who.eyebrow}>
             {cards.map((card) => (
               <a key={card.p} href={`#p-${card.p}`}>
-                {c.who[card.p].title}
+                {c.who.short[card.p]}
               </a>
             ))}
           </nav>
@@ -199,7 +228,7 @@ export function DataPartnersLanding({ locale, src, refSlug, turnstileKey }: Land
               <nav className="hero-jump rv d4" aria-label={c.who.eyebrow}>
                 {cards.map((card) => (
                   <a key={card.p} href={`#p-${card.p}`}>
-                    {c.who[card.p].title}
+                    {c.who.short[card.p]}
                     <Icon id="arrow" className="arr" />
                   </a>
                 ))}
@@ -215,8 +244,14 @@ export function DataPartnersLanding({ locale, src, refSlug, turnstileKey }: Land
               {cards.map((card, i) => {
                 const k = c.who[card.p];
                 return (
-                  <article key={card.p} id={`p-${card.p}`} className={`gc in d${i + 1}`}>
-                    <Pic k={card.pic} alt={c.img[card.p]} />
+                  <article key={card.p} id={`p-${card.p}`} className={`gc in d${(i % 3) + 1}${card.pic ? "" : " gc-np"}`}>
+                    {card.pic ? (
+                      <Pic k={card.pic} alt={c.img[card.pic as keyof typeof c.img]} />
+                    ) : (
+                      <span className="gc-ico" aria-hidden="true">
+                        <Icon id={card.icon ?? "doc"} />
+                      </span>
+                    )}
                     <div className="gt">
                       <h3>{k.title}</h3>
                       <p>{k.body}</p>
@@ -292,6 +327,8 @@ export function DataPartnersLanding({ locale, src, refSlug, turnstileKey }: Land
                       ["db", c.looks.d4],
                       ["list", c.looks.d5],
                       ["video", c.looks.d6],
+                      ["code", c.looks.d7],
+                      ["cad", c.looks.d8],
                     ] as const
                   ).map(([icon, label]) => (
                     <div key={icon}>
@@ -313,6 +350,14 @@ export function DataPartnersLanding({ locale, src, refSlug, turnstileKey }: Land
                   <div className="fig">
                     <b>{range("defunct")}</b>
                     <span>{c.worth.a}</span>
+                  </div>
+                  <div className="fig">
+                    <b>{range("codebase")}</b>
+                    <span>{c.worth.c}</span>
+                  </div>
+                  <div className="fig">
+                    <b>{range("design")}</b>
+                    <span>{c.worth.d}</span>
                   </div>
                   <div className="fig">
                     <b>{range("video")}</b>

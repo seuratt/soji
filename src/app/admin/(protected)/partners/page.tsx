@@ -6,7 +6,7 @@ import { ConfirmSubmit } from "@/components/admin/confirm-submit";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
-import { LEAD_STATUSES, MAX_FOLLOW_UPS, QUALIFIED_STATUSES, REFERRAL_LINK, RETENTION_MONTHS, STOP_TEST_DAYS, cleanRef, isLeadStatus, type LeadStatus } from "@/lib/data-partners/programs";
+import { LEAD_STATUSES, MAX_FOLLOW_UPS, QUALIFIED_STATUSES, REFERRAL_LINK, REFERRAL_REWARDS, RETENTION_MONTHS, STOP_TEST_DAYS, cleanRef, isLeadStatus, type LeadStatus } from "@/lib/data-partners/programs";
 import { purgeStaleLeads, stopTest } from "@/lib/data-partners/store";
 import { deletePartnerLead, markFollowUpDone, updatePartnerLead } from "@/app/admin/partners-actions";
 import { cn } from "@/lib/utils";
@@ -123,6 +123,14 @@ export default async function AdminPartnersPage({ searchParams }: { searchParams
       <Card className="gap-1 p-4 text-sm">
         <span className="text-muted-foreground">Referral link (paste by hand in the reply; never change its UTMs)</span>
         <code className="break-all text-xs">{REFERRAL_LINK}</code>
+        <span className="mt-2 text-muted-foreground">SOJI&apos;s referral reward per program (partner&apos;s cards, 18 Dec 2026)</span>
+        <ul className="text-xs">
+          {Object.entries(REFERRAL_REWARDS).map(([p, r]) => (
+            <li key={p}>
+              <b>{p}</b>: {r}
+            </li>
+          ))}
+        </ul>
       </Card>
 
       {leads.length === 0 ? (

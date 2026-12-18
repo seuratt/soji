@@ -1,6 +1,6 @@
 import { localizedUrl } from "@/lib/seo";
 import { dpCopy, formatRange } from "./copy";
-import { DEFUNCT_COUNTRIES, ENTERPRISE_NOW, RANGES, type Program } from "./programs";
+import { CODEBASE_COUNTRIES, DEFUNCT_COUNTRIES, ENTERPRISE_NOW, RANGES, type Program } from "./programs";
 import { DP_INTL } from "./copy";
 
 /** /data-partners as Markdown for assistants (like /pro.md): the same copy as the page, in its language. */
@@ -27,6 +27,8 @@ export function dataPartnersMarkdown(locale: string): string {
     ...card("defunct", names(DEFUNCT_COUNTRIES), c.who.perDeal),
     ...card("enterprise", `${names(ENTERPRISE_NOW)} (${c.who.usFirst})`, c.who.perDeal),
     ...card("video", c.who.any, c.who.perHour),
+    ...card("codebase", names(CODEBASE_COUNTRIES), c.who.perDeal),
+    ...card("design", c.who.globalExcept, c.who.perDeal),
     `## ${c.how.title} ${c.how.serif}`,
     "",
     ...([1, 2, 3, 4] as const).map((n) => `${n}. **${c.how[`s${n}t`]}.** ${c.how[`s${n}b`]}`),
@@ -37,11 +39,13 @@ export function dataPartnersMarkdown(locale: string): string {
     "",
     c.looks.body,
     "",
-    ...[c.looks.d1, c.looks.d2, c.looks.d3, c.looks.d4, c.looks.d5, c.looks.d6].map((d) => `- ${d}`),
+    ...[c.looks.d1, c.looks.d2, c.looks.d3, c.looks.d4, c.looks.d5, c.looks.d6, c.looks.d7, c.looks.d8].map((d) => `- ${d}`),
     "",
     `## ${c.worth.title}`,
     "",
     `- **${range("defunct")}** ${c.worth.a}`,
+    `- **${range("codebase")}** ${c.worth.c}`,
+    `- **${range("design")}** ${c.worth.d}`,
     `- **${range("video")}** ${c.worth.b}`,
     "",
     c.worth.note,

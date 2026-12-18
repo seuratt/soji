@@ -16,8 +16,8 @@
   },
   "who": {
     "eyebrow": "À qui s'adresse ce programme",
-    "title": "Startups fermées, entreprises actives",
-    "serif": "et petites équipes.",
+    "title": "Cinq programmes, des startups fermées",
+    "serif": "aux bases de code et fichiers CAO.",
     "basedIn": "Établie en",
     "any": "Tout pays",
     "usFirst": "États-Unis pour l'instant ; marchés occidentaux ensuite",
@@ -42,6 +42,10 @@
       "c2": "iPhone 12+, Pixel 6+ ou Galaxy S22+",
       "c3": "Inscription avec une adresse e-mail du domaine de l'entreprise"
     },
+    "codebase": { "title": "Studios de logiciels et de jeux", "body": "Pour les éditeurs de logiciels et les studios de jeux vidéo. Le partenaire prend sous licence des bases de code, de jeux ou non, avec les données de développement qui les accompagnent.", "c1": "5 salariés ou plus", "c2": "Bases de code et données du cycle de développement (SDLC)", "c3": "Données surtout en anglais" },
+    "design": { "title": "Bureaux de conception et d'ingénierie", "body": "Pour les entreprises de l'industrie, des machines industrielles, de l'architecture, de l'ingénierie, de la construction et de l'électronique.", "c1": "Toute taille d'entreprise", "c2": "Fichiers CAO, BIM et FAO, plans, spécifications, nomenclatures, registres d'atelier et d'inspection, circuits imprimés, firmware et code de commande", "c3": "Anglais de préférence" },
+    "short": { "defunct": "Entreprises fermées", "enterprise": "Entreprises actives", "video": "Petites équipes", "codebase": "Logiciel", "design": "Ingénierie" },
+    "globalExcept": "Monde entier, sauf pays sous sanctions et Chine",
     "perDeal": "par accord approuvé",
     "perHour": "par heure de vidéo approuvée",
     "range": "Fourchette publiée par le partenaire, non garantie."
@@ -70,13 +74,17 @@
     "d3": "Historique de projets et de tickets",
     "d4": "Métadonnées CRM",
     "d5": "SOP et dossiers qualité",
-    "d6": "Travail enregistré (vidéo)"
+    "d6": "Travail enregistré (vidéo)",
+    "d7": "Bases de code et historique de développement",
+    "d8": "Fichiers CAO, BIM et d'ingénierie"
   },
   "worth": {
     "eyebrow": "Ce que cela pourrait valoir",
     "title": "Des fourchettes publiées",
     "a": "par accord approuvé, entreprises fermées ou établies",
     "b": "par heure de vidéo approuvée, petites équipes",
+    "c": "par accord approuvé, bases de code",
+    "d": "par accord approuvé, données de conception et d'ingénierie",
     "note": "Fourchette publiée par le partenaire, non garantie. La valeur finale dépend du volume et de la qualité des données ainsi que de l'évaluation propre du partenaire."
   },
   "worry": {
@@ -134,7 +142,9 @@
     "role": "Votre fonction",
     "rolePh": "p. ex. Liquidateur, ancien PDG, directeur des opérations",
     "program": "Lequel convient le mieux ?",
-    "programs": { "defunct": "Entreprise fermée", "enterprise": "Entreprise établie", "video": "Petite équipe (vidéo)" },
+    "programs": { "defunct": "Entreprise fermée", "enterprise": "Entreprise établie", "video": "Petite équipe (vidéo)",
+ "codebase": "Studio de logiciels ou de jeux (code)",
+ "design": "Conception ou ingénierie (CAO, BIM)" },
     "next": "Continuer",
     "back": "Retour",
     "more": "Quelques précisions nous aident à répondre plus vite. Tout est facultatif.",
@@ -145,7 +155,7 @@
     "headcount": "Effectif maximal",
     "headcountPh": "Choisissez",
     "tools": "Principaux outils",
-    "toolNames": { "slack": "Slack", "teams": "Microsoft Teams", "google": "Google Workspace", "other": "Autre" },
+    "toolNames": { "slack": "Slack", "teams": "Microsoft Teams", "google": "Google Workspace", "git": "GitHub / GitLab", "cad": "CAO / BIM", "other": "Autre" },
     "authority": "J'ai le pouvoir de décider du sort des données de cette entreprise, ou j'associerai la personne qui l'a.",
     "privacy": "J'accepte que SOJI utilise ces informations pour me répondre, comme décrit dans l'avis de confidentialité.",
     "privacyLink": "Avis de confidentialité",

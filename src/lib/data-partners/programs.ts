@@ -6,12 +6,13 @@
  * range, never a promise. Nothing here may claim anything about the buyer's privacy or security.
  */
 
-export const PROGRAMS = ["defunct", "enterprise", "video"] as const;
+/** Order = order on the page: the three original programs (with pictures), then the two added on 2026-12-18. */
+export const PROGRAMS = ["defunct", "enterprise", "video", "codebase", "design"] as const;
 export type Program = (typeof PROGRAMS)[number];
 export const isProgram = (v: unknown): v is Program => typeof v === "string" && (PROGRAMS as readonly string[]).includes(v);
 
 /**
- * The referral link Pedro was given (same for the three programs). Its UTMs belong to the partner: never change them.
+ * The referral link Pedro was given (same for every program). Its UTMs belong to the partner: never change them.
  * Used only by the secondary "Already sure? Register directly" button and pasted by hand in replies.
  */
 export const REFERRAL_LINK =
@@ -23,6 +24,14 @@ export const DEFUNCT_COUNTRIES = ["US", "GB", "CA", "IN", "AU", "SG", "IE", "NL"
 export const ENTERPRISE_NOW = ["US"] as const;
 export const ENTERPRISE_LATER = ["CA", "GB", "IE", "AU", "NZ", "DE", "FR", "NL", "BE", "LU", "CH", "AT", "DK", "SE", "NO", "FI", "IS", "ES", "PT", "IT"] as const;
 
+/** Codebase License: "North America" (partner's card, read 2026-12-18). */
+export const CODEBASE_COUNTRIES = ["US", "CA", "MX"] as const;
+/**
+ * Design and Engineering Data License: "Global (excluding sanctioned countries and China)". The partner names no list; these are
+ * China plus the countries under broad US/EU sanctions. The page shows the partner's own words; this only drives the form hint.
+ */
+export const DESIGN_EXCLUDED = ["CN", "CU", "IR", "KP", "SY", "RU", "BY"] as const;
+
 /** eligible = listed; later = the partner says it will come (Enterprise outside the US); not_yet = not listed; unknown = no country given. */
 export type Eligibility = "eligible" | "later" | "not_yet" | "unknown";
 
@@ -30,6 +39,8 @@ export function eligibilityFor(program: Program, country: string | null | undefi
   const c = (country ?? "").toUpperCase();
   if (!/^[A-Z]{2}$/.test(c)) return "unknown";
   if (program === "video") return "eligible"; // global
+  if (program === "design") return (DESIGN_EXCLUDED as readonly string[]).includes(c) ? "not_yet" : "eligible";
+  if (program === "codebase") return (CODEBASE_COUNTRIES as readonly string[]).includes(c) ? "eligible" : "not_yet";
   if (program === "defunct") return (DEFUNCT_COUNTRIES as readonly string[]).includes(c) ? "eligible" : "not_yet";
   if ((ENTERPRISE_NOW as readonly string[]).includes(c)) return "eligible";
   return (ENTERPRISE_LATER as readonly string[]).includes(c) ? "later" : "not_yet";
@@ -40,12 +51,26 @@ export const RANGES = {
   defunct: { min: 100_000, max: 3_000_000, plus: true, unit: "deal" },
   enterprise: { min: 100_000, max: 3_000_000, plus: true, unit: "deal" },
   video: { min: 8, max: 10, plus: false, unit: "hour" },
+  codebase: { min: 20_000, max: 1_000_000, plus: false, unit: "deal" },
+  design: { min: 20_000, max: 1_000_000, plus: true, unit: "deal" },
 } as const;
+
+/**
+ * SOJI's referral reward per program (partner's cards, read 2026-12-18). Shown in /admin/partners only, never on the page
+ * (the page says SOJI gets a referral bonus, without amounts).
+ */
+export const REFERRAL_REWARDS: Record<Program, string> = {
+  defunct: "$50K for deals up to $700K; 7.5% of deal value above $700K",
+  enterprise: "$50K for deals up to $700K; 7.5% of deal value above $700K",
+  video: "$1,500",
+  codebase: "7.5% of the licensing deal value",
+  design: "7.5% of the licensing deal value",
+};
 
 export const COMPANY_STATUSES = ["closed", "closing", "active"] as const;
 export type CompanyStatus = (typeof COMPANY_STATUSES)[number];
 export const HEADCOUNTS = ["1-9", "10-29", "30-99", "100-499", "500+"] as const;
-export const TOOLS = ["slack", "teams", "google", "other"] as const;
+export const TOOLS = ["slack", "teams", "google", "git", "cad", "other"] as const;
 
 /** Admin funnel (brief §12). */
 export const LEAD_STATUSES = ["new", "eligible", "not_eligible", "link_sent", "registered", "contract", "data_approved", "paid", "lost"] as const;

@@ -6,6 +6,20 @@ import { roleSignals } from "./signals";
 import { summaryOf } from "@/lib/tech-jobs/queries";
 
 /**
+ * Every open short entry, read in pages along the (closedAt, techSlug) index: all ~23 000 in one query took over the site
+ * user's 2 s limit whenever the server was busy, and the whole step failed (2026-12-22).
+ */
+export async function openMirrored(page = 2000): Promise<{ externalId: string }[]> {
+  const out: { externalId: string }[] = [];
+  for (let after = ""; ;) {
+    const rows = await wdb().worldJob.findMany({ where: { closedAt: null, techSlug: { gt: after } }, select: { externalId: true, techSlug: true }, orderBy: { techSlug: "asc" }, take: page });
+    out.push(...rows.map((r) => ({ externalId: r.externalId })));
+    if (rows.length < page) return out;
+    after = rows[rows.length - 1].techSlug!;
+  }
+}
+
+/**
  * Remote roles in Worldwide Jobs: every open Tech & Startups role gets a short entry here (no description, techSlug = its page),
  * so the Worldwide list and filters include remote work while each role keeps one page. Roles that closed in Tech & Startups
  * close here. At most `maxNew` new entries per call (the first run copies ~24 000).
@@ -13,7 +27,7 @@ import { summaryOf } from "@/lib/tech-jobs/queries";
 export async function mirrorRemote(now = new Date(), maxNew = 3000) {
   const db = wdb();
   const open = new Set((await prisma.techJob.findMany({ where: { closedAt: null }, select: { externalId: true } })).map((r) => r.externalId));
-  const mirrored = await db.worldJob.findMany({ where: { techSlug: { not: null }, closedAt: null }, select: { externalId: true } });
+  const mirrored = await openMirrored();
   const have = new Set(mirrored.map((r) => r.externalId));
   const toClose = mirrored.map((r) => r.externalId).filter((id) => !open.has(id));
   let closed = 0;

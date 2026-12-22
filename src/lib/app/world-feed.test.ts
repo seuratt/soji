@@ -155,7 +155,7 @@ describe("APP-549 · world database steps (additive, MariaDB-safe)", () => {
       "WorldJob.facts", "WorldJob_app_candidates_idx",
       // APP-553 · the App's filter facets.
       "WorldJob.appKinds", "WorldJob.appAreas", "WorldJob.appSectors", "WorldJob.appLevel", "WorldJob.appCity", "WorldJob.appV", "WorldJob_appV_idx",
-      "WorldJob.appReg", "CompanyVisaSponsor.active", "CompanyVisaSponsor_country_active_idx",
+      "WorldJob.appReg", "CompanyVisaSponsor.active", "CompanyVisaSponsor_country_active_idx", "WorldWorkdayPosting_site_state_idx",
     ]);
   });
 });

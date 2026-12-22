@@ -135,6 +135,8 @@ model WorldWorkdayPosting {
 
   @@index([state])
   @@index([site])
+  /// A site's newest pending postings (workday.ts pendingLanes).
+  @@index([site, state, firstSeenAt])
   @@index([checkAt])
   @@index([externalId])
 }

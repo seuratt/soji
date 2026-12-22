@@ -163,6 +163,9 @@ export const WORLD_STEPS: { name: string; check: { kind: "column" | "index"; tab
   // APP-553 I9 · register rows of today's file (UK / NL revocations).
   { name: "CompanyVisaSponsor.active", check: { kind: "column", table: "CompanyVisaSponsor", name: "active" }, sql: "ALTER TABLE `CompanyVisaSponsor` ADD COLUMN `active` BOOLEAN NOT NULL DEFAULT true" },
   { name: "CompanyVisaSponsor_country_active_idx", check: { kind: "index", table: "CompanyVisaSponsor", name: "CompanyVisaSponsor_country_active_idx" }, sql: "CREATE INDEX `CompanyVisaSponsor_country_active_idx` ON `CompanyVisaSponsor`(`country`, `active`)" },
+  // 2026-12-22 · a site's newest pending postings (workday.ts pendingLanes). On the VPS: created there first with the load user
+  // (the site user stops at 2 s), so a deploy finds it in place.
+  { name: "WorldWorkdayPosting_site_state_idx", check: { kind: "index", table: "WorldWorkdayPosting", name: "WorldWorkdayPosting_site_state_firstSeenAt_idx" }, sql: "CREATE INDEX `WorldWorkdayPosting_site_state_firstSeenAt_idx` ON `WorldWorkdayPosting`(`site`, `state`, `firstSeenAt`)" },
 ];
 
 export async function runWorldMigrations(): Promise<{ applied: string[]; skipped: string[] }> {

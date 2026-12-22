@@ -58,6 +58,32 @@ async function tenantLanes<T extends { site: string }>(items: T[], deadline: num
   });
 }
 
+/** Postings read per employer in one slice (its host gets one request per second). */
+const PENDING_PER_TENANT = 80;
+
+/**
+ * New postings, one employer per lane, each site's newest first. Every site is asked for its own few rows when a lane reaches
+ * it: ranking all pending postings in one query read the whole table (over 15 s at 330 000 pending, limit 2 s) and no new
+ * Workday role was stored (2026-12-22). Employers go in a new random order each slice, so all get their turn.
+ */
+export async function pendingLanes(sites: readonly WorkdaySite[], deadline: number, work: (p: { id: string; site: string; path: string }) => Promise<void>, random: () => number = Math.random) {
+  const tenants = new Map<string, string[]>();
+  for (const s of sites) { const t = s.key.split("/")[0]; (tenants.get(t) ?? tenants.set(t, []).get(t)!).push(s.key); }
+  const order = [...tenants.values()].map((keys) => ({ keys, r: random() })).sort((a, b) => a.r - b.r).map((x) => x.keys);
+  await lanes(order, deadline, async (keys) => {
+    let left = PENDING_PER_TENANT;
+    for (const site of keys) {
+      if (left <= 0 || Date.now() >= deadline) return;
+      const rows = await wdb().worldWorkdayPosting.findMany({ where: { site, state: "pending" }, select: { id: true, site: true, path: true }, orderBy: { firstSeenAt: "desc" }, take: left });
+      left -= rows.length;
+      for (const p of rows) {
+        if (Date.now() >= deadline) return;
+        try { await work(p); } catch (e) { log("item failed", e); }
+      }
+    }
+  });
+}
+
 // ── A. List read, resumable ──────────────────────────────────────────────────────────────────────────────────────────
 export type ScanStep = { site: string; ok: boolean; reason?: string; units: number; listed: number; added: number; finished: boolean; missing: number };
 
@@ -312,8 +338,9 @@ export async function worldWorkdaySlice(budgetMs = 80_000, deps: Deps = defaultD
     const st = stateOf(s);
     return !st || st.cursor > 0 || !st.lastPassAt || start - st.lastPassAt.getTime() >= LIST_EVERY_MS;
   }).sort((a, b) => (stateOf(b)?.cursor ?? 0) - (stateOf(a)?.cursor ?? 0));
-  const pendingCount = await db.worldWorkdayPosting.count({ where: { state: "pending" } });
-  const scanUntil = pendingCount > 0 ? start + budgetMs * 0.45 : deadline;
+  // One row is enough to know: counting them all took over the site user's 2 s limit (2026-12-22).
+  const waiting = await db.worldWorkdayPosting.findFirst({ where: { state: "pending" }, select: { id: true } });
+  const scanUntil = waiting ? start + budgetMs * 0.45 : deadline;
   if (due.length) {
     const robots = new Map<string, string | null>();
     const steps: ScanStep[] = [];
@@ -345,12 +372,7 @@ export async function worldWorkdaySlice(budgetMs = 80_000, deps: Deps = defaultD
   }
   report.full = await worldDbFull();
   if (Date.now() < deadline && !report.full) {
-    const pending = await db.$queryRaw<{ id: string; site: string; path: string }[]>`
-      SELECT id, site, path FROM (
-        SELECT id, site, path, ROW_NUMBER() OVER (PARTITION BY SUBSTRING_INDEX(site, '/', 1) ORDER BY firstSeenAt DESC) AS rn
-        FROM WorldWorkdayPosting WHERE state = 'pending'
-      ) q WHERE rn <= 80 LIMIT 8000`;
-    await tenantLanes(pending.filter((p) => byKey.has(p.site)), deadline, async (p) => {
+    await pendingLanes(sites, deadline, async (p) => {
       const out = await storeWorldPosting(p, byKey.get(p.site)!, deps);
       report.details++;
       if (out === "added") report.added++;

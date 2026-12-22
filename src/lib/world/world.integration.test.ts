@@ -102,6 +102,17 @@ describe.skipIf(process.env.SOJI_WORLD_TEST !== "1")("Worldwide Jobs (MySQL)", (
   });
 
   describe("remote roles", () => {
+    it("reads every open short entry across pages, never closed or full ones", async () => {
+      const { openMirrored } = await import("./mirror");
+      const { syncWorldBoard } = await import("./store");
+      await syncWorldBoard("greenhouse:acme", Array.from({ length: 6 }, (_, i) => item({ id: `greenhouse:acme:${i}`, title: `Role number ${i}`, description: long(`Topic ${i} `.repeat(40)) })));
+      const rows = await wdb().worldJob.findMany({ orderBy: { externalId: "asc" } });
+      expect(rows).toHaveLength(6);
+      for (const [i, r] of rows.slice(0, 5).entries()) await wdb().worldJob.update({ where: { id: r.id }, data: { techSlug: `slug-${i}` } });
+      await wdb().worldJob.update({ where: { id: rows[4].id }, data: { closedAt: new Date() } });
+      for (const page of [1, 2, 4, 100]) expect((await openMirrored(page)).map((r) => r.externalId)).toEqual(rows.slice(0, 4).map((r) => r.externalId));
+    });
+
     it("Tech & Startups roles appear as short entries pointing to their page, and close with them", async () => {
       const { mirrorRemote } = await import("./mirror");
       const now = new Date();
@@ -170,6 +181,25 @@ describe.skipIf(process.env.SOJI_WORLD_TEST !== "1")("Worldwide Jobs (MySQL)", (
       const r = await run(w.deps);
       expect(r.remote).toBe(1);
       expect((await open()).map((j) => [j.title, j.workMode])).toEqual([["Remote Two", "remote"]]);
+    });
+
+    it("reads each employer's newest pending postings, at most 80 per slice, and goes on after a failed one", async () => {
+      const { pendingLanes } = await import("./workday");
+      const { parseSite } = await import("@/lib/tech-jobs/workday/reader");
+      const sites = ["acme|wd1|Careers", "acme|wd1|Interns", "beta|wd1|Jobs"].map(parseSite);
+      const row = (site: string, i: number, state = "pending") => ({ key: `${site}${i}${state}`.slice(-40), site, path: `/job/${i}`, title: `T${i}`, state, firstSeenAt: new Date(Date.UTC(2026, 11, 1, 0, i)), lastSeenAt: new Date() });
+      await wdb().worldWorkdayPosting.createMany({ data: [
+        ...Array.from({ length: 70 }, (_, i) => row(sites[0].key, i)), ...Array.from({ length: 30 }, (_, i) => row(sites[1].key, i)),
+        row(sites[2].key, 1), row(sites[2].key, 2, "stored"),
+      ] });
+      const got: { site: string; path: string }[] = [];
+      await pendingLanes(sites, Date.now() + 30_000, async (p) => { got.push(p); if (got.length === 1) throw new Error("one bad posting"); }, () => 0.5);
+      expect(got.filter((p) => p.site.startsWith("acme/")).length).toBe(80);
+      expect(got.filter((p) => p.site === sites[0].key).slice(0, 2).map((p) => p.path)).toEqual(["/job/69", "/job/68"]);
+      expect(got.filter((p) => p.site === sites[2].key).map((p) => p.path)).toEqual(["/job/1"]);
+      const none: unknown[] = [];
+      await pendingLanes(sites, Date.now() - 1, async (p) => { none.push(p); });
+      expect(none).toEqual([]);
     });
 
     it("a big site's list read stops at the slice end and continues in the next slice", async () => {

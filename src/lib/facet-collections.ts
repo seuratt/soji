@@ -10,6 +10,7 @@ import {
 } from "./job-facets";
 import { collectionStats } from "./job-collections";
 import { hubIndexable } from "./hub-intro";
+import { countryIndexedIn, countryIndexing } from "./country-hubs";
 
 type ActiveJob = Awaited<ReturnType<typeof getActiveJobs>>[number];
 
@@ -81,14 +82,16 @@ export async function getFacetCollections(locale: string) {
 
   const countries = COUNTRY_FACETS.map((f) => {
     const c = countryJobs(jobs, f.slug)!;
+    const indexing = countryIndexing(f.slug, c.own, c.specific.length + c.open.length);
     return {
       facet: f,
       specific: c.specific.length,
-      // Indexed only when enough roles are genuinely specific to the market (avoids near-duplicate pages).
-      indexable: hubIndexable(c.own),
+      // Indexed only when enough roles are genuinely specific to the market, or for a priority market in English (country-hubs.ts).
+      indexing,
+      indexable: countryIndexedIn(indexing, locale),
       lastModified: lastModified([...c.specific, ...c.open]),
     };
-  }).filter((x) => x.specific > 0);
+  }).filter((x) => x.specific > 0 || x.indexing !== "none");
 
   const fresh = newJobs(jobs);
   return {
@@ -119,15 +122,19 @@ export async function getPayCollection(slug: string, locale: string) {
 
 export async function getCountryCollection(slug: string, locale: string) {
   const c = countryJobs(await getActiveJobs(locale), slug);
-  if (!c || c.specific.length === 0) return null;
+  if (!c) return null;
   const jobs = [...c.specific, ...c.open];
+  const indexing = countryIndexing(slug, c.own, jobs.length);
+  // No role of its own: no page, except a priority market, whose indexed page must not turn into a 404 when its last local role closes.
+  if (c.specific.length === 0 && indexing === "none") return null;
   return {
     facet: c.facet,
     jobs,
     specificCount: c.specific.length,
     openCount: c.open.length,
     stats: collectionStats(jobs),
-    indexable: hubIndexable(c.own),
+    indexing,
+    indexable: countryIndexedIn(indexing, locale),
   };
 }
 

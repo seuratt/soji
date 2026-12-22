@@ -24,6 +24,7 @@ import type { BILLING_COPY } from "@/lib/app/copy-billing";
 import type { FOUNDER_COPY } from "@/lib/app/copy-founder";
 import type { PLUS_COPY } from "@/lib/app/copy-plus";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
+import { ProViewBeacon } from "@/components/app/v2/screens/billing/pro-view-beacon";
 import { PlanPickerApp } from "@/components/pricing/plan-picker-app";
 
 type V1 = (typeof BILLING_COPY)[keyof typeof BILLING_COPY];
@@ -118,6 +119,7 @@ export function BillingScreen(p: BillingScreenProps) {
     <>
       <PageHeader title={c.title} description={c.sub} menu={[{ label: c.help, icon: <LifeBuoy />, href: p.helpHref }]} />
 
+      <ProViewBeacon name="plan-view" />
       {p.justPaid && <PaidRefresher text={v1.pay.thanks} />}
 
       <Panel aria-labelledby="bl-plan-title" data-bl-plan="" className={view.kind === "offer" || view.kind === "trial" ? "v2-aura" : undefined}>

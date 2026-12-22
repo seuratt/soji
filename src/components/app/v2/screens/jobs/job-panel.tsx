@@ -1,5 +1,6 @@
 "use client";
 
+import { ProViewBeacon } from "@/components/app/v2/screens/billing/pro-view-beacon";
 import { MatchRingEmpty, MatchRingLocked } from "@/components/app/v2/ui/match-ring";
 import * as React from "react";
 import { useSkeletonSwap } from "@/components/app/v2/hooks/use-skeleton-swap";
@@ -517,6 +518,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
           </SheetDescription>
         </SheetHeader>
         <SheetBody>
+          <ProViewBeacon name="limit-view" />
           <Panel data-onda-b-moment="limit" role="status">
             <p className="v2-label">{fillN(ondaB?.limit.title ?? "", { limit: lim.limit })}</p>
             <p className="v2-body mt-1">{fillN(ondaB?.limit.body ?? "", { limit: lim.limit })}</p>
@@ -605,6 +607,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
         )}
         {moment("prep") && !paid && ai === "quota" && (
           <Panel data-onda-b-moment="prep">
+            <ProViewBeacon name="credits-view" />
             <p className="v2-label">{ondaB?.prep.title}</p>
             <p className="v2-meta mt-1">
               {ondaB?.prep.body}{" "}

@@ -10,8 +10,15 @@ import { headers } from "next/headers";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { trustedClientIp } from "@/lib/client-ip";
 import { countLandingConversionFromRequest } from "@/lib/landing-conversion";
+import { classifyTitle } from "@/lib/job-taxonomy";
+import { subscribeToNewsletter } from "@/app/actions/newsletter";
 
-export type ApplyState = { status: "idle" | "success" | "error"; message?: string };
+export type ApplyState = {
+  status: "idle" | "success" | "error";
+  message?: string;
+  /** Set when the person ticked "similar roles by email" and it was stored. */
+  alerts?: { isNew: boolean; reactivated: boolean };
+};
 
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
@@ -90,6 +97,20 @@ export async function submitApplication(
     job.translations.find((t) => t.locale === "en")?.title ?? job.translations[0]?.title ?? job.slug;
   const notifyEmail = process.env.APPLICATION_NOTIFY_EMAIL;
 
+  // Optional box, unticked by default: the weekly email with roles in this job's fields. Same rules as every other form (existing
+  // preferences are never overwritten). The application is already stored, so a failure here never shows as an error.
+  let alerts: ApplyState["alerts"];
+  if (formData.get("similarJobs") === "on") {
+    const sub = new FormData();
+    sub.set("email", email);
+    sub.set("locale", locale);
+    sub.set("context", "apply");
+    sub.set("source", job.slug);
+    for (const c of classifyTitle(jobTitle)) sub.append("fields", c.slug);
+    const r = await subscribeToNewsletter({ status: "idle" }, sub).catch(() => null);
+    if (r?.status === "success") alerts = { isNew: !!r.isNew, reactivated: !!r.reactivated };
+  }
+
   if (notifyEmail) {
     const adminUrl = absoluteUrl("/admin/applications");
     try {
@@ -123,5 +144,5 @@ Review it in the admin panel: ${adminUrl}`,
     }
   }
 
-  return { status: "success" };
+  return { status: "success", ...(alerts ? { alerts } : {}) };
 }

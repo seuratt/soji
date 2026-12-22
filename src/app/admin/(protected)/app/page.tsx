@@ -19,6 +19,7 @@ import { AppTabs } from "./app-tabs";
 import { JobsTab } from "./jobs-tab";
 import { ConfigTab } from "./config-tab";
 import { AiRequestsCard } from "./ai-requests-card";
+import { ProFunnelCard } from "./pro-funnel-card";
 import { AppAccounts } from "./accounts";
 import { SupportInbox } from "./support/inbox";
 import { AppSubscriptions } from "./subscriptions";
@@ -99,6 +100,7 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
           </Card>
         </section>
 
+        {canBilling && <ProFunnelCard />}
         {(canConfigure || canManage) && <AiRequestsCard canOpenAccounts={canManage} />}
 
       {metrics && <section id="support-metrics" aria-labelledby="support-metrics-title" lang="pt-PT" className="grid scroll-mt-24 gap-3">

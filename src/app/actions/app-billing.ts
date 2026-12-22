@@ -2,6 +2,7 @@
 
 import { appDb, usingAppPostgres } from "@/lib/app/db";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { randomUUID } from "node:crypto";
 import { effectivePlan } from "@/lib/app/entitlements";
 import { occupiedSeats, seatTransaction } from "@/lib/app/seats";
@@ -10,6 +11,8 @@ import { getAppSettings, isAppAdmissionsOpen, lockAppAdmissions } from "@/lib/ap
 import { queueTrialFirstMatch } from "@/lib/app/weekly/service";
 import { appVisible } from "@/lib/app/gate";
 import { providerFromEnv } from "@/lib/mail/transactional";
+import { recordProEvent } from "@/lib/app/pro-funnel";
+import { checkoutEvent, type ProPlan } from "@/lib/app/pro-funnel-events";
 
 import { TRIAL_MS, mapFirstActionTrial, type FirstActionTrial, type StartTrialError } from "@/lib/app/trial-first-action";
 
@@ -95,7 +98,27 @@ export async function joinWaitlist(): Promise<{ ok: boolean }> {
  * Only while `app_billing_enabled` is on (live product: real charges). An account in its free week keeps its seat; a new one
  * counts against the seat cap like a trial does.
  */
-export async function startCheckout(interval: "month" | "year" | "quarter"): Promise<{ ok: true; url: string } | { ok: false; error: "signed_out" | "closed" | "already" | "full" | "no_price" | "stripe" }> {
+export async function startCheckout(interval: "month" | "year" | "quarter"): ReturnType<typeof runStartCheckout> {
+  const r = await runStartCheckout(interval);
+  if (interval === "month" || interval === "year" || interval === "quarter") countCheckout(interval, r.ok);
+  return r;
+}
+
+/** Payment funnel (lib/app/pro-funnel.ts): the click, and whether Stripe gave a payment page. After the response, so it never delays a payment. */
+function countCheckout(plan: ProPlan, ok: boolean) {
+  try {
+    after(() => writeCheckout(plan, ok));
+  } catch {
+    /* outside a request (tests): nothing to count */
+  }
+}
+
+async function writeCheckout(plan: ProPlan, ok: boolean) {
+  const l = (await currentAccess().catch(() => null))?.account?.locale ?? "en";
+  await Promise.all([recordProEvent(checkoutEvent("click", plan), l), recordProEvent(checkoutEvent(ok ? "open" : "fail", plan), l)]);
+}
+
+async function runStartCheckout(interval: "month" | "year" | "quarter"): Promise<{ ok: true; url: string } | { ok: false; error: "signed_out" | "closed" | "already" | "full" | "no_price" | "stripe" }> {
   if (!(await appVisible())) return { ok: false, error: "signed_out" };
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
@@ -223,7 +246,13 @@ export async function openPortal(): Promise<{ ok: true; url: string } | { ok: fa
  * Onda B · the 7-day pass: one Stripe payment of 6,90 €, Pro for 7 days, no renewal (Pedro 2026-12-13: "Pro completo"). Only
  * while Onda B is on for the account and payments are on; never for a running subscription. The webhook grants the days.
  */
-export async function buyPass(): Promise<{ ok: true; url: string } | { ok: false; error: "signed_out" | "closed" | "already" | "no_price" | "stripe" }> {
+export async function buyPass(): ReturnType<typeof runBuyPass> {
+  const r = await runBuyPass();
+  countCheckout("pass", r.ok);
+  return r;
+}
+
+async function runBuyPass(): Promise<{ ok: true; url: string } | { ok: false; error: "signed_out" | "closed" | "already" | "no_price" | "stripe" }> {
   if (!(await appVisible())) return { ok: false, error: "signed_out" };
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };

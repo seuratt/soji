@@ -1,5 +1,6 @@
 "use client";
 
+import { ProViewBeacon } from "@/components/app/v2/screens/billing/pro-view-beacon";
 import * as React from "react";
 import { useShownConsent } from "@/components/app/v2/hooks/use-shown-consent";
 import { Copy, Download, Loader2, ScrollText, Sparkles } from "lucide-react";
@@ -303,6 +304,7 @@ function NoCredits({ ui, showPro }: { ui: UI; /** On the free week (or unknown):
   };
   return (
     <div className="v2-ai-cost" role="group" aria-label={c.title}>
+      <ProViewBeacon name="credits-view" />
       <p className="v2-label inline-flex items-center gap-1.5">
         <Sparkles className="size-4 shrink-0 text-v2-brand" aria-hidden /> {c.title}
       </p>

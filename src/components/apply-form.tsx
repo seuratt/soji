@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { submitApplication, type ApplyState } from "@/app/actions/apply";
-import { track } from "@/lib/track";
+import { markSubscribed, track, trackSignup } from "@/lib/track";
 
 const MAX_RESUME_BYTES = 5 * 1024 * 1024; // same limit the server enforces
 const initialState: ApplyState = { status: "idle" };
@@ -18,16 +18,26 @@ export function ApplyForm({ jobId, locale }: { jobId: string; locale: string }) 
   const [fileName, setFileName] = useState<string | null>(null);
   const [tooLarge, setTooLarge] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const doneRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (state.status === "success") track("generate_lead", { method: "application", locale });
-  }, [state.status, locale]);
+    if (state.status !== "success") return;
+    track("generate_lead", { method: "application", locale });
+    // The long form collapses into a short card: without this, a phone stays scrolled at the footer and never shows the confirmation.
+    doneRef.current?.focus({ preventScroll: true });
+    doneRef.current?.scrollIntoView({ block: "center" });
+    if (state.alerts) {
+      markSubscribed();
+      trackSignup(state.alerts, { source: "apply", context: "apply", locale });
+    }
+  }, [state, locale]);
 
   if (state.status === "success") {
     return (
-      <div className="rounded-2xl border border-surface-border bg-surface p-8 text-center">
+      <div ref={doneRef} tabIndex={-1} role="status" className="rounded-2xl border border-surface-border bg-surface p-8 text-center focus:outline-none">
         <h2 className="font-display text-2xl font-semibold text-text">{t("successTitle")}</h2>
         <p className="mt-2 text-sm text-text-muted">{t("successBody")}</p>
+        {state.alerts && <p className="mt-2 text-sm text-text-muted">{t("similarOn")}</p>}
         <Link
           href="/jobs"
           className="mt-6 inline-flex rounded-full bg-accent-button px-5 py-3 text-sm font-semibold text-white transition-colors hover:opacity-90"
@@ -123,6 +133,11 @@ export function ApplyForm({ jobId, locale }: { jobId: string; locale: string }) 
                     : "errorGeneric")}
         </p>
       )}
+
+      <label className="flex cursor-pointer items-start gap-2.5 text-sm text-text">
+        <input type="checkbox" name="similarJobs" className="mt-0.5 size-4 shrink-0 accent-accent" />
+        <span>{t("similarJobs")}</span>
+      </label>
 
       <p className="text-xs leading-relaxed text-text-muted">
         {t.rich("privacyNote", {

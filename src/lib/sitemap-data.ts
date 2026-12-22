@@ -154,7 +154,12 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     entries(path, { lastModified: lm ?? undefined, changeFrequency: "daily", priority: 0.7 });
   for (const f of facets.languages.filter((x) => x.indexable)) out.push(...facetEntry(`jobs/language/${f.facet.slug}`, f.lastModified));
   for (const f of facets.pay.filter((x) => x.indexable)) out.push(...facetEntry(`jobs/pay/${f.band}`, f.lastModified));
-  for (const f of facets.countries.filter((x) => x.indexable)) out.push(...facetEntry(`jobs/country/${f.facet.slug}`, f.lastModified));
+  for (const f of facets.countries) {
+    const path = `jobs/country/${f.facet.slug}`;
+    if (f.indexing === "all") out.push(...facetEntry(path, f.lastModified));
+    // Priority markets (country-hubs.ts) are indexed in English only: one URL, no hreflang.
+    else if (f.indexing === "en") out.push({ url: localizedUrl("en", path), lastModified: f.lastModified ?? undefined, changeFrequency: "daily", priority: 0.7 });
+  }
   if (facets.newest.count > 0) out.push(...facetEntry("jobs/new", facets.newest.lastModified));
 
   for (const job of jobs) {
@@ -202,12 +207,13 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   }
 
   // Tech & Startups (spec §9/§15): only while the section is public. Listing in EN/PT/ES; role pages in English with a real description.
-  if ((await getTechSettings()).publicOn) {
+  // With role_pages_noindex on, their lists and country/city/visa hubs leave the sitemap too (diagnosis 2026-12-22): what is submitted is the AI side.
+  const roleListsOut = await rolePagesNoindex();
+  if (!roleListsOut && (await getTechSettings()).publicOn) {
     const tech = await prisma.techJob.findMany({ where: { closedAt: null, words: { gte: MIN_INDEX_WORDS } }, select: { slug: true, lastSeenAt: true } });
     const listLangs = Object.fromEntries([...TECH_LIST_INDEXED.map((l) => [l, localizedUrl(l, "jobs/tech-startups")]), ["x-default", localizedUrl("en", "jobs/tech-startups")]]);
     for (const l of TECH_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/tech-startups"), alternates: { languages: listLangs }, lastModified: latest(tech.map((t) => t.lastSeenAt)), changeFrequency: "daily", priority: 0.6 });
-    // Role URLs leave while the switch role_pages_noindex is on (plan 2026-12-14, phase 1); the list above stays.
-    if (!(await rolePagesNoindex())) for (const t of tech) out.push({ url: localizedUrl("en", `jobs/tech-startups/${t.slug}`), lastModified: t.lastSeenAt, changeFrequency: "daily", priority: 0.5 });
+    for (const t of tech) out.push({ url: localizedUrl("en", `jobs/tech-startups/${t.slug}`), lastModified: t.lastSeenAt, changeFrequency: "daily", priority: 0.5 });
     // City hubs (SEO-24): cities with CITY_MIN_ROLES+ roles, in all 7 languages (fully translated). They read the Worldwide database; an error leaves them out.
     const cities = worldEnabled() ? (await cityCounts().catch(() => [])).filter((x) => x.n >= CITY_MIN_ROLES && hubIndexable(x.n)) : [];
     for (const x of cities) {
@@ -217,8 +223,8 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
-  // Worldwide Jobs listing in EN/PT/ES (its role pages are in the world-N files, see /sitemaps/[name]; none while role_pages_noindex is on).
-  if (worldEnabled()) {
+  // Worldwide Jobs listing in EN/PT/ES (its role pages are in the world-N files, see /sitemaps/[name]); nothing while role_pages_noindex is on.
+  if (!roleListsOut && worldEnabled()) {
     const worldLangs = Object.fromEntries([...WORLD_LIST_INDEXED.map((l) => [l, localizedUrl(l, "jobs/worldwide")]), ["x-default", localizedUrl("en", "jobs/worldwide")]]);
     // Same date as the list's visible "Updated" line (SEO-08), not the time of the sitemap request.
     const checked = await worldLastChecked().catch(() => null);

@@ -3,8 +3,9 @@ import { prisma } from "@/lib/prisma";
 /**
  * Switch "role_pages_noindex" (PLANO_NOINDEX_VAGAS_WORLD_TECH_2026-12-14, phase 1; Pedro's poll 14/12).
  * On: every individual Worldwide and Tech & Startups role page is `noindex, follow` in every language, carries no JobPosting,
- * the two lists' ItemList names no role URLs, and the sitemaps drop the world-N files and the Tech role URLs.
- * Lists, country/city/visa hubs, role/category/company pages, the blog and /jobs stay as they are.
+ * the two lists' ItemList names no role URLs, and the sitemaps drop the world-N files, the Tech role URLs and (2026-12-22) the
+ * Worldwide and Tech lists with their country/city/visa hubs. Those lists and hubs keep their own robots rules; role/category/company
+ * pages, the blog and /jobs stay as they are.
  * AppSetting row like the site's other switches; OFF unless the row says "true", so the code can deploy dark.
  * Read at most once a minute per server process: role pages render on every request and must not gain a database read per view.
  */

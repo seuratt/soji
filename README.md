@@ -1,5 +1,7 @@
 # SOJI · Hiring and Pro
 
+[Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Release](docs/deployment/README.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+
 SOJI combines a multilingual job board with a candidate workspace. The public site handles discovery. SOJI Pro helps candidates assess a role, prepare an application and follow up. Avi guides the search. Keep the distinction between a prepared draft and a submitted application when reading product metrics.
 
 ## Find the right entry point

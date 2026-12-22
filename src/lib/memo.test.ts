@@ -20,3 +20,18 @@ describe("memoizeAsync", () => {
     expect(await get()).toBe(2);
   });
 });
+
+it("a late failure cannot evict a newer result after the TTL expires", async () => {
+  let now = 0;
+  let fail!: (cause: Error) => void;
+  let calls = 0;
+  const slow = new Promise<number>((_, reject) => { fail = reject; });
+  const read = memoizeAsync(() => ++calls === 1 ? slow : Promise.resolve(calls), 10, () => now);
+  const old = read();
+  now = 10;
+  expect(await read()).toBe(2);
+  fail(new Error("first request expired"));
+  await expect(old).rejects.toThrow("expired");
+  expect(await read()).toBe(2);
+  expect(calls).toBe(2);
+});

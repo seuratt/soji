@@ -20,7 +20,7 @@ PlatformPulse ProReminderCategory ProReminder ProReminderOccurrence InterviewSim
 CancelReason ProWaitlist TrialNotice SupportTicket SupportEvent SupportMessage SupportDelivery""".split()
 
 # Fields of moved models that point at tables staying in MySQL (or replaced by Supabase Auth): dropped here.
-DROP_FIELDS = {"AcademyLearner": {"sessions", "authTokens", "vouchers", "passwordHash", "failedLogins", "lockedUntil"}}
+DROP_FIELDS = {"AcademyLearner": {"appInvitations", "sessions", "authTokens", "vouchers", "passwordHash", "failedLogins", "lockedUntil"}}
 
 # MySQL creates an index for every foreign key by itself; Postgres does not (Supabase advisor 0001_unindexed_foreign_keys).
 EXTRA_INDEX = {

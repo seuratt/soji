@@ -1,0 +1,34 @@
+name: Application quality
+on:
+  pull_request:
+  push:
+    branches: [main, 'codex/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NODE_OPTIONS: --max-old-space-size=5120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Check generated PostgreSQL schema against the source
+        run: |
+          npm run db:supabase:schema
+          git diff --exit-code -- prisma/supabase/schema.prisma
+      - run: npm run typecheck
+      - run: npm run lint:check
+      - run: npm test
+      - run: npm run check:claims
+      - run: npm run build

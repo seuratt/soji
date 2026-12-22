@@ -1,0 +1,218 @@
+[
+  [
+    "scripts/.e2e-founder-window.ts",
+    "@typescript-eslint/no-unused-vars",
+    1,
+    "const accs = await prisma.academyLearner.findMany({ where: { email: { in: emails } }, select: { id: true } });"
+  ],
+  [
+    "src/app/(app)/[locale]/app/(shell)/applications/page.tsx",
+    "@typescript-eslint/no-unused-vars",
+    1,
+    "import { WORK_COPY } from \"@/lib/app/copy-work\";"
+  ],
+  [
+    "src/app/(app)/[locale]/app/(shell)/layout.tsx",
+    "react-hooks/purity",
+    2,
+    "trialDaysLeft={account.trialEndsAt ? Math.max(0, Math.ceil((account.trialEndsAt.getTime() - Date.now()) / 86_400_000)) : null}"
+  ],
+  [
+    "src/app/admin/(protected)/analytics/page.tsx",
+    "react-hooks/purity",
+    2,
+    "const since30 = new Date(Date.now() - 30 * 86_400_000);"
+  ],
+  [
+    "src/app/admin/(protected)/emails/coverage/page.tsx",
+    "react/no-unescaped-entities",
+    2,
+    "Hostinger limits outgoing mail. \"Rate-limited\" counts attempts the server refused with the rate-limit error; those people are retried every 30 minutes."
+  ],
+  [
+    "src/app/admin/(protected)/emails/coverage/page.tsx",
+    "react/no-unescaped-entities",
+    2,
+    "Hostinger limits outgoing mail. \"Rate-limited\" counts attempts the server refused with the rate-limit error; those people are retried every 30 minutes."
+  ],
+  [
+    "src/app/admin/(protected)/page.tsx",
+    "@typescript-eslint/no-unused-vars",
+    1,
+    "CardFooter,"
+  ],
+  [
+    "src/components/admin/data-table.tsx",
+    "react-hooks/incompatible-library",
+    1,
+    "const table = useReactTable({"
+  ],
+  [
+    "src/components/analytics-scripts.tsx",
+    "react-hooks/set-state-in-effect",
+    2,
+    "setEnabled(hasAnalyticsConsent());"
+  ],
+  [
+    "src/components/announcement-bar.tsx",
+    "react-hooks/set-state-in-effect",
+    2,
+    "if (window.sessionStorage.getItem(DISMISS_KEY)) setDismissed(true);"
+  ],
+  [
+    "src/components/app/applications-board.tsx",
+    "react-hooks/set-state-in-effect",
+    2,
+    "if (saved === \"board\" || (!saved && window.matchMedia(\"(min-width: 1280px)\").matches)) setView(\"board\");"
+  ],
+  [
+    "src/components/app/command-palette.tsx",
+    "react-hooks/set-state-in-effect",
+    2,
+    "setApps([]);"
+  ],
+  [
+    "src/components/app/cv-check.tsx",
+    "@typescript-eslint/no-unused-vars",
+    1,
+    "import { FileUp, Info, Lock } from \"lucide-react\";"
+  ],
+  [
+    "src/components/app/cv-check.tsx",
+    "@typescript-eslint/no-unused-vars",
+    1,
+    "import { Input } from \"@/components/ui/input\";"
+  ],
+  [
+    "src/components/app/finance-board.tsx",
+    "@typescript-eslint/no-unused-vars",
+    1,
+    "base,"
+  ],
+  [
+    "src/components/app/onboarding-flow.tsx",
+    "@typescript-eslint/no-unused-vars",
+    1,
+    "import { Check, FileUp, Lock, Sparkles } from \"lucide-react\";"
+  ],
+  [
+    "src/components/app/onboarding-flow.tsx",
+    "@typescript-eslint/no-unused-vars",
+    1,
+    "type Opt = { code?: string; slug?: string; name?: string; label?: string };"
+  ],
+  [
+    "src/components/app/profile-editor.tsx",
+    "react-hooks/static-components",
+    2,
+    "<SaveBar section=\"about\" payload={() => ({ headline: about.headline || null, summary: about.summary || null })} />"
+  ],
+  [
+    "src/components/app/profile-editor.tsx",
+    "react-hooks/static-components",
+    2,
+    "<SaveBar"
+  ],
+  [
+    "src/components/app/profile-editor.tsx",
+    "react-hooks/static-components",
+    2,
+    "<SaveBar section=\"education\" payload={() => ({ items: edus.filter((e) => e.school.trim()).map((e) => ({ ...e, degree: e.degree || null, field: e.field || null })) })} />"
+  ],
+  [
+    "src/components/app/profile-editor.tsx",
+    "react-hooks/static-components",
+    2,
+    "<SaveBar"
+  ],
+  [
+    "src/components/app/profile-editor.tsx",
+    "react-hooks/static-components",
+    2,
+    "<SaveBar section=\"preferences\" payload={() => prefs} />"
+  ],
+  [
+    "src/components/app/profile-editor.tsx",
+    "react-hooks/static-components",
+    2,
+    "<SaveBar"
+  ],
+  [
+    "src/components/app/profile-editor.tsx",
+    "react-hooks/static-components",
+    2,
+    "<SaveBar section=\"links\" payload={() => ({ links: links.filter((l) => l.url.trim()) })} />"
+  ],
+  [
+    "src/components/app/timeline.tsx",
+    "react-hooks/static-components",
+    2,
+    "<Group label={labels.inProgress} list={active} />"
+  ],
+  [
+    "src/components/app/timeline.tsx",
+    "react-hooks/static-components",
+    2,
+    "<Group label={labels.done} list={shownDone} />"
+  ],
+  [
+    "src/components/app/top-banner.tsx",
+    "react-hooks/set-state-in-effect",
+    2,
+    "if (sessionStorage.getItem(`banner:${dismissKey}`) === \"1\") setHidden(true);"
+  ],
+  [
+    "src/components/cookie-consent-banner.tsx",
+    "react-hooks/set-state-in-effect",
+    2,
+    "if (!getCookieConsent()) setVisible(true);"
+  ],
+  [
+    "src/components/cv-wizard-fix.tsx",
+    "@typescript-eslint/no-unused-vars",
+    1,
+    "const PRIMARY = \"inline-flex min-h-12 items-center justify-center rounded-full bg-accent-button px-8 text-base font-semibold text-white hover:opacity-90 disabled:opacity-50\";"
+  ],
+  [
+    "src/components/freelance-calculator.tsx",
+    "react-hooks/set-state-in-effect",
+    2,
+    "if (get(\"a\")) setAmount(get(\"a\")!);"
+  ],
+  [
+    "src/components/ui/sidebar.tsx",
+    "react-hooks/purity",
+    2,
+    "return `${Math.floor(Math.random() * 40) + 50}%`"
+  ],
+  [
+    "src/hooks/use-mobile.ts",
+    "react-hooks/set-state-in-effect",
+    2,
+    "setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)"
+  ],
+  [
+    "src/lib/app/account-data.ts",
+    "@typescript-eslint/no-unused-vars",
+    1,
+    "const strip = <T extends Record<string, unknown>>(rows: T[]) => rows.map(({ accountId: _a, ...r }) => r);"
+  ],
+  [
+    "src/lib/app/account-data.ts",
+    "@typescript-eslint/no-unused-vars",
+    1,
+    "applications: strip(applications).map((a) => ({ ...a, history: events.filter((e) => e.applicationId === (a as { id: string }).id).map(({ applicationId: _x, ...e }) => e) })),"
+  ],
+  [
+    "src/lib/cv/fix-suggest.ts",
+    "@typescript-eslint/no-unused-expressions",
+    1,
+    "if (d && d !== \"present\") d.month ? withMonth++ : yearOnly++;"
+  ],
+  [
+    "src/lib/jobs-mirror.ts",
+    "@typescript-eslint/no-unused-vars",
+    1,
+    "data: jobs.map(({ translations: _t, meta, ...job }) => ({ ...job, meta: meta === null ? Prisma.DbNull : (meta as Prisma.InputJsonValue) })),"
+  ]
+]

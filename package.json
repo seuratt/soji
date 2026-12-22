@@ -11,7 +11,9 @@
     "test": "vitest run",
     "check:claims": "tsx scripts/forbidden-claims.ts",
     "postinstall": "prisma generate && prisma generate --schema prisma/supabase/schema.prisma",
-    "db:supabase:schema": "python3 scripts/gen-supabase-schema.py"
+    "db:supabase:schema": "python3 scripts/gen-supabase-schema.py",
+    "typecheck": "tsc --noEmit",
+    "lint:check": "node scripts/check-lint.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -75,5 +77,11 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "^8.0.0",
+      "effect": "^3.22.1"
+    }
   }
 }
